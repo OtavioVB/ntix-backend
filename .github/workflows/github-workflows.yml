@@ -247,6 +247,6 @@ jobs:
 
       - name: Verificar o frontend
         run: |
-          for host in ntix.com.br produtores.ntix.com.br; do
+          for host in ntix.com.br produtores.ntix.com.br demo.ntix.com.br; do
             ssh vps "curl --fail --silent --output /dev/null --connect-to '$host:443:127.0.0.1:443' 'https://$host/'"
           done

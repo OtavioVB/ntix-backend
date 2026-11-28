@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { apiBaseUrl, auditableHeaders, postJson } from "./client";
-import { demoAllowed, getApiMode, isRealApi } from "./mode";
+import { forcedApiMode, getApiMode, isDemoBuild, isRealApi } from "./mode";
 import { mapNotifications, submitProducerSignup, type SignupValues } from "../pages/producers/signup";
 
 const VALUES: SignupValues = {
@@ -41,10 +41,22 @@ describe("modo da API", () => {
     expect(getApiMode("?api=producao")).toBe("demo");
   });
 
-  it("não permite demonstração no build de produção", () => {
-    expect(demoAllowed({ PROD: true })).toBe(false);
-    expect(demoAllowed({ PROD: true, VITE_DEMO: "true" })).toBe(true);
-    expect(demoAllowed({ PROD: false })).toBe(true);
+  it("builds publicados não trocam de modo: produção real, demonstração demo", () => {
+    expect(forcedApiMode({ PROD: true })).toBe("real");
+    expect(forcedApiMode({ PROD: true, VITE_DEMO: "true" })).toBe("demo");
+    expect(forcedApiMode({ PROD: false, VITE_DEMO: "true" })).toBeNull();
+    expect(isDemoBuild({ PROD: true, VITE_DEMO: "true" })).toBe(true);
+    expect(isDemoBuild({ PROD: false, VITE_DEMO: "true" })).toBe(false);
+  });
+
+  it("usa a demonstração no build de demonstração mesmo com ?api=real", () => {
+    vi.stubEnv("PROD", true);
+    vi.stubEnv("VITE_DEMO", "true");
+    try {
+      expect(getApiMode("?api=real")).toBe("demo");
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it("usa a API real em produção mesmo com ?api=demo", () => {
