@@ -2,7 +2,7 @@
 
 > **Documento vivo.** Toda mudança na estrutura de IA (agentes, skills, hooks, memória, grafo, permissões) atualiza este guia no mesmo PR: o diagrama afetado, o glossário e a [linha do tempo](#10-linha-do-tempo-da-evolução). O hook `bash-guard` barra o push que mexe na estrutura de IA sem mexer aqui.
 >
-> Última atualização: 2026-11-28, PR #34 (ai-memory).
+> Última atualização: 2026-11-28, REQ15 (security-reviewer e grayware-check).
 
 Este guia explica como a inteligência artificial trabalha neste repositório. Ele começa pelo básico, para quem nunca usou um agente de IA, e vai se aprofundando. Se um termo não fizer sentido, ele está no [glossário](#12-glossário).
 
@@ -66,6 +66,7 @@ flowchart TB
         DEV[dotnet-developer<br/>Haiku · código em src/]
         TE[test-engineer<br/>Haiku · testes em tsts/]
         HO[harness-optimizer<br/>Opus · melhora a squad]
+        SR[security-reviewer<br/>Opus · segurança e grayware]
     end
 
     subgraph Contexto["Contexto: o que a IA sabe"]
@@ -81,8 +82,8 @@ flowchart TB
 
     U --> OR
     CM & SK & ST --> OR
-    OR --> AR & DEV & TE & HO
-    MEM -- resumo de regras --> OR & AR & DEV & TE & HO
+    OR --> AR & DEV & TE & HO & SR
+    MEM -- resumo de regras --> OR & AR & DEV & TE & HO & SR
     CG -- arquivos afetados --> OR
     OR -- grava o que aprendeu --> MEM
     DEV & TE --> LT
@@ -118,6 +119,7 @@ Cada agente é um arquivo em `.claude/agents/` com papel, ferramentas e modelo. 
 | `dotnet-developer` | Haiku | Leitura, escrita, shell | Execução segue padrão existente: o modelo mais barato basta quando o briefing é bom |
 | `test-engineer` | Haiku | Leitura, escrita, shell | Mesma lógica, para os testes |
 | `harness-optimizer` | Opus | Leitura, edição, shell | Mexer no próprio processo exige julgamento |
+| `security-reviewer` | Opus | Leitura, shell | Segurança exige julgamento; só ler e verificar mantém o revisor independente de quem corrige |
 
 Todos rodam com esforço baixo. Opus fica onde se pensa, Haiku onde se executa.
 
@@ -386,6 +388,8 @@ timeline
         PR 32 : CodeGraph (RFC 0012)
     section Memória
         PR 34 : ai-memory (RFC 0013), skill project-memory, resumo para subagentes, este guia
+    section Segurança
+        REQ15 : agente security-reviewer e skill grayware-check
 ```
 
 | PR | O que entrou | Que problema resolveu |
@@ -396,6 +400,7 @@ timeline
 | #31 | `bash-guard`, `pipeline-status`, cobertura mínima | Leitura de saídas longas e PRs abertos sem testes |
 | #32 | CodeGraph | Cada agente varria o repositório inteiro |
 | #34 | ai-memory, `project-memory`, este guia | Sem memória entre sessões, sem busca no que foi aprendido, subagentes sem as regras |
+| REQ15 | `security-reviewer`, `grayware-check` | O domínio aparecia como grayware e não havia revisão de segurança nem verificação de reputação |
 
 ## 11. Diferenciais
 
@@ -476,6 +481,10 @@ O que esta estrutura tem além de "abrir o Claude Code e pedir":
 | **REQ** | Requisito de negócio em `backlog/REQn-*.md`. |
 | **Clean Architecture** | A arquitetura do produto: Presentation → Application → Infra e Domain. |
 | **Full cycle** | Entregar um requisito de ponta a ponta: endpoint, caso de uso, domínio, infra, quatro níveis de teste e PR com esteira verde. |
+| **Grayware** | Software ou site "potencialmente indesejado": veredito heurístico de reputação dado por antivírus e filtros quando somam sinais fracos (domínio novo, loja sem identificação, cabeçalhos ausentes), sem malware encontrado. |
+| **`security-reviewer`** | Agente que revisa segurança, conformidade e reputação; só lê e relata, e achado CRÍTICO bloqueia o PR. |
+| **OWASP Top 10** | Lista das dez categorias de vulnerabilidade web mais comuns, usada como roteiro da revisão. |
+| **Hotspot** | Trecho que o Sonar marca como sensível à segurança e que precisa de revisão humana. |
 
 ## 13. Como manter este documento vivo
 
@@ -499,7 +508,7 @@ CLAUDE.md                          regras gerais do projeto
 .mcp.json                          servidor MCP do CodeGraph
 .claude/
   settings.json                    agente principal, hooks, permissões
-  agents/                          orchestrator, architect, dotnet-developer, test-engineer, harness-optimizer
+  agents/                          orchestrator, architect, dotnet-developer, test-engineer, harness-optimizer, security-reviewer
   hooks/
     bash-guard.mjs                 testes, cobertura e documentação antes do push; log da esteira bloqueado
     codegraph-sync.mjs             atualiza o grafo no SessionStart
