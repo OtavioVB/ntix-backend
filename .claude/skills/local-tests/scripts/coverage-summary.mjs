@@ -4,7 +4,7 @@
 //
 // Uso: node .claude/skills/local-tests/scripts/coverage-summary.mjs [raiz do repositório]
 import { execSync } from "node:child_process";
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 
 const root = process.argv[2] ?? process.cwd();
@@ -80,6 +80,9 @@ const all = [...lines.keys()];
 const ofChange = all.filter((file) => changed.has(file));
 const overall = summarize(all);
 const change = summarize(ofChange);
+
+// Lido pelo registro do estado dos testes (hooks/lib/local-tests-state.mjs), que bloqueia o push abaixo do quality gate.
+writeFileSync(join(root, "TestResults/coverage/summary.json"), JSON.stringify({ totalPercentage: overall.percentage, changedPercentage: change.percentage }));
 
 console.log(`\n[ntix] Cobertura (unitários + integrados + funcionais, exclusões do Sonar; linhas + condições)`);
 console.log(`  Total:              ${overall.percentage}% (${overall.covered}/${overall.total})`);

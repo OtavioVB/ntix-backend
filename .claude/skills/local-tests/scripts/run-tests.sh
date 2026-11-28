@@ -9,6 +9,8 @@
 # Integrados e funcionais precisam de PostgreSQL: o script sobe o PostgreSQL 18 no WSL (wsl-postgresql.sh) e aponta
 # PostgreSqlConfiguration__ConnectionString para ele. A senha é a POSTGRES_PASSWORD do devops/.env (ignorado pelo
 # Git); se faltar, é gerada e gravada lá.
+#
+# Saída enxuta para economizar token: só falhas e o resumo de cada projeto (NTIX_TEST_VERBOSITY=normal lista cada teste).
 set -euo pipefail
 
 SUITE="${1:-all}"
@@ -54,16 +56,19 @@ ensure_postgresql() {
 
 run_dotnet() {
     local project="$1"
-    local args=(test "$ROOT/tsts/$project/$project.csproj" --configuration "$CONFIGURATION" --logger "console;verbosity=normal")
+    local args=(test "$ROOT/tsts/$project/$project.csproj" --configuration "$CONFIGURATION" --nologo -v q
+        --logger "console;verbosity=${NTIX_TEST_VERBOSITY:-minimal}")
 
     [ -n "$FILTER" ] && args+=(--filter "$FILTER")
+    [ -n "${COVERAGE:-}" ] && args+=(--results-directory "$ROOT/TestResults/coverage" --collect:"XPlat Code Coverage"
+        --settings "$ROOT/.claude/skills/local-tests/scripts/coverage.runsettings")
 
     echo "[ntix] dotnet ${args[*]}"
     dotnet "${args[@]}"
 }
 
 run_web() {
-    (cd "$ROOT/web" && npm ci --no-audit --no-fund >/dev/null && npx tsc --noEmit && npx vitest run)
+    (cd "$ROOT/web" && npm ci --no-audit --no-fund >/dev/null && npx tsc --noEmit && npx vitest run --reporter=dot)
 }
 
 case "$SUITE" in
@@ -72,21 +77,25 @@ case "$SUITE" in
     functional) ensure_postgresql; run_dotnet FunctionalTests ;;
     web) run_web ;;
     all)
+        # Cobertura na mesma execução, como a esteira (static-analysis.yml), sem rodar as suítes duas vezes.
+        # Verde, registra o estado que libera o push e o PR (hook .claude/hooks/bash-guard.mjs).
+        [ -n "$FILTER" ] && { echo "[ntix] all não aceita filtro." >&2; exit 2; }
+        rm -rf "$ROOT/TestResults/coverage"
+        COVERAGE=1
         run_dotnet UnitTests
         ensure_postgresql
         run_dotnet IntegratedTests
         run_dotnet FunctionalTests
         run_web
+        node "$ROOT/.claude/skills/local-tests/scripts/coverage-summary.mjs" "$ROOT"
+        node "$ROOT/.claude/hooks/lib/local-tests-state.mjs" record "$ROOT"
         ;;
     coverage)
         # Como a esteira (static-analysis.yml): unitários, integrados e funcionais entram na cobertura do Sonar.
         rm -rf "$ROOT/TestResults/coverage"
+        COVERAGE=1
         ensure_postgresql
-        for project in UnitTests IntegratedTests FunctionalTests; do
-            dotnet test "$ROOT/tsts/$project/$project.csproj" --configuration "$CONFIGURATION" \
-                --results-directory "$ROOT/TestResults/coverage" --collect:"XPlat Code Coverage" \
-                --settings "$ROOT/.claude/skills/local-tests/scripts/coverage.runsettings"
-        done
+        for project in UnitTests IntegratedTests FunctionalTests; do run_dotnet "$project"; done
         node "$ROOT/.claude/skills/local-tests/scripts/coverage-summary.mjs" "$ROOT"
         ;;
     *) echo "Uso: $0 [unit|integrated|functional|web|all|coverage] [filtro]" >&2; exit 2 ;;

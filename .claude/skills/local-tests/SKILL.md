@@ -19,11 +19,12 @@ bash .claude/skills/local-tests/scripts/run-tests.sh all
 | Integrados | `run-tests.sh integrated` | Sim |
 | Funcionais (Reqnroll) | `run-tests.sh functional` | Sim |
 | Front (tsc + Vitest) | `run-tests.sh web` | Não |
-| Tudo | `run-tests.sh all` | Sim |
+| Tudo, com cobertura (registra o estado que libera push e PR) | `run-tests.sh all` | Sim |
 
 - O segundo argumento é o `--filter` do `dotnet test`, por exemplo `run-tests.sh integrated "FullyQualifiedName~Payment"`.
 - A suíte de integrados ou funcionais leva alguns minutos, porque o hash de senha é lento de propósito. Rode-a em segundo plano (`run_in_background`), com a saída em arquivo no scratchpad, e leia o resumo no fim. Não use um timeout curto de terminal.
-- Para achar as falhas no log: `grep -E "Com falha |Failed |Mensagem de erro|Error Message" <log>`. O .NET da máquina está em pt-BR.
+- A saída já é enxuta: só falhas e o resumo de cada projeto (`NTIX_TEST_VERBOSITY=normal` lista cada teste). Para achar as falhas no log: `grep -E "Com falha |Failed |Mensagem de erro|Error Message" <log>`. O .NET da máquina está em pt-BR.
+- O `all` termina com a cobertura do código alterado (arquivos e linhas descobertos) e, verde, grava `.claude/.state/local-tests.json`. O hook `.claude/hooks/bash-guard.mjs` só libera `git push` e `gh pr create` com código alterado se esse estado for do código atual e a cobertura do alterado for de pelo menos 80%.
 
 ## Banco de teste: PostgreSQL 18 no WSL
 

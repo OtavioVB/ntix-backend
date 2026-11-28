@@ -59,16 +59,17 @@ Nenhum PR é aberto ou atualizado sem antes passar, na máquina, por todas as su
 bash .claude/skills/local-tests/scripts/run-tests.sh all
 ```
 
-- Rode em segundo plano e leia o resumo de cada suíte: unitários, integrados, funcionais e front.
+- Rode em segundo plano e leia o resumo de cada suíte: unitários, integrados, funcionais e front. O `all` já coleta a cobertura e mostra os arquivos e linhas descobertos do que mudou.
+- O hook `.claude/hooks/bash-guard.mjs` bloqueia `git push` e `gh pr create` com código alterado (`src`, `tsts`, `web`, `data`) sem um `all` verde para esse mesmo código, ou com cobertura do código alterado abaixo de 80% (o limite do quality gate do Sonar). Bloqueado, rode `all` e escreva os testes que faltam; não contorne o hook.
 - Corrija toda falha antes do push. Se o erro é do código, corrija o código; se é do teste, corrija o teste. Nunca afrouxe uma asserção só para passar.
 - Rode `all` de novo depois da correção, porque uma correção pode quebrar outra suíte.
 - Os testes de carga (`k6 run`) não entram aqui: precisam da API no ar e dos números do usuário. A entrega diz que eles não foram executados.
 
 ## 4.3 Esteira: obrigatória antes de liberar o PR
 
-Depois do push, acompanhe a execução da esteira do PR até o fim, pelo status do PR (`ccd_pr`) ou por `gh pr checks <n>`:
+Depois do push, acompanhe a execução da esteira do PR até o fim, pelo status do PR (`ccd_pr`) e, para ver o resultado, pela skill `pipeline-status` (`node .claude/skills/pipeline-status/scripts/ci-report.mjs <n>`), que traz só as linhas de erro e o quality gate do Sonar:
 
-- Falha de teste: leia o log com `gh run view <id> --log-failed`, reproduza com `local-tests` usando o filtro do teste, corrija, rode `all` de novo e envie.
+- Falha de teste: leia as linhas de erro do relatório, reproduza com `local-tests` usando o filtro do teste, corrija, rode `all` de novo e envie.
 - Falha de análise estática ou de build: corrija da mesma forma, sem desligar regra nem excluir arquivo da análise sem o usuário pedir.
 - O PR só é liberado para o usuário mergear com todos os checks do PR verdes. O deploy, que só roda na `main`, não conta.
 
