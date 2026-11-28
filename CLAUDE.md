@@ -27,3 +27,4 @@ Parte do trabalho é acelerar o próprio trabalho, mesmo fora de um requisito:
 - Quando o usuário estipular ou corrigir um padrão, registre em `standards.md` no mesmo turno.
 - Quando uma instrução de skill ficar obsoleta, refatore-a.
 - Quando um trabalho mecânico se repetir, crie uma skill ou um script em `.claude/skills/` e avise o usuário.
+- Quando o usuário corrigir um desvio da IA, siga a skill `self-improvement` (`.claude/skills/self-improvement/SKILL.md`) no mesmo turno: registre o guardrail do que não fazer em `references/guardrails.md` e escale para skill ou script quando o erro se repetir ou for mecânico. Leia os guardrails no início de todo trabalho.
