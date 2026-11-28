@@ -15,7 +15,7 @@ Backend em .NET 10: `src/` (WebApi, Application, Domain, Infra) e `tsts/` (teste
 
 ## Squad multiagente
 
-Baseada no Everything Claude Code (ECC), em `.claude/agents/`. O `orchestrator` (Opus, esforço baixo) é o agente principal da sessão (`.claude/settings.json`) e delega aos subagentes (Haiku, esforço baixo): `architect` (desenho, só leitura), `dotnet-developer` (código de produção em `src/`), `test-engineer` (unitários, integrados, funcionais e k6) e `harness-optimizer` (a própria squad). Agente vindo do ECC é adaptado ao projeto, sem trazer scripts ou estruturas que não existam aqui.
+Baseada no Everything Claude Code (ECC), em `.claude/agents/`. O `orchestrator` é o agente principal da sessão (`.claude/settings.json`) e delega aos subagentes. Todos rodam com esforço baixo; agentes de planejamento e de conhecimento de mais alto nível usam Opus (`orchestrator`, `architect`, `harness-optimizer`) e os de execução usam Haiku (`dotnet-developer` para código de produção em `src/`, `test-engineer` para unitários, integrados, funcionais e k6). Agente vindo do ECC é adaptado ao projeto, sem trazer scripts ou estruturas que não existam aqui.
 
 ## Ciclo de cada trabalho
 
@@ -31,4 +31,5 @@ Parte do trabalho é acelerar o próprio trabalho, mesmo fora de um requisito:
 - Quando o usuário estipular ou corrigir um padrão, registre em `standards.md` no mesmo turno.
 - Quando uma instrução de skill ficar obsoleta, refatore-a.
 - Quando um trabalho mecânico se repetir, crie uma skill ou um script em `.claude/skills/` e avise o usuário.
+- Token é recurso crítico. Sempre que identificar uma otimização do harness, aplique-a (ou proponha, se exigir dependência ou permissão nova): o que pode ser verificado de forma determinística vira hook ou script com saída enxuta, em vez de a IA ler saídas longas. Os hooks ficam em `.claude/hooks/` e são ligados em `.claude/settings.json`.
 - Quando o usuário corrigir um desvio da IA, siga a skill `self-improvement` (`.claude/skills/self-improvement/SKILL.md`) no mesmo turno: registre o guardrail do que não fazer em `references/guardrails.md` e escale para skill ou script quando o erro se repetir ou for mecânico. Leia os guardrails no início de todo trabalho.

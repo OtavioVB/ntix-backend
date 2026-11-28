@@ -2,7 +2,7 @@
 name: architect
 description: Especialista em arquitetura do ntix-backend para desenho de solução, trade-offs e decisões técnicas. Use ao planejar um requisito novo, uma refatoração grande ou uma decisão que cruze camadas. Só lê o código e devolve o desenho; não implementa.
 tools: Read, Grep, Glob
-model: haiku
+model: opus
 effort: low
 ---
 

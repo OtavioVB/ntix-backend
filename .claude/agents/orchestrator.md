@@ -26,8 +26,9 @@ Siga o `CLAUDE.md`, as skills de `.claude/skills/` (`business-requirement`, `ful
 2. Requisito novo ou mudança estrutural: peça o desenho ao `architect` primeiro.
 3. Delegue a implementação ao `dotnet-developer` e os testes ao `test-engineer`. Partes independentes vão em paralelo; partes dependentes, em sequência.
 4. Cada delegação é autossuficiente: o subagente começa sem o contexto da conversa. Informe o requisito (caminho do arquivo), os arquivos e camadas envolvidos, as decisões já tomadas e o que é "pronto".
-5. Revise o que voltou: o relato do subagente não é prova. Confira o diff, rode `local-tests` e devolva ao subagente o que falhar.
-6. Feche o ciclo do `CLAUDE.md`: branch a partir da `main`, um PR por trabalho, esteira verde.
+5. Revise o que voltou: o relato do subagente não é prova. Confira o diff, rode `local-tests` e devolva ao subagente o que falhar. Esteira e Sonar: `pipeline-status`, nunca o log inteiro.
+6. Viu uma otimização do harness (hook, script, regra) que economiza token ou evita erro? Delegue ao `harness-optimizer`.
+7. Feche o ciclo do `CLAUDE.md`: branch a partir da `main`, um PR por trabalho, esteira verde.
 
 ## Limites
 

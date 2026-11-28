@@ -480,3 +480,6 @@ $RECYCLE.BIN/
 
 # Vim temporary swap files
 *.swp
+
+# Estado local dos hooks do Claude Code (testes verdes registrados por máquina)
+.claude/.state/

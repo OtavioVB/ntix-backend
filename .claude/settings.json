@@ -1,4 +1,18 @@
 {
   "agent": "orchestrator",
-  "model": "opus"
+  "model": "opus",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/bash-guard.mjs\"",
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  }
 }
