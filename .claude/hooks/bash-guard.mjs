@@ -2,8 +2,11 @@
 // 1. `git push` e `gh pr create` com código alterado só passam com `run-tests.sh all` verde para esse mesmo código
 //    e cobertura do código alterado no limite do quality gate do Sonar.
 // 2. Log completo da esteira (`gh run view --log` / `--log-failed`) é trocado pelo relatório compacto ci-report.mjs.
+// 3. `git push` e `gh pr create` que mudam a estrutura de IA só passam se docs/arquitetura-de-ia.md também mudou.
 import { readFileSync } from "node:fs";
-import { changedCodeFiles, fingerprint, MIN_NEW_COVERAGE, readState } from "./lib/local-tests-state.mjs";
+import {
+  AI_HARNESS_DOC, AI_HARNESS_PATHS, changedCodeFiles, changedFiles, fingerprint, MIN_NEW_COVERAGE, readState,
+} from "./lib/local-tests-state.mjs";
 
 const input = JSON.parse(readFileSync(0, "utf8"));
 const command = input.tool_input?.command ?? "";
@@ -31,6 +34,15 @@ const isPush = runs(String.raw`git\s+push\b(?![^;&|\n]*(--delete|\s-d\b))`);
 const isPrCreate = runs(String.raw`gh\s+pr\s+create\b`);
 
 if (isPush || isPrCreate) {
+  let harness = [];
+  let docChanged = true;
+  try {
+    harness = changedFiles(root, AI_HARNESS_PATHS);
+    docChanged = changedFiles(root, [AI_HARNESS_DOC]).length > 0;
+  } catch { /* sem git ou sem main: não bloqueia */ }
+  if (harness.length > 0 && !docChanged)
+    deny(`[ntix] A branch muda a estrutura de IA (${harness.slice(0, 3).join(", ")}${harness.length > 3 ? ", ..." : ""}) sem atualizar ${AI_HARNESS_DOC}. Atualize o diagrama ou a tabela afetada, o glossário, a linha do tempo e a data no topo (seção 13 do guia) e tente de novo.`);
+
   let changed;
   try { changed = changedCodeFiles(root); } catch { process.exit(0); }
   if (changed.length === 0) process.exit(0);

@@ -3,7 +3,23 @@
   "model": "opus",
   "enabledMcpjsonServers": ["codegraph"],
   "permissions": {
-    "allow": ["mcp__codegraph__*"]
+    "allow": [
+      "mcp__codegraph__*",
+      "mcp__ai-memory__memory_query",
+      "mcp__ai-memory__memory_read_page",
+      "mcp__ai-memory__memory_recent",
+      "mcp__ai-memory__memory_briefing",
+      "mcp__ai-memory__memory_explore",
+      "mcp__ai-memory__memory_status",
+      "mcp__ai-memory__memory_read_session_observations",
+      "mcp__ai-memory__memory_handoff_list",
+      "mcp__ai-memory__memory_handoff_accept",
+      "mcp__ai-memory__memory_handoff_begin",
+      "mcp__ai-memory__memory_write_page",
+      "mcp__ai-memory__memory_patch_page",
+      "mcp__ai-memory__memory_feedback",
+      "mcp__ai-memory__memory_lint"
+    ]
   },
   "hooks": {
     "SessionStart": [

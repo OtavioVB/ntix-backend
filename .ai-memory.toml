@@ -1,0 +1,10 @@
+# Marcador do ai-memory (RFC 0013): fixa o escopo da memória deste repositório
+# e injeta o resumo do projeto (páginas fixadas, _rules/ e _slots/) no início
+# da sessão e de cada subagente.
+workspace = "default"
+project = "otaviovb-ntix-backend"
+
+[briefing]
+inject_on_session_start = true
+inject_on_subagent_start = true
+max_chars = 9000

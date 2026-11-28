@@ -9,9 +9,9 @@ O usuário define as regras de negócio e as definições de tecnologia. Você i
 
 ## 1. Antes de escrever código
 
-1. Leia [references/standards.md](references/standards.md), a fonte da verdade dos padrões e das decisões ainda em aberto, e [references/code-patterns.md](references/code-patterns.md), a forma do código esperada em cada camada.
+1. Leia [references/standards.md](references/standards.md), a linha de base dos padrões e das decisões ainda em aberto, e [references/code-patterns.md](references/code-patterns.md), a forma do código esperada em cada camada. As regras estipuladas depois deles estão no resumo do ai-memory já injetado na sessão; consulte também a memória da área do requisito (`memory_query`, skill `project-memory`) atrás de decisões e armadilhas.
 2. Releia o requisito e o código existente nas áreas afetadas, partindo do impacto mapeado pela skill `codegraph` (`codegraph.mjs impact` no caso de uso mais parecido) em vez de varrer o repositório. O que já existe no código é precedente a seguir.
-3. Veja se o requisito depende de alguma decisão em aberto ou de alguma regra de negócio ambígua. Se depender, pergunte tudo de uma vez, antes de implementar, e registre as respostas em `standards.md`.
+3. Veja se o requisito depende de alguma decisão em aberto ou de alguma regra de negócio ambígua. Se depender, pergunte tudo de uma vez, antes de implementar, e grave as respostas no ai-memory (skill `project-memory`); se a decisão estava em aberto no `standards.md`, tire-a da lista.
 
 Siga os padrões à risca. Não introduza por conta própria arquitetura, biblioteca, abstração ou convenção que o usuário não tenha estipulado: quem decide isso é ele. Antes de adicionar qualquer estrutura, avalie se o requisito realmente precisa dela, mesmo que ela exista no projeto de referência. Detalhes pequenos, sem impacto nos padrões, você decide e menciona na entrega.
 
@@ -53,7 +53,7 @@ Escreva os quatro níveis, seguindo [references/testing.md](references/testing.m
 
 ## 4.2 Testes locais: obrigatório antes do PR
 
-Nenhum PR com código do produto (`src/`, `tsts/`, `web/`, `data/`) é aberto ou atualizado sem antes passar, na máquina, por todas as suítes, pela skill `local-tests` (`.claude/skills/local-tests/SKILL.md`). PR só de estruturação ou refatoração do uso de IA (`.claude/`, `CLAUDE.md`, `.mcp.json` e a documentação deles) não roda os testes:
+Nenhum PR com código do produto (`src/`, `tsts/`, `web/`, `data/`) é aberto ou atualizado sem antes passar, na máquina, por todas as suítes, pela skill `local-tests` (`.claude/skills/local-tests/SKILL.md`). PR só de estruturação ou refatoração do uso de IA (`.claude/`, `CLAUDE.md`, `.mcp.json`, `.ai-memory.toml` e a documentação deles) não roda os testes:
 
 ```bash
 bash .claude/skills/local-tests/scripts/run-tests.sh all
@@ -91,7 +91,8 @@ Commit, push e PR seguem o ciclo do `CLAUDE.md` (um trabalho, um PR), sempre dep
 
 Antes de encerrar, pergunte-se o que este requisito ensinou e acelere o próximo:
 
-- **O usuário estipulou ou corrigiu um padrão?** Registre em `standards.md` e, se a decisão estava em aberto, tire-a da lista. Faça isso no mesmo turno, porque instrução não registrada se perde na próxima conversa.
+- **O usuário estipulou ou corrigiu um padrão?** Grave no ai-memory pela skill `project-memory` e, se a decisão estava em aberto no `standards.md`, tire-a da lista. Faça isso no mesmo turno, porque instrução não registrada se perde na próxima conversa.
+- **O trabalho revelou uma armadilha ou um conhecimento de negócio que o código não mostra?** Grave em `gotchas/` ou `concepts/` pela mesma skill.
 - **Uma instrução desta skill atrapalhou ou ficou obsoleta?** Refatore-a ou remova-a.
 - **Você repetiu um trabalho mecânico já feito em outro requisito?** Transforme-o em referência, script em `scripts/` ou nova skill em `.claude/skills/`, e diga ao usuário o que criou.
 

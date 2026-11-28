@@ -9,8 +9,8 @@ Backend em .NET 10: `src/` (WebApi, Application, Domain, Infra) e `tsts/` (teste
 - Todo requisito de negócio passa pela skill `full-cycle` (`.claude/skills/full-cycle/SKILL.md`), que cobre endpoint, presentation, casos de uso, infraestrutura, domínio e os quatro níveis de teste.
 - A integração do front (`web/`) com a API passa pela skill `frontend-integration` (`.claude/skills/frontend-integration/SKILL.md`), guiada pelo OpenAPI da WebApi. O front fica em demonstração por padrão e só chama a API com `?api=real`.
 - Clean Architecture à risca: Presentation (WebApi, Workers, Console etc.) referencia Application, que referencia Infra e Domain.
-- Os padrões ficam em `.claude/skills/full-cycle/references/` (`standards.md` e `code-patterns.md`). Siga-os à risca e não introduza padrão, biblioteca ou arquitetura que não tenha sido estipulado. Antes de adicionar uma estrutura, avalie se ela é realmente necessária, mesmo que exista em um projeto de referência.
-- Antes de abrir ou atualizar um PR, rode na máquina os testes unitários, integrados, funcionais e do front pela skill `local-tests` (`.claude/skills/local-tests/SKILL.md`), com PostgreSQL 18 no WSL, e corrija as falhas. Trabalho de estruturação ou refatoração do uso de IA (só `.claude/`, `CLAUDE.md`, `.mcp.json` e a documentação deles, sem tocar `src/`, `tsts/`, `web/` nem `data/`) não roda os testes: eles validam o produto, não o ambiente do engenheiro. Depois do push, acompanhe a esteira do PR e corrija o que falhar: o PR só é liberado com ela verde. Os testes de carga (k6) são escritos, não executados.
+- Os padrões ficam em `.claude/skills/full-cycle/references/` (`standards.md` e `code-patterns.md`, a linha de base versionada) e, os estipulados depois dela, no ai-memory (`_rules/` do projeto, injetadas no início de toda sessão e subagente). Siga-os à risca e não introduza padrão, biblioteca ou arquitetura que não tenha sido estipulado. Antes de adicionar uma estrutura, avalie se ela é realmente necessária, mesmo que exista em um projeto de referência.
+- Antes de abrir ou atualizar um PR, rode na máquina os testes unitários, integrados, funcionais e do front pela skill `local-tests` (`.claude/skills/local-tests/SKILL.md`), com PostgreSQL 18 no WSL, e corrija as falhas. Trabalho de estruturação ou refatoração do uso de IA (só `.claude/`, `CLAUDE.md`, `.mcp.json`, `.ai-memory.toml` e a documentação deles, sem tocar `src/`, `tsts/`, `web/` nem `data/`) não roda os testes: eles validam o produto, não o ambiente do engenheiro. Depois do push, acompanhe a esteira do PR e corrija o que falhar: o PR só é liberado com ela verde. Os testes de carga (k6) são escritos, não executados.
 - Dependência nova exige explicação prévia e RFC em `docs/rfcs/`.
 
 ## Squad multiagente
@@ -20,6 +20,12 @@ Baseada no Everything Claude Code (ECC), em `.claude/agents/`. O `orchestrator` 
 ## Navegação por codegraph
 
 O CodeGraph (RFC 0012) mantém o grafo de símbolos e chamadas do repositório, atualizado pelo hook `SessionStart` e pelo servidor MCP de `.mcp.json`. Antes de varrer o repositório ou delegar, o `orchestrator` mapeia o impacto pela skill `codegraph` (`.claude/skills/codegraph/SKILL.md`) e entrega a cada subagente a lista de arquivos afetados no briefing; o subagente começa por ela e só usa Grep para o que o grafo não vê (DI, SQL, `.feature`, rotas do front, yml). Máquina nova: `node .claude/skills/codegraph/scripts/codegraph.mjs setup`.
+
+## Memória da IA (ai-memory)
+
+O ai-memory (RFC 0013) é a memória de curto e longo prazo da IA e a **memória de registro** de tudo o que ela aprende no projeto: uma wiki em grafo, local, servida em `127.0.0.1:49374` e ligada por hooks e pelo MCP `ai-memory`. As sessões são capturadas sozinhas e a seguinte recebe o handoff; as páginas fixadas e as de `_rules/` entram no contexto no início de toda sessão e de todo subagente (`.ai-memory.toml`). O que gravar, onde e como consultar está na skill `project-memory` (`.claude/skills/project-memory/SKILL.md`). Máquina nova: `powershell -File .claude/skills/project-memory/scripts/setup.ps1`.
+
+Autorização permanente do usuário: regra, padrão, decisão, conhecimento e desvio novos são gravados no ai-memory no mesmo turno, sem pedir licença, mesmo que as skills `ai-memory-*` digam para gravar página só a pedido ou para pôr regra de projeto neste arquivo. Este arquivo, as skills e o `standards.md` não recebem fatos novos; mudam só quando a regra nova altera um texto que já está neles (um fato, um lugar). A memória nativa do Claude Code não é usada neste projeto.
 
 ## Ciclo de cada trabalho
 
@@ -32,8 +38,9 @@ O CodeGraph (RFC 0012) mantém o grafo de símbolos e chamadas do repositório, 
 
 Parte do trabalho é acelerar o próprio trabalho, mesmo fora de um requisito:
 
-- Quando o usuário estipular ou corrigir um padrão, registre em `standards.md` no mesmo turno.
+- Quando o usuário estipular ou corrigir uma regra, um padrão ou uma decisão, ou quando a IA aprender algo que valha para os próximos trabalhos (armadilha, conhecimento de negócio), grave no ai-memory pela skill `project-memory` no mesmo turno.
 - Quando uma instrução de skill ficar obsoleta, refatore-a.
 - Quando um trabalho mecânico se repetir, crie uma skill ou um script em `.claude/skills/` e avise o usuário.
 - Token é recurso crítico. Sempre que identificar uma otimização do harness, aplique-a (ou proponha, se exigir dependência ou permissão nova): o que pode ser verificado de forma determinística vira hook ou script com saída enxuta, em vez de a IA ler saídas longas. Os hooks ficam em `.claude/hooks/` e são ligados em `.claude/settings.json`.
-- Quando o usuário corrigir um desvio da IA, siga a skill `self-improvement` (`.claude/skills/self-improvement/SKILL.md`) no mesmo turno: registre o guardrail do que não fazer em `references/guardrails.md` e escale para skill ou script quando o erro se repetir ou for mecânico. Leia os guardrails no início de todo trabalho.
+- Quando o usuário corrigir um desvio da IA, siga a skill `self-improvement` (`.claude/skills/self-improvement/SKILL.md`) no mesmo turno: registre o guardrail do que não fazer no ai-memory (`_rules/guardrails/`) e escale para skill ou script quando o erro se repetir ou for mecânico. Os guardrails chegam sozinhos no resumo do início da sessão.
+- A estrutura de IA tem um guia vivo em `docs/arquitetura-de-ia.md`, do básico ao avançado, com diagramas, casos reais e glossário. Todo PR que muda essa estrutura (`CLAUDE.md`, `.claude/agents|skills|hooks`, `.claude/settings.json`, `.mcp.json`, `.ai-memory.toml`) atualiza o guia, conforme a seção 13 dele; o `bash-guard` nega o push sem isso.

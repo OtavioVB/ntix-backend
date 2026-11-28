@@ -9,7 +9,7 @@ O usuário define o negócio; o requisito é o documento que traduz essa defini�
 
 ## 1. Antes de escrever
 
-1. Leia `.claude/skills/full-cycle/references/standards.md` (padrões e decisões em aberto) e os requisitos já existentes em `backlog/`. Um requisito novo não contradiz um padrão registrado sem dizer isso explicitamente.
+1. Leia `.claude/skills/full-cycle/references/standards.md` (linha de base dos padrões e decisões em aberto), as regras do resumo do ai-memory já injetado na sessão e os requisitos já existentes em `backlog/`. Consulte a memória da área (`memory_query`, skill `project-memory`) atrás de decisões e conhecimento de negócio já registrados. Um requisito novo não contradiz um padrão registrado sem dizer isso explicitamente.
 2. Leia o código das áreas afetadas (controllers, casos de uso, value objects, `web/`). Cite nomes reais: `SlugValueObject`, `ProducersV1Controller`, `WhitelabelConfig`.
 3. Se uma regra de negócio for ambígua e mudar o desenho, pergunte antes. Se for detalhe, decida, escreva a decisão no requisito e liste-a em **Decisões em aberto** para o usuário confirmar.
 

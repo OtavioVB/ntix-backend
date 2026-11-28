@@ -20,8 +20,18 @@ function base(root) {
 const untracked = (root) => git(root, "ls-files", "-o", "--exclude-standard", "--", ...CODE_PATHS).split("\n").filter(Boolean).sort();
 
 export function changedCodeFiles(root) {
-  const tracked = git(root, "diff", "--name-only", base(root), "--", ...CODE_PATHS).split("\n").filter(Boolean);
-  return [...new Set([...tracked, ...untracked(root)])];
+  return changedFiles(root, CODE_PATHS);
+}
+
+// Estrutura de IA documentada em docs/arquitetura-de-ia.md: mudança nela exige atualizar o guia no mesmo PR.
+export const AI_HARNESS_PATHS = ["CLAUDE.md", ".claude/agents", ".claude/skills", ".claude/hooks", ".claude/settings.json", ".mcp.json", ".ai-memory.toml"];
+export const AI_HARNESS_DOC = "docs/arquitetura-de-ia.md";
+
+// Arquivos alterados desde a saída da main (commitados, não commitados e novos) dentro dos caminhos dados.
+export function changedFiles(root, paths) {
+  const tracked = git(root, "diff", "--name-only", base(root), "--", ...paths).split("\n").filter(Boolean);
+  const fresh = git(root, "ls-files", "-o", "--exclude-standard", "--", ...paths).split("\n").filter(Boolean);
+  return [...new Set([...tracked, ...fresh])];
 }
 
 export function fingerprint(root) {
