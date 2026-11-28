@@ -13,6 +13,10 @@ Backend em .NET 10: `src/` (WebApi, Application, Domain, Infra) e `tsts/` (teste
 - Antes de abrir ou atualizar um PR, rode na máquina os testes unitários, integrados, funcionais e do front pela skill `local-tests` (`.claude/skills/local-tests/SKILL.md`), com PostgreSQL 18 no WSL, e corrija as falhas. Depois do push, acompanhe a esteira do PR e corrija o que falhar: o PR só é liberado com ela verde. Os testes de carga (k6) são escritos, não executados.
 - Dependência nova exige explicação prévia e RFC em `docs/rfcs/`.
 
+## Squad multiagente
+
+Baseada no Everything Claude Code (ECC), em `.claude/agents/`. O `orchestrator` (Opus, esforço baixo) é o agente principal da sessão (`.claude/settings.json`) e delega aos subagentes (Haiku, esforço baixo): `architect` (desenho, só leitura), `dotnet-developer` (código de produção em `src/`), `test-engineer` (unitários, integrados, funcionais e k6) e `harness-optimizer` (a própria squad). Agente vindo do ECC é adaptado ao projeto, sem trazer scripts ou estruturas que não existam aqui.
+
 ## Ciclo de cada trabalho
 
 1. Atualize a `main` (`git switch main && git pull`) e crie a branch do trabalho a partir dela.
