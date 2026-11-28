@@ -1,7 +1,23 @@
 {
   "agent": "orchestrator",
   "model": "opus",
+  "enabledMcpjsonServers": ["codegraph"],
+  "permissions": {
+    "allow": ["mcp__codegraph__*"]
+  },
   "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume|clear",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/codegraph-sync.mjs\"",
+            "timeout": 120
+          }
+        ]
+      }
+    ],
     "PreToolUse": [
       {
         "matcher": "Bash|PowerShell",
