@@ -32,7 +32,7 @@ Leia o desvio relatado, os guardrails existentes (`ai-memory call memory_query '
 Antes de editar, registre o estado de cada arquivo (`git diff`/`git stash create`). Aplique a menor mudança reversível que resolva, restrita à superfície em questão.
 
 ### 3. Verificar
-Confira que o frontmatter dos agentes e skills continua válido, que nenhuma referência ficou quebrada (`Grep` pelos caminhos citados) e que as instruções não se contradizem. Falhou: restaure o estado do passo 2, sem deixar mudança pela metade.
+Confira que o frontmatter dos agentes e skills continua válido, que nenhuma referência ficou quebrada (`Grep` pelos caminhos citados), que as instruções não se contradizem e que `docs/arquitetura-de-ia.md` reflete a mudança (diagrama ou tabela, glossário, linha do tempo e data, seção 13 do guia). Falhou: restaure o estado do passo 2, sem deixar mudança pela metade.
 
 Mudança que amplie permissões, acesso a segredos ou enfraqueça controle de segurança fica **BLOQUEADA** até aprovação explícita do usuário.
 
