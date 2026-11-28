@@ -19,11 +19,16 @@ function deny(reason) {
 const REPORT = "node .claude/skills/pipeline-status/scripts/ci-report.mjs <pr>";
 const RUN_ALL = "bash .claude/skills/local-tests/scripts/run-tests.sh all (em segundo plano, com a saída em arquivo)";
 
-if (/\bgh\s+run\s+view\b[^|;&]*--log/.test(command))
+// Só conta como comando no início da linha ou depois de ; & | ( — texto citado num argumento (corpo de PR,
+// mensagem de commit) não dispara o hook.
+const AT_COMMAND = String.raw`(?:^|[;&|(]\s*)`;
+const runs = (pattern) => new RegExp(AT_COMMAND + pattern, "m").test(command);
+
+if (runs(String.raw`gh\s+run\s+view\b[^|;&\n]*--log`))
   deny(`[ntix] Log completo da esteira gasta token demais. Use ${REPORT}: estado dos checks, só as linhas de erro e o quality gate do Sonar.`);
 
-const isPush = /\bgit\s+push\b/.test(command) && !/--delete|\s-d\s/.test(command);
-const isPrCreate = /\bgh\s+pr\s+create\b/.test(command);
+const isPush = runs(String.raw`git\s+push\b(?![^;&|\n]*(--delete|\s-d\b))`);
+const isPrCreate = runs(String.raw`gh\s+pr\s+create\b`);
 
 if (isPush || isPrCreate) {
   let changed;
