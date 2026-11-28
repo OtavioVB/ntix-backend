@@ -2,7 +2,7 @@
 
 > **Documento vivo.** Toda mudança na estrutura de IA (agentes, skills, hooks, memória, grafo, permissões) atualiza este guia no mesmo PR: o diagrama afetado, o glossário e a [linha do tempo](#10-linha-do-tempo-da-evolução). O hook `bash-guard` barra o push que mexe na estrutura de IA sem mexer aqui.
 >
-> Última atualização: 2026-11-28, REQ15 (security-reviewer e grayware-check).
+> Última atualização: 2026-11-28, REQ15 (security-reviewer, grayware-check e hook ai-memory-check).
 
 Este guia explica como a inteligência artificial trabalha neste repositório. Ele começa pelo básico, para quem nunca usou um agente de IA, e vai se aprofundando. Se um termo não fizer sentido, ele está no [glossário](#12-glossário).
 
@@ -75,7 +75,7 @@ flowchart TB
     end
 
     subgraph Guardas["Guardas: o que a IA não consegue pular"]
-        HK[Hooks<br/>bash-guard, codegraph-sync, ai-memory]
+        HK[Hooks<br/>bash-guard, codegraph-sync, ai-memory, ai-memory-check]
         LT[local-tests<br/>suítes na máquina]
         CI[Esteira GitHub Actions + Sonar]
     end
@@ -373,6 +373,14 @@ flowchart LR
 
 **Diferencial.** Dezenas de linhas no lugar de milhares, com a mesma informação útil.
 
+### Caso 8: memória desconectada e o site bloqueado na faculdade (REQ15)
+
+**Contexto.** O usuário relatou que ninguém no Wi-Fi da faculdade abria `ntix.com.br`: o filtro marcava o site como grayware. Na mesma sessão, o MCP do ai-memory abriu com `CONNECTION_CLOSED`.
+
+**O que a estrutura fez.** O orquestrador investigou o domínio com `curl` e leu `gateway/` e `web/`, levantando dez sinais de má reputação (vitrine em demonstração parecendo loja falsa, soft-404, sem cabeçalhos, domínio novo). O resultado virou o REQ15, o agente `security-reviewer` e a skill `grayware-check`, cujo script verifica os sinais sem a IA ler respostas HTTP inteiras. No ai-memory, o problema era a virtualização do `%LOCALAPPDATA%` no Claude Desktop: o bridge lia outro token. O hook `ai-memory-check` corrige o MCP e sobe o servidor em toda sessão.
+
+**Diferencial.** Uma reclamação vaga ("o site é bloqueado") virou um diagnóstico verificável e uma correção que o script confirma depois do deploy.
+
 ## 10. Linha do tempo da evolução
 
 ```mermaid
@@ -390,6 +398,7 @@ timeline
         PR 34 : ai-memory (RFC 0013), skill project-memory, resumo para subagentes, este guia
     section Segurança
         REQ15 : agente security-reviewer e skill grayware-check
+        REQ15 : hook ai-memory-check (MCP conectado em toda sessão)
 ```
 
 | PR | O que entrou | Que problema resolveu |

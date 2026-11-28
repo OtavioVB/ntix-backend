@@ -1,0 +1,8 @@
+.legal-page {
+  max-width: 72ch;
+  padding-block: var(--n-space-8, 2rem);
+}
+
+.legal-page h2 {
+  margin-top: var(--n-space-6, 1.5rem);
+}

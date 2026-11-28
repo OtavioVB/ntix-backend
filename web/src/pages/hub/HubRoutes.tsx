@@ -1,5 +1,6 @@
 import { Navigate, Route, Routes } from "react-router-dom";
 import { AccountLayout, AvatarPage, CustomerLoginPage, OrderDetailPage, OrdersPage, ProfilePage, TicketDetailPage, TicketsPage } from "../account/AccountPages";
+import { ContactPage, PrivacyPage, TermsPage } from "../legal/LegalPages";
 import { CheckoutPage } from "./CheckoutPage";
 import { EventPage } from "./EventPage";
 import { HubHomePage } from "./HubHomePage";
@@ -25,6 +26,9 @@ export default function HubRoutes() {
           <Route path="avatar" element={<AvatarPage />} />
           <Route path="dados" element={<ProfilePage />} />
         </Route>
+        <Route path="termos" element={<TermsPage />} />
+        <Route path="privacidade" element={<PrivacyPage />} />
+        <Route path="contato" element={<ContactPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>

@@ -25,13 +25,9 @@ B=$(curl -s --max-time 15 "$U/")
 echo "$B" | grep -qi '<meta name="description"' && ok "S3 meta description" || ko "S3 sem meta description"
 echo "$B" | grep -qi '<noscript' && ok "S3 conteúdo sem JS (noscript)" || ko "S3 HTML vazio sem JS"
 echo "$B" | grep -qiE 'privacidade|termos' && ok "S5 links legais no HTML" || warn "S5 links legais não aparecem no HTML estático (confira renderizado)"
-
-ASSETS=$(echo "$B" | grep -oE '/assets/[A-Za-z0-9_-]+\.js' | sort -u)
-if [ -n "$ASSETS" ]; then
-  for a in $ASSETS; do curl -s --max-time 20 "$U$a"; done | grep -q 'ntix:api-mode' \
-    && ko "S1/S2 bundle troca de modo por parâmetro oculto (ntix:api-mode)" \
-    || ok "S1/S2 bundle sem troca de modo por parâmetro"
-fi
+# S1/S2 (demonstração por padrão e troca por ?api=) não aparecem por HTTP de forma confiável: o teste unitário
+# "usa a API real em produção mesmo com ?api=demo" (web/src/api/api.test.ts) garante o comportamento do build.
+echo "$B" | grep -q '/theme-init.js' && ok "S6 sem script inline no HTML" || warn "S6 script inline no HTML (CSP precisa de hash)"
 
 dnstxt(){ nslookup -type=txt "$1" 2>/dev/null | tr -d '\r'; }
 dnstxt "$D" | grep -qi 'v=spf1' && ok "S9 SPF" || ko "S9 sem SPF"

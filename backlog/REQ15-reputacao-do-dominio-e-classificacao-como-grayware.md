@@ -1,6 +1,6 @@
 # REQ15 - Reputação do Domínio e Classificação como Grayware
 
-- **Status**: Proposto
+- **Status**: Em implementação
 - **Área**: plataforma / segurança e conformidade (gateway, `web/`, DNS)
 - **Depende de**: nenhum (toca o que REQ11 e REQ12 entregaram na vitrine e no login do cliente)
 
@@ -37,7 +37,9 @@ A investigação feita em 2026-11-28 (`curl` no domínio, leitura de `gateway/` 
 | S9 | **Domínio jovem com certificado DV gratuito** (Let's Encrypt, emitido em 2026-11-21) e **sem SPF, DKIM e DMARC** no DNS. | Idade do domínio e ausência de autenticação de e-mail são entradas diretas dos modelos de reputação; qualquer um pode enviar e-mail "da Ntix". |
 | S10 | **Login e cadastro em subdomínio separado** (`produtores.ntix.com.br`) servido pelo mesmo SPA, também em demonstração por padrão. | Formulário de credencial em página sem conteúdo institucional reforça S1. |
 
-Hipótese principal: **S1 + S2 + S5** fazem o domínio parecer uma loja falsa; **S3, S4, S6–S9** baixam a nota geral e empurram o veredito para o limiar de "grayware/suspeito". Os motores que acusaram serão confirmados na etapa de diagnóstico (RN1) antes das correções serem dadas por encerradas.
+Hipótese principal: **S1 + S2 + S5** fazem o domínio parecer uma loja falsa; **S3, S4, S6–S9** baixam a nota geral e empurram o veredito para o limiar de "grayware/suspeito".
+
+**Onde foi acusado (relato do usuário, 2026-11-28)**: o filtro de conteúdo da rede Wi-Fi de uma faculdade bloqueava `https://ntix.com.br` para todos os usuários da rede. Filtros de rede institucionais (FortiGuard/Fortinet, Palo Alto, Cisco Umbrella, Sophos, Check Point) bloqueiam por **categoria** e costumam negar por padrão "Newly Registered Domain", "Newly Observed Domain", "Uncategorized" e "Suspicious/Grayware". Um domínio de dias (S9) cai aí antes de qualquer outro sinal. Por isso, além de tirar os sinais, o requisito exige **pedir a categorização** do domínio a cada fornecedor (RN11): é o que destrava a rede da faculdade.
 
 ## Riscos
 
@@ -70,7 +72,7 @@ Não há endpoint novo na WebApi. As mudanças são de gateway (`gateway/*.conf`
 - **RN8 — Cabeçalhos e banner.** Em todos os `server` de `gateway/`: `server_tokens off`; `Strict-Transport-Security "max-age=31536000; includeSubDomains"`; `X-Content-Type-Options nosniff`; `Referrer-Policy strict-origin-when-cross-origin`; `Permissions-Policy` negando câmera, microfone e geolocalização; `Content-Security-Policy` com `default-src 'self'`, `frame-ancestors 'none'`, `object-src 'none'`, `base-uri 'self'` e as origens realmente usadas (`api.ntix.com.br`). Os cabeçalhos ficam num `include` (`gateway/security-headers.conf`) repetido por `location`, porque `add_header` na `location` descarta os herdados.
 - **RN9 — Superfície administrativa fechada.** `database.ntix.com.br` sai do DNS público e do certificado; o pgAdmin passa a ser acessado por túnel SSH ou VPN. Nginx do servidor atualizado para versão suportada.
 - **RN10 — Verificação contínua.** A esteira roda o script `.claude/skills/grayware-check/scripts/check.sh` contra produção depois do deploy e falha se algum sinal S1–S9 verificável por HTTP/DNS voltar.
-- **RN11 — Pedido de revisão.** Com RN2–RN10 entregues e a verificação verde, pedir reclassificação a cada motor que acusou (formulário de *false positive* do fornecedor, Google Search Console > Problemas de segurança, Microsoft *Report a site*), registrando data e protocolo em `docs/seguranca/reputacao-do-dominio.md`.
+- **RN11 — Categorização e pedido de revisão.** Com RN2–RN8 entregues em produção e a verificação verde, pedir a categorização de `ntix.com.br` e `produtores.ntix.com.br` como "Business" / "Entertainment" / "Shopping" nos filtros de rede (FortiGuard Web Filter *Request a review*, Palo Alto *Test A Site*, Cisco Talos *Reputation Center*, Cisco Umbrella, Sophos, Check Point *URL Categorization*), e a reclassificação a cada motor que acusou (VirusTotal: contato do fornecedor; Google Search Console > Problemas de segurança; Microsoft *Report a site*). Registrar data e protocolo em `docs/seguranca/reputacao-do-dominio.md`. Se a TI da faculdade informar o fornecedor do filtro, ele é o primeiro.
 
 ### Camadas
 - **Domain, Application, Infra**: sem mudança.
@@ -137,10 +139,23 @@ Funcionalidade: Reputação do domínio ntix.com.br
     Então nenhum motor classifica o domínio como grayware, suspeito ou malicioso
 ```
 
+## Entrega (2026-11-28)
+
+| RN | Situação |
+|---|---|
+| RN2, RN3 | Entregue: `web/src/api/mode.ts` força `real` no build de produção; demonstração só em build com `VITE_DEMO=true` |
+| RN4 | Entregue: `/termos`, `/privacidade`, `/contato` e rodapé; razão social, CNPJ e e-mail vêm de `legal` no `whitelabel.json` (vazios até o usuário informar) |
+| RN5 | Entregue: `web/index.html` com título, descrição, Open Graph e `noscript`; script de tema em `/theme-init.js` |
+| RN6 | Entregue: `robots.txt`, `sitemap.xml`, `/.well-known/security.txt`; `gateway/snippets/static-files.inc` dá 404 a arquivo inexistente |
+| RN8 | Entregue: `gateway/snippets/security-headers.inc` e `gateway/hardening.conf` (`server_tokens off`) |
+| RN7 | Pendente do usuário: SPF/DKIM/DMARC no DNS |
+| RN9 | Mantido: o pgAdmin em `database.ntix.com.br` foi decisão anterior do usuário, já restrito por lista de IPs (403); fica como decisão em aberto |
+| RN1, RN10, RN11 | Pendentes: diagnóstico nos motores, verificação na esteira e categorização, depois do deploy |
+
 ## Decisões em aberto
 
-1. **Onde fica a demonstração?** Provisório: `demo.ntix.com.br`, com faixa fixa e `noindex`. Alternativa: só local.
-2. **Quais motores acusaram grayware?** Provisório: tratar todos os sinais; o diagnóstico (RN1) confirma. Se você souber o antivírus ou o print do alerta, ele direciona a revisão.
-3. **Dados legais (razão social, CNPJ, contato, textos de termos e privacidade)**: precisam vir de você.
-4. **Provedor de e-mail transacional** para o DKIM: qual é?
-5. **pgAdmin**: remover do público e usar túnel SSH (provisório) ou manter com outra proteção?
+1. **Onde fica a demonstração?** Provisório: nenhum endereço público; build com `VITE_DEMO=true` quando você quiser publicá-la (sugestão `demo.ntix.com.br`, com `noindex`).
+2. **Fornecedor do filtro da faculdade**: se a TI informar (FortiGuard, Palo Alto, Umbrella...), a categorização começa por ele.
+3. **Dados legais (razão social, CNPJ, e-mail de contato e revisão jurídica dos textos)**: preencher `legal` no `whitelabel.json`.
+4. **Provedor de e-mail transacional** para o DKIM.
+5. **pgAdmin**: manter com lista de IPs (provisório) ou tirar do DNS e do certificado e usar túnel SSH.

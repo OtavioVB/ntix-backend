@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { apiBaseUrl, auditableHeaders, postJson } from "./client";
-import { getApiMode, isRealApi } from "./mode";
+import { demoAllowed, getApiMode, isRealApi } from "./mode";
 import { mapNotifications, submitProducerSignup, type SignupValues } from "../pages/producers/signup";
 
 const VALUES: SignupValues = {
@@ -39,6 +39,21 @@ describe("modo da API", () => {
 
   it("ignora valores desconhecidos", () => {
     expect(getApiMode("?api=producao")).toBe("demo");
+  });
+
+  it("não permite demonstração no build de produção", () => {
+    expect(demoAllowed({ PROD: true })).toBe(false);
+    expect(demoAllowed({ PROD: true, VITE_DEMO: "true" })).toBe(true);
+    expect(demoAllowed({ PROD: false })).toBe(true);
+  });
+
+  it("usa a API real em produção mesmo com ?api=demo", () => {
+    vi.stubEnv("PROD", true);
+    try {
+      expect(getApiMode("?api=demo")).toBe("real");
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 });
 

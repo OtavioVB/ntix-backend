@@ -22,6 +22,13 @@ export type WhitelabelConfig = {
     /** Cor da barra do navegador no celular, por tema. */
     themeColor?: { light?: string; dark?: string };
   };
+  /** Identificação da empresa no rodapé e nas páginas legais (REQ15 RN4). Campo vazio não aparece. */
+  legal?: {
+    companyName?: string;
+    /** CNPJ, já formatado. */
+    document?: string;
+    contactEmail?: string;
+  };
   colors?: {
     /** Cor da marca e de destaque (botão principal, foco, detalhes). Degraus 50–900. */
     primary?: ColorScale;
