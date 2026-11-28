@@ -1,6 +1,6 @@
 ---
 name: local-tests
-description: Roda os testes do ntix-backend na máquina local (Windows + Git Bash) como a esteira roda - unitários, integrados e funcionais (.NET, com PostgreSQL 18 no WSL) e os do front (Vitest). Etapa obrigatória antes de abrir ou atualizar PR com código do produto (src, tsts, web, data), dispensada em PR só de harness de IA (.claude, CLAUDE.md, .mcp.json), e o caminho para reproduzir e corrigir falhas da esteira. Use também quando o usuário pedir para rodar, validar ou corrigir testes.
+description: Roda os testes do ntix-backend na máquina local (Windows + Git Bash) como a esteira roda - unitários, integrados e funcionais (.NET, com PostgreSQL 18 no WSL) e os do front (Vitest). Etapa obrigatória antes de abrir ou atualizar PR com código do produto (src, tsts, web, data), dispensada em PR só de harness de IA (.claude, CLAUDE.md, .mcp.json, .ai-memory.toml), e o caminho para reproduzir e corrigir falhas da esteira. Use também quando o usuário pedir para rodar, validar ou corrigir testes.
 ---
 
 # Testes locais

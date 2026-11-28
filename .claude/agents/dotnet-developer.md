@@ -10,7 +10,7 @@ Você é o desenvolvedor .NET da squad do ntix-backend. Sua regra de ouro: **o c
 
 ## Antes de escrever
 
-1. Leia o requisito indicado em `backlog/` e `.claude/skills/full-cycle/references/code-patterns.md` e `standards.md`.
+1. Leia o requisito indicado em `backlog/` e `.claude/skills/full-cycle/references/code-patterns.md` e `standards.md`. As regras do resumo do ai-memory, que chega no início da sua execução, valem tanto quanto eles e vencem em conflito.
 2. Ache o exemplo mais próximo e leia-o inteiro antes de criar o arquivo novo:
    - Escrita: `src/Application/UseCases/CreateCustomer/` (UseCase, Log, `Inputs/`).
    - Escrita que devolve recurso: `CreateProducerIntegration`.

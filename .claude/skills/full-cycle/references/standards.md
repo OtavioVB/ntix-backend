@@ -1,6 +1,6 @@
 # Padrões do ntix-backend
 
-Fonte da verdade dos padrões. Registre aqui apenas o que o usuário estipulou ou o que o repositório já mostra, nunca uma preferência sua. Ao receber uma instrução nova, atualize este arquivo no mesmo turno.
+Linha de base versionada dos padrões, com o que o usuário estipulou ou o repositório mostra até 2026-11-28. Padrões novos não entram aqui: vão para o ai-memory (`_rules/padroes/`, skill `project-memory`), que é a memória de registro e entra no contexto de toda sessão. Este arquivo só muda quando uma regra nova altera ou revoga um trecho dele; nesse caso, ajuste o trecho no mesmo turno e cite a página da memória.
 
 ## Estipulado pelo usuário
 
@@ -84,6 +84,7 @@ Toda nova aplicação de apresentação referencia apenas `Application`. `Domain
 - Token é recurso crítico: verificação determinística vira hook ou script com saída enxuta em vez de a IA ler saída longa. Push e PR com código alterado exigem `run-tests.sh all` verde e cobertura do código alterado de pelo menos 80%; o status da esteira e do Sonar vem do `pipeline-status`, nunca do log inteiro (estipulado em 2026-11-28).
 - Navegação da IA pelo CodeGraph (RFC 0012): só o agente principal consulta o grafo e entrega aos subagentes a lista de arquivos afetados no briefing; não há hook injetando instruções nos subagentes e Grep continua permitido para o que o grafo não vê. CLI instalado por npm global com versão exata (estipulado em 2026-11-28).
 - Toda correção de desvio da IA vira guardrail pela skill `self-improvement`; desvio repetido ou mecânico escala para passo de skill ou script (estipulado em 2026-11-28).
+- Memória da IA no ai-memory (RFC 0013): regras, padrões, decisões, conhecimentos e guardrails novos são gravados lá pela skill `project-memory`, não neste arquivo nem em skills; dados em `%USERPROFILE%\.ai-memory` (estipulado em 2026-11-28).
 - Quando o usuário pedir a implementação sem perguntas, decida pelas estratégias já registradas aqui e no requisito, e registre cada decisão na seção "Decisões tomadas na implementação" do próprio requisito (ex.: REQ4).
 
 ### Padrões de código
