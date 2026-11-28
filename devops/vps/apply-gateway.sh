@@ -7,7 +7,7 @@ set -euo pipefail
 GATEWAY_DIR="${1:?Informe a pasta com os arquivos do gateway}"
 DATABASE_ALLOWED_IPS_FILE="${2:-}"
 # Precisam apontar para este servidor no DNS antes da emissão: o Let's Encrypt valida cada um pela porta 80.
-CERT_DOMAINS=(ntix.com.br www.ntix.com.br api.ntix.com.br produtores.ntix.com.br database.ntix.com.br)
+CERT_DOMAINS=(ntix.com.br www.ntix.com.br api.ntix.com.br produtores.ntix.com.br database.ntix.com.br demo.ntix.com.br)
 CERT_NAME="ntix.com.br"
 CERT_FILE="/etc/letsencrypt/live/$CERT_NAME/fullchain.pem"
 # 80: validação do Let's Encrypt e redirecionamento. 443: HTTPS.

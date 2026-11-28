@@ -1,0 +1,15 @@
+.demo-banner {
+  position: sticky;
+  top: 0;
+  z-index: 1000;
+  padding: 0.5rem 1rem;
+  text-align: center;
+  font-size: 0.875rem;
+  background: var(--n-brand, #c99b14);
+  color: var(--n-on-brand, #1b1d20);
+}
+
+.demo-banner a {
+  color: inherit;
+  font-weight: 600;
+}

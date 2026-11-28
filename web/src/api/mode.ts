@@ -31,13 +31,25 @@ function store(mode: ApiMode) {
   }
 }
 
-/** Produção sem demonstração: o parâmetro `?api=` é ignorado e o modo é sempre `real`. */
-export function demoAllowed(env: { PROD?: boolean; VITE_DEMO?: string } = import.meta.env): boolean {
-  return !env.PROD || env.VITE_DEMO === "true";
+type BuildEnv = { PROD?: boolean; VITE_DEMO?: string };
+
+/** Build publicado em demo.ntix.com.br (REQ16): `VITE_DEMO=true` num build de produção. */
+export function isDemoBuild(env: BuildEnv = import.meta.env): boolean {
+  return Boolean(env.PROD) && env.VITE_DEMO === "true";
+}
+
+/**
+ * Builds publicados não trocam de modo por parâmetro: produção é sempre `real` (REQ15) e a demonstração é
+ * sempre `demo`, sem chamar a API real (REQ16 RN2). Fora deles (dev, testes), `null`: vale a query.
+ */
+export function forcedApiMode(env: BuildEnv = import.meta.env): ApiMode | null {
+  if (!env.PROD) return null;
+  return isDemoBuild(env) ? "demo" : "real";
 }
 
 export function getApiMode(search = window.location.search): ApiMode {
-  if (!demoAllowed()) return "real";
+  const forced = forcedApiMode();
+  if (forced) return forced;
 
   const requested = new URLSearchParams(search).get(API_MODE_PARAM);
 

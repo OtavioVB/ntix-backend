@@ -1,6 +1,7 @@
 import { Suspense, lazy } from "react";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { CustomerProvider } from "./customer/session";
+import { DemoBanner } from "./features/demo/DemoBanner";
 import { LoginPage } from "./pages/login/LoginPage";
 import { LOGIN_PATH, isProducerHost } from "./producer/paths";
 import { ProducerSessionProvider } from "./producer/session";
@@ -12,6 +13,8 @@ const ProducersPage = lazy(() => import("./pages/producers/ProducersPage").then(
 export function App() {
   return (
     <BrowserRouter>
+      {/* Condição estática: o Vite substitui a variável e elimina a faixa do build de produção (REQ16 RN3). */}
+      {import.meta.env.VITE_DEMO === "true" && <DemoBanner />}
       <ProducerSessionProvider>
         <CustomerProvider>
           <Suspense fallback={null}>
