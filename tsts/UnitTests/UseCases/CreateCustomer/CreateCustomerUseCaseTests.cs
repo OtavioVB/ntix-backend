@@ -185,19 +185,13 @@ public sealed class CreateCustomerUseCaseTests : IDisposable
     public async Task Given_NewCustomer_When_Executing_Should_CreateSpansOfPasswordDefinitionWithoutPassword()
     {
         // Arrange
-        var spans = new List<Activity>();
-        using var listener = new ActivityListener
-        {
-            ShouldListenTo = source => source.Name == CreateCustomerDiagnostics.NAME,
-            Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllData,
-            ActivityStopped = spans.Add,
-        };
-        ActivitySource.AddActivityListener(listener);
+        using var activities = new ActivityCollector(CreateCustomerDiagnostics.NAME);
 
         // Act
         await _useCase.ExecuteAsync(BuildInput(), BuildAuditableInfo());
 
         // Assert
+        var spans = activities.Trace("CreateCustomer", CORRELATION_ID);
         Assert.Single(spans, span => span.OperationName == "CreateCustomer.GeneratePasswordSalt");
         var hashSpan = Assert.Single(spans, span => span.OperationName == "CreateCustomer.HashPassword");
         Assert.Equal(PasswordHashValueObject.ITERATIONS, hashSpan.GetTagItem("ntix.password.iterations"));

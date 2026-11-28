@@ -38,6 +38,18 @@ public sealed class ActivityCollector : IDisposable
         }
     }
 
+    /// <summary>
+    /// Spans encerrados do trace do span <paramref name="operationName"/> com o <c>ntix.correlation_id</c> do teste,
+    /// incluindo os filhos, que não carregam o correlation id. Spans de outros testes em paralelo ficam de fora.
+    /// </summary>
+    public IReadOnlyList<Activity> Trace(string operationName, string correlationId)
+    {
+        var root = Single(operationName, correlationId);
+
+        lock (_activities)
+            return _activities.Where(activity => activity.TraceId == root.TraceId).ToList();
+    }
+
     public void Dispose()
         => _listener.Dispose();
 }
