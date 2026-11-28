@@ -36,4 +36,9 @@ if ($current -eq $Version) {
 }
 
 & $Exe setup --yes --agent claude-code --data-dir $DataDir --absolute-paths --language pt-BR
+
+# O setup grava o MCP só com `mcp-bridge`; dentro do Claude Desktop (MSIX) o bridge resolve o data dir no cache
+# do pacote, lê outro token e o servidor recusa (CONNECTION_CLOSED). Fixar --data-dir/--config no MCP global.
+# O hook SessionStart ai-memory-check.mjs faz a mesma correção e confere o servidor a cada sessão.
+node (Join-Path $PSScriptRoot '..\..\..\hooks\ai-memory-check.mjs')
 Write-Host 'Reinicie o Claude Code para carregar os hooks e o MCP do ai-memory.'

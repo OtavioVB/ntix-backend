@@ -6,6 +6,7 @@
     "faviconUrl": "/favicon.svg",
     "themeColor": { "light": "#ffffff", "dark": "#1b1d20" }
   },
+  "legal": { "companyName": "", "document": "", "contactEmail": "" },
   "colors": {
     "primary": {
       "50": "#fbf6e3",

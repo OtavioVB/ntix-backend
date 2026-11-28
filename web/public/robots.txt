@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /conta
+Disallow: /eventos/*/checkout
+
+Sitemap: https://ntix.com.br/sitemap.xml

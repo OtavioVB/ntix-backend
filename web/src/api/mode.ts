@@ -1,7 +1,10 @@
 /**
- * Modo de integração com a API. Por padrão o front roda em demonstração, sem chamar o backend.
- * `?api=real` em qualquer endereço liga as requisições reais; `?api=demo` volta para a demonstração.
- * A escolha fica na aba (sessionStorage), para sobreviver à navegação entre rotas, que descarta a query.
+ * Modo de integração com a API.
+ * Build de produção: sempre a API real. Uma vitrine com eventos fictícios e um parâmetro oculto que troca o
+ * conteúdo fazem filtros de reputação classificarem o domínio como grayware (REQ15 RN2 e RN3). A demonstração
+ * só existe num build feito com `VITE_DEMO=true`, publicado em endereço próprio.
+ * Fora de produção (dev, testes, build de demonstração): demonstração por padrão; `?api=real` liga as requisições
+ * reais e `?api=demo` volta. A escolha fica na aba (sessionStorage), para sobreviver à navegação entre rotas.
  */
 export type ApiMode = "demo" | "real";
 
@@ -28,7 +31,14 @@ function store(mode: ApiMode) {
   }
 }
 
+/** Produção sem demonstração: o parâmetro `?api=` é ignorado e o modo é sempre `real`. */
+export function demoAllowed(env: { PROD?: boolean; VITE_DEMO?: string } = import.meta.env): boolean {
+  return !env.PROD || env.VITE_DEMO === "true";
+}
+
 export function getApiMode(search = window.location.search): ApiMode {
+  if (!demoAllowed()) return "real";
+
   const requested = new URLSearchParams(search).get(API_MODE_PARAM);
 
   if (isApiMode(requested)) {

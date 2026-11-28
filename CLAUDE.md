@@ -15,7 +15,7 @@ Backend em .NET 10: `src/` (WebApi, Application, Domain, Infra) e `tsts/` (teste
 
 ## Squad multiagente
 
-Baseada no Everything Claude Code (ECC), em `.claude/agents/`. O `orchestrator` é o agente principal da sessão (`.claude/settings.json`) e delega aos subagentes. Todos rodam com esforço baixo; agentes de planejamento e de conhecimento de mais alto nível usam Opus (`orchestrator`, `architect`, `harness-optimizer`) e os de execução usam Haiku (`dotnet-developer` para código de produção em `src/`, `test-engineer` para unitários, integrados, funcionais e k6). Agente vindo do ECC é adaptado ao projeto, sem trazer scripts ou estruturas que não existam aqui.
+Baseada no Everything Claude Code (ECC), em `.claude/agents/`. O `orchestrator` é o agente principal da sessão (`.claude/settings.json`) e delega aos subagentes. Todos rodam com esforço baixo; agentes de planejamento e de conhecimento de mais alto nível usam Opus (`orchestrator`, `architect`, `harness-optimizer`, `security-reviewer` para segurança, conformidade e reputação do domínio) e os de execução usam Haiku (`dotnet-developer` para código de produção em `src/`, `test-engineer` para unitários, integrados, funcionais e k6). Agente vindo do ECC é adaptado ao projeto, sem trazer scripts ou estruturas que não existam aqui.
 
 ## Navegação por codegraph
 

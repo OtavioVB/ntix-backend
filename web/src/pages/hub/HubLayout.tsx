@@ -6,6 +6,14 @@ import { Icon, Scene, ThemeToggle, Wordmark } from "../../design-system";
 import { useCustomer } from "../../customer/session";
 import { Avatar } from "../../features/avatar/Avatar";
 import { producerAreaHref } from "../../producer/paths";
+import { legalInfo } from "../legal/LegalPages";
+
+/** Razão social e CNPJ no rodapé, quando o whitelabel.json os informa (REQ15 RN4). */
+function FooterCompany() {
+  const { companyName, document } = legalInfo();
+  if (!companyName && !document) return null;
+  return <p className="hub-footer__company">{[companyName, document && `CNPJ ${document}`].filter(Boolean).join(" · ")}</p>;
+}
 
 function HubSearch() {
   const [params] = useSearchParams();
@@ -86,7 +94,11 @@ export function HubLayout() {
             <Link to="/conta">Minha conta</Link>
             <Link to={producerAreaHref("signup")}>Venda seus ingressos na Ntix</Link>
             <Link to={producerAreaHref("login")}>Acesso do produtor</Link>
+            <Link to="/termos">Termos de uso</Link>
+            <Link to="/privacidade">Privacidade</Link>
+            <Link to="/contato">Contato</Link>
           </nav>
+          <FooterCompany />
         </div>
       </Scene>
     </div>

@@ -5,19 +5,25 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#1b1d20" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-    <title>Ntix</title>
-    <script>
-      /* Antes da primeira pintura, para não piscar no tema errado. A regra completa está em design-system/theme.ts. */
-      try {
-        var saved = localStorage.getItem("ntix.theme");
-        document.documentElement.dataset.theme = saved === "light" || saved === "dark" ? saved : matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
-      } catch (error) {
-        document.documentElement.dataset.theme = "dark";
-      }
-    </script>
+    <!-- Título, descrição e noscript: quem lê sem JavaScript (robôs, filtros de reputação) precisa ver o que é o site (REQ15 RN5). -->
+    <title>Ntix | Ingressos para eventos</title>
+    <meta name="description" content="Ntix é a plataforma de venda de ingressos para eventos: o produtor publica o evento e o público compra o ingresso com PIX e recebe o QR Code de entrada." />
+    <link rel="canonical" href="https://ntix.com.br/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Ntix" />
+    <meta property="og:title" content="Ntix | Ingressos para eventos" />
+    <meta property="og:description" content="Compre ingressos para eventos com PIX e receba o QR Code de entrada." />
+    <meta property="og:url" content="https://ntix.com.br/" />
+    <script src="/theme-init.js"></script>
+    <script type="module" src="/src/main.tsx"></script>
   </head>
   <body data-scene="palco">
+    <noscript>
+      <h1>Ntix: ingressos para eventos</h1>
+      <p>A Ntix é uma plataforma de venda de ingressos. Produtores publicam seus eventos e o público compra o ingresso com PIX, recebendo o QR Code de entrada.</p>
+      <p>Para comprar, ative o JavaScript no navegador.</p>
+      <p><a href="/termos">Termos de uso</a> · <a href="/privacidade">Política de privacidade</a> · <a href="/contato">Contato</a></p>
+    </noscript>
     <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

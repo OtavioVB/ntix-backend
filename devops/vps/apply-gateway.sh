@@ -115,6 +115,10 @@ if ! certificate_covers_all_domains; then
     fi
 fi
 
+# Trechos incluídos pelos server (gateway/snippets/*.inc): fora de conf.d, que só recebe arquivos de nível http.
+"${SUDO[@]}" install -d -m 755 /etc/nginx/ntix
+"${SUDO[@]}" install -m 644 "$GATEWAY_DIR"/snippets/*.inc /etc/nginx/ntix/
+
 replace_config "$GATEWAY_DIR"/*.conf
 
 echo "[ntix] Gateway aplicado."
