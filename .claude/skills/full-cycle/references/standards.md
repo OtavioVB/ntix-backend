@@ -82,6 +82,7 @@ Toda nova aplicação de apresentação referencia apenas `Application`. `Domain
 - Squad multiagente com base no ECC: agente primário `orchestrator` em Opus com esforço baixo; subagentes de execução em Haiku com esforço baixo (estipulado em 2026-11-28).
 - Subagentes de planejamento ou de conhecimento de mais alto nível (hoje `architect` e `harness-optimizer`) usam Opus com esforço baixo (estipulado em 2026-11-28).
 - Token é recurso crítico: verificação determinística vira hook ou script com saída enxuta em vez de a IA ler saída longa. Push e PR com código alterado exigem `run-tests.sh all` verde e cobertura do código alterado de pelo menos 80%; o status da esteira e do Sonar vem do `pipeline-status`, nunca do log inteiro (estipulado em 2026-11-28).
+- Navegação da IA pelo CodeGraph (RFC 0012): só o agente principal consulta o grafo e entrega aos subagentes a lista de arquivos afetados no briefing; não há hook injetando instruções nos subagentes e Grep continua permitido para o que o grafo não vê. CLI instalado por npm global com versão exata (estipulado em 2026-11-28).
 - Toda correção de desvio da IA vira guardrail pela skill `self-improvement`; desvio repetido ou mecânico escala para passo de skill ou script (estipulado em 2026-11-28).
 - Quando o usuário pedir a implementação sem perguntas, decida pelas estratégias já registradas aqui e no requisito, e registre cada decisão na seção "Decisões tomadas na implementação" do próprio requisito (ex.: REQ4).
 
@@ -102,6 +103,7 @@ Toda nova aplicação de apresentação referencia apenas `Application`. `Domain
 - Casos de uso são orquestradores de serviços de domínio, de infraestrutura e externos.
 - Testes unitários, integrados, funcionais e de carga.
 - Antes de abrir ou atualizar um PR, os testes unitários, integrados, funcionais e do front rodam na máquina pela skill `local-tests`, e as falhas são corrigidas antes do push. Depois, a esteira do PR é acompanhada até ficar verde, e só então o PR é liberado ao usuário (estipulado no REQ4).
+- Estruturação ou refatoração do uso de IA (mudanças só em `.claude/`, `CLAUDE.md`, `.mcp.json` e na documentação deles, sem tocar `src/`, `tsts/`, `web/` nem `data/`) não roda os testes locais: as suítes validam o produto, não o ambiente de desenvolvimento do engenheiro. A esteira do PR continua precisando ficar verde (estipulado em 2026-11-28).
 - Os testes de carga (k6) são escritos, não executados: precisam da API no ar e dos números do usuário.
 
 ### Testes

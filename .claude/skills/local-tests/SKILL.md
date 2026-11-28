@@ -1,11 +1,11 @@
 ---
 name: local-tests
-description: Roda os testes do ntix-backend na máquina local (Windows + Git Bash) como a esteira roda - unitários, integrados e funcionais (.NET, com PostgreSQL 18 no WSL) e os do front (Vitest). Etapa obrigatória antes de abrir ou atualizar qualquer PR, e o caminho para reproduzir e corrigir falhas da esteira. Use também quando o usuário pedir para rodar, validar ou corrigir testes.
+description: Roda os testes do ntix-backend na máquina local (Windows + Git Bash) como a esteira roda - unitários, integrados e funcionais (.NET, com PostgreSQL 18 no WSL) e os do front (Vitest). Etapa obrigatória antes de abrir ou atualizar PR com código do produto (src, tsts, web, data), dispensada em PR só de harness de IA (.claude, CLAUDE.md, .mcp.json), e o caminho para reproduzir e corrigir falhas da esteira. Use também quando o usuário pedir para rodar, validar ou corrigir testes.
 ---
 
 # Testes locais
 
-Etapa obrigatória do `full-cycle` (seções 4.2 e 4.3): todo trabalho roda `all` aqui antes de abrir ou atualizar o PR, e é por aqui que se reproduz uma falha da esteira antes de corrigi-la. O PR só é liberado com as suítes locais e a esteira verdes.
+Etapa obrigatória do `full-cycle` (seções 4.2 e 4.3): todo trabalho que toca `src/`, `tsts/`, `web/` ou `data/` roda `all` aqui antes de abrir ou atualizar o PR, e é por aqui que se reproduz uma falha da esteira antes de corrigi-la. O PR só é liberado com as suítes locais e a esteira verdes.
 
 ## Como rodar
 

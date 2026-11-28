@@ -483,3 +483,7 @@ $RECYCLE.BIN/
 
 # Estado local dos hooks do Claude Code (testes verdes registrados por máquina)
 .claude/.state/
+
+# Índice local do CodeGraph, um por máquina e por worktree (RFC 0012)
+.codegraph/
+.codegraph-wsl/

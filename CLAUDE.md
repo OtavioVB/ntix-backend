@@ -10,12 +10,16 @@ Backend em .NET 10: `src/` (WebApi, Application, Domain, Infra) e `tsts/` (teste
 - A integração do front (`web/`) com a API passa pela skill `frontend-integration` (`.claude/skills/frontend-integration/SKILL.md`), guiada pelo OpenAPI da WebApi. O front fica em demonstração por padrão e só chama a API com `?api=real`.
 - Clean Architecture à risca: Presentation (WebApi, Workers, Console etc.) referencia Application, que referencia Infra e Domain.
 - Os padrões ficam em `.claude/skills/full-cycle/references/` (`standards.md` e `code-patterns.md`). Siga-os à risca e não introduza padrão, biblioteca ou arquitetura que não tenha sido estipulado. Antes de adicionar uma estrutura, avalie se ela é realmente necessária, mesmo que exista em um projeto de referência.
-- Antes de abrir ou atualizar um PR, rode na máquina os testes unitários, integrados, funcionais e do front pela skill `local-tests` (`.claude/skills/local-tests/SKILL.md`), com PostgreSQL 18 no WSL, e corrija as falhas. Depois do push, acompanhe a esteira do PR e corrija o que falhar: o PR só é liberado com ela verde. Os testes de carga (k6) são escritos, não executados.
+- Antes de abrir ou atualizar um PR, rode na máquina os testes unitários, integrados, funcionais e do front pela skill `local-tests` (`.claude/skills/local-tests/SKILL.md`), com PostgreSQL 18 no WSL, e corrija as falhas. Trabalho de estruturação ou refatoração do uso de IA (só `.claude/`, `CLAUDE.md`, `.mcp.json` e a documentação deles, sem tocar `src/`, `tsts/`, `web/` nem `data/`) não roda os testes: eles validam o produto, não o ambiente do engenheiro. Depois do push, acompanhe a esteira do PR e corrija o que falhar: o PR só é liberado com ela verde. Os testes de carga (k6) são escritos, não executados.
 - Dependência nova exige explicação prévia e RFC em `docs/rfcs/`.
 
 ## Squad multiagente
 
 Baseada no Everything Claude Code (ECC), em `.claude/agents/`. O `orchestrator` é o agente principal da sessão (`.claude/settings.json`) e delega aos subagentes. Todos rodam com esforço baixo; agentes de planejamento e de conhecimento de mais alto nível usam Opus (`orchestrator`, `architect`, `harness-optimizer`) e os de execução usam Haiku (`dotnet-developer` para código de produção em `src/`, `test-engineer` para unitários, integrados, funcionais e k6). Agente vindo do ECC é adaptado ao projeto, sem trazer scripts ou estruturas que não existam aqui.
+
+## Navegação por codegraph
+
+O CodeGraph (RFC 0012) mantém o grafo de símbolos e chamadas do repositório, atualizado pelo hook `SessionStart` e pelo servidor MCP de `.mcp.json`. Antes de varrer o repositório ou delegar, o `orchestrator` mapeia o impacto pela skill `codegraph` (`.claude/skills/codegraph/SKILL.md`) e entrega a cada subagente a lista de arquivos afetados no briefing; o subagente começa por ela e só usa Grep para o que o grafo não vê (DI, SQL, `.feature`, rotas do front, yml). Máquina nova: `node .claude/skills/codegraph/scripts/codegraph.mjs setup`.
 
 ## Ciclo de cada trabalho
 

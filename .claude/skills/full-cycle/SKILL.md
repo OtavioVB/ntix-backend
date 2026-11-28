@@ -10,7 +10,7 @@ O usuário define as regras de negócio e as definições de tecnologia. Você i
 ## 1. Antes de escrever código
 
 1. Leia [references/standards.md](references/standards.md), a fonte da verdade dos padrões e das decisões ainda em aberto, e [references/code-patterns.md](references/code-patterns.md), a forma do código esperada em cada camada.
-2. Releia o requisito e o código existente nas áreas afetadas. O que já existe no código é precedente a seguir.
+2. Releia o requisito e o código existente nas áreas afetadas, partindo do impacto mapeado pela skill `codegraph` (`codegraph.mjs impact` no caso de uso mais parecido) em vez de varrer o repositório. O que já existe no código é precedente a seguir.
 3. Veja se o requisito depende de alguma decisão em aberto ou de alguma regra de negócio ambígua. Se depender, pergunte tudo de uma vez, antes de implementar, e registre as respostas em `standards.md`.
 
 Siga os padrões à risca. Não introduza por conta própria arquitetura, biblioteca, abstração ou convenção que o usuário não tenha estipulado: quem decide isso é ele. Antes de adicionar qualquer estrutura, avalie se o requisito realmente precisa dela, mesmo que ela exista no projeto de referência. Detalhes pequenos, sem impacto nos padrões, você decide e menciona na entrega.
@@ -53,7 +53,7 @@ Escreva os quatro níveis, seguindo [references/testing.md](references/testing.m
 
 ## 4.2 Testes locais: obrigatório antes do PR
 
-Nenhum PR é aberto ou atualizado sem antes passar, na máquina, por todas as suítes, pela skill `local-tests` (`.claude/skills/local-tests/SKILL.md`):
+Nenhum PR com código do produto (`src/`, `tsts/`, `web/`, `data/`) é aberto ou atualizado sem antes passar, na máquina, por todas as suítes, pela skill `local-tests` (`.claude/skills/local-tests/SKILL.md`). PR só de estruturação ou refatoração do uso de IA (`.claude/`, `CLAUDE.md`, `.mcp.json` e a documentação deles) não roda os testes:
 
 ```bash
 bash .claude/skills/local-tests/scripts/run-tests.sh all
