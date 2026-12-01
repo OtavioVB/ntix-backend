@@ -198,7 +198,7 @@ flowchart TB
   | `agent-verify` | Fim do `dotnet-developer` e do `react-developer` | Compila `src/` ou roda os testes do front; vermelho devolve o erro ao próprio subagente |
   | `stop-tests` | Fim do turno do supervisor | Roda `run-tests.sh all` sozinho se o código mudou desde o último verde; vermelho impede encerrar sem tratar |
   | `ai-usage` | Início e fim de sessão e de subagente, e depois de push e PR | Registra o uso de IA e publica a seção na descrição do PR ([seção 8.2](#82-observabilidade-do-uso-de-ia)) |
-  | `codegraph-sync` | Início da sessão | Atualiza o grafo de código |
+  | `codegraph-sync` | Início e fim da sessão | Atualiza o grafo de código ao abrir (ou cria, em máquina nova) e de novo ao fechar, em segundo plano, para a próxima sessão já começar com o que esta mudou |
   | `ai-memory-check` | Início da sessão | Garante o ai-memory conectado e avisa peça do harness sem página no catálogo |
 
 - **`local-tests`**: as suítes unitária, integrada, funcional e do front, rodadas na máquina antes do PR (e sozinhas pelo `stop-tests`).
@@ -450,8 +450,8 @@ Todo PR traz na descrição quanto de IA o produziu, medido por programa:
 
 | Medida | De onde vem |
 |---|---|
-| Início, fim e duração de cada sessão | Primeiro e último registro do transcript da sessão |
-| Modelos usados e tokens (entrada, saída, cache lido, cache criado) | `message.model` e `message.usage` do transcript, sem repetir a mesma resposta (`message.id`) |
+| Id curto, nome, início, fim e duração de cada sessão | Título da sessão (`custom-title`) e primeiro e último registro do transcript |
+| Modelos usados e tokens de entrada e saída | `message.model` e `message.usage` do transcript, sem repetir a mesma resposta (`message.id`). Os tokens de cache ficam fora da seção e das somas, por decisão do usuário |
 | Subagentes que participaram, execuções, arquivos alterados e tokens | Transcript e metadados de cada subagente |
 | Linhas alteradas por área (`src`, `tsts`, `web`, `docs`, `.claude`...) | `git diff --numstat` desde a saída da `main` |
 
@@ -462,11 +462,11 @@ sequenceDiagram
     participant ST as .claude/.state/ai-usage/
     participant GH as PR no GitHub
     CC->>AU: SessionStart (start)
-    AU->>ST: sessão, branch, início
+    AU->>ST: sessão, nome, branch, início
     CC->>AU: SubagentStop (subagent)
     AU->>ST: tipo, modelo, tokens, arquivos do subagente
     CC->>AU: Stop / SessionEnd (stop)
-    AU->>ST: fim, modelos e tokens da sessão
+    AU->>ST: nome, fim, modelos e tokens da sessão
     CC->>AU: PostToolUse de git push, gh pr create ou gh pr edit (pr)
     AU->>ST: junta as sessões da branch
     AU->>GH: substitui a seção entre os marcadores ai-usage
@@ -685,7 +685,7 @@ O que esta estrutura tem além de "abrir o Claude Code e pedir":
 | **`SessionEnd`** | Evento de fim da sessão. Aqui marca a sessão como encerrada no registro de uso. |
 | **`PostToolUse`** | Evento depois de uma ferramenta rodar. Aqui o `ai-usage` atualiza a descrição do PR depois de `git push`, `gh pr create` ou `gh pr edit`. |
 | **Transcript** | O arquivo JSONL em que o Claude Code grava cada mensagem da sessão e dos subagentes, com o modelo e os tokens de cada resposta. |
-| **Tokens de cache** | Partes do contexto reaproveitadas entre chamadas: "cache lido" custa bem menos que entrada nova; "cache criado" é o que foi guardado para reuso. |
+| **Tokens de cache** | Partes do contexto reaproveitadas entre chamadas: "cache lido" custa bem menos que entrada nova; "cache criado" é o que foi guardado para reuso. A seção de uso de IA do PR não os mostra nem os soma. |
 | **Catálogo do harness** | Uma página do ai-memory por hook e por skill, em `procedures/harness/`, consultada antes de criar peça nova. |
 | **Retro** | Revisão curta no fim de cada trabalho atrás de desvio, retrabalho ou verificação manual que possa virar hook. |
 
@@ -720,7 +720,7 @@ CLAUDE.md                          regras gerais do projeto
     stop-tests.mjs                 run-tests.sh all no fim do turno quando o código mudou
     ai-usage.mjs                   uso de IA (sessões, modelos, subagentes, linhas, tokens) na descrição do PR
     ai-memory-check.mjs            ai-memory conectado e aviso de peça sem página no catálogo
-    codegraph-sync.mjs             atualiza o grafo no SessionStart
+    codegraph-sync.mjs             atualiza o grafo no SessionStart e no SessionEnd
     lib/local-tests-state.mjs      impressão digital do código e do último run-tests verde
   .state/                          estado local fora do Git (testes verdes, uso de IA, log do stop-tests)
   skills/

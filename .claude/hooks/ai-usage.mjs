@@ -78,13 +78,31 @@ function relInRepo(p) {
   if (!rel || rel.startsWith("..") || path.isAbsolute(rel)) return null;
   return path.relative(repo, path.resolve(repo, p)).split(path.sep).join("/");
 }
-const total = (m) => m.input + m.output + m.cacheRead + m.cacheCreate;
+// Custo exibido = entrada + saída; cache fica só no estado.
+const total = (m) => (m.input || 0) + (m.output || 0);
+// Nome da sessão: último custom-title do transcript, senão último agent-name.
+function sessionName(file) {
+  let title = null, agent = null;
+  try {
+    for (const line of fs.readFileSync(file, "utf8").split("\n")) {
+      if (!line.includes('"custom-title"') && !line.includes('"agent-name"')) continue;
+      let row;
+      try { row = JSON.parse(line); } catch { continue; }
+      if (row.type === "custom-title" && row.customTitle) title = row.customTitle;
+      else if (row.type === "agent-name" && row.agentName) agent = row.agentName;
+    }
+  } catch {}
+  return title || agent || null;
+}
+const cell = (v) => String(v).replace(/\r?\n/g, " ").replace(/\|/g, "\\|");
 
 function recordSubagent(s, agentId, file, type) {
   const scanned = scan(file);
   let meta = {};
   try { meta = JSON.parse(fs.readFileSync(file.replace(/\.jsonl$/, ".meta.json"), "utf8")); } catch {}
   const models = Object.keys(scanned.models);
+  // Execuções internas do Claude Code disparam SubagentStop sem transcript: não contam como subagente.
+  if (!models.length && !scanned.files.size) { delete s.subagents[agentId]; return; }
   s.subagents[agentId] = {
     type: type || meta.agentType || "desconhecido",
     model: models[0] || meta.model || "?",
@@ -100,6 +118,8 @@ function stop(s, transcript) {
   if (scanned.first && (!s.startedAt || scanned.first < s.startedAt)) s.startedAt = scanned.first;
   if (scanned.last) s.endedAt = scanned.last;
   s.models = scanned.models;
+  const nm = sessionName(t);
+  if (nm) s.name = nm;
   s.files = [...scanned.files];
   const b = branch();
   if (b && !s.branches.includes(b)) s.branches.push(b);
@@ -158,7 +178,7 @@ function sessionsOf(b) {
 }
 
 function render(sessions) {
-  const md = [MARK_START, "### Uso de IA", "", "| Sessão | Início | Fim | Duração |", "|---|---|---|---|"];
+  const md = [MARK_START, "### Uso de IA", "", "| Sessão | Nome | Início | Fim | Duração |", "|---|---|---|---|---|"];
   let dur = 0;
   const models = {};
   const subs = {};
@@ -166,25 +186,26 @@ function render(sessions) {
   for (const s of sessions) {
     const ms = s.startedAt && s.endedAt ? new Date(s.endedAt) - new Date(s.startedAt) : 0;
     dur += ms;
-    md.push(`| \`${String(s.session_id).slice(0, 8)}\` | ${s.startedAt ? fmtDate(s.startedAt) : "?"} | ${s.closed && s.endedAt ? fmtDate(s.endedAt) : "em andamento"} | ${fmtDur(ms)} |`);
+    md.push(`| \`${String(s.session_id).slice(0, 8)}\` | ${s.name ? cell(s.name) : "—"} | ${s.startedAt ? fmtDate(s.startedAt) : "?"} | ${s.closed && s.endedAt ? fmtDate(s.endedAt) : "em andamento"} | ${fmtDur(ms)} |`);
     for (const [k, v] of Object.entries(s.models || {})) sum((models[k] ||= {}), v);
     for (const a of Object.values(s.subagents || {})) {
+      if (!Object.keys(a.models || {}).length && !(a.files || []).length) continue;
       const x = (subs[`${a.type}|${a.model}`] ||= { type: a.type, model: a.model, runs: 0, files: new Set(), tokens: 0 });
       x.runs++;
       (a.files || []).forEach((f) => x.files.add(f));
       for (const [k, v] of Object.entries(a.models || {})) { sum((models[k] ||= {}), v); x.tokens += total(v); }
     }
   }
-  md.push("", "| Modelo | Entrada | Saída | Cache lido | Cache criado | Total |", "|---|---:|---:|---:|---:|---:|");
+  md.push("", "| Modelo | Entrada | Saída | Total |", "|---|---:|---:|---:|");
   let tok = 0;
-  for (const [k, v] of Object.entries(models)) { tok += total(v); md.push(`| ${k} | ${n(v.input)} | ${n(v.output)} | ${n(v.cacheRead)} | ${n(v.cacheCreate)} | ${n(total(v))} |`); }
+  for (const [k, v] of Object.entries(models)) { tok += total(v); md.push(`| ${k} | ${n(v.input)} | ${n(v.output)} | ${n(total(v))} |`); }
   if (Object.keys(subs).length) {
     md.push("", "| Subagente | Modelo | Execuções | Arquivos alterados | Tokens |", "|---|---|---:|---:|---:|");
     for (const x of Object.values(subs)) md.push(`| ${x.type} | ${x.model} | ${x.runs} | ${x.files.size} | ${n(x.tokens)} |`);
   }
   md.push("", "| Área | Linhas alteradas |", "|---|---|");
   for (const [k, v] of Object.entries(lines()).sort()) md.push(`| ${k} | +${n(v.add)} / −${n(v.del)} em ${v.files} ${v.files === 1 ? "arquivo" : "arquivos"} |`);
-  md.push("", `**Totais:** ${sessions.length} ${sessions.length === 1 ? "sessão" : "sessões"}, ${fmtDur(dur)} de duração, ${n(tok)} tokens.`, "", "_Seção gerada pelo hook `ai-usage` (`.claude/hooks/ai-usage.mjs`)._", MARK_END);
+  md.push("", `**Totais:** ${sessions.length} ${sessions.length === 1 ? "sessão" : "sessões"}, ${fmtDur(dur)} de duração, ${n(tok)} tokens.`, MARK_END);
   return md.join("\n");
 }
 
@@ -196,6 +217,8 @@ try {
     const s = load(input.session_id);
     s.transcript_path ||= input.transcript_path;
     s.startedAt ||= new Date().toISOString();
+    const nm = (input.session_title && String(input.session_title)) || sessionName(input.transcript_path);
+    if (nm) s.name = nm;
     const b = branch();
     if (b && !s.branches.includes(b)) s.branches.push(b);
     save(s);
