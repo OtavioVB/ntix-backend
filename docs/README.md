@@ -157,6 +157,10 @@ Logs, traces, métricas e dashboards ficam no Grafana, em <http://localhost:3000
 
 As justificativas das dependências estão em [rfcs](rfcs).
 
+## Funcionalidades
+
+Cada requisito entregue tem um documento em linguagem de negócio, com a experiência de quem usa e diagramas de sequência e de arquitetura: [funcionalidades](funcionalidades/README.md).
+
 ## Arquitetura de IA
 
 Como a squad de agentes, as skills, os hooks, o grafo de código e a memória da IA funcionam, com diagramas, casos reais e glossário: [arquitetura-de-ia.md](arquitetura-de-ia.md).

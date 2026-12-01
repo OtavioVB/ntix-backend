@@ -49,6 +49,11 @@ web/src/api/
 - **Teste de página que carrega várias coisas em paralelo**: simule o `fetch` por método e rota (`routeFetch` em `pages/panel/realEvents.test.tsx`), não por ordem de chamada, e confira a URL atual com um componente que lê `useLocation`.
 - **Texto rico**: Markdown editado no `RichTextEditor` (carregado com `React.lazy`) e exibido com `MarkdownView`, nunca com `dangerouslySetInnerHTML` ([RFC 0010](../../../docs/rfcs/0010-editor-de-descricao-em-markdown.md)).
 
+## 3.1 A experiência manda
+
+- A tela de demonstração é a especificação. Campo, estado ou ação que ela precisa e a API não entrega é **lacuna de contrato**: volta ao supervisor (`## Lacunas de contrato` do `react-developer`), que adapta o backend. Não contorne no front.
+- Toda tela usa o Design System (`web/src/design-system/index.ts`, `tokens.css`, `components.css`, `base.css`, `immersion/`): sem cor, espaçamento ou componente cru quando existir equivalente.
+
 ## 4. Testes
 
 Vitest + Testing Library, já no projeto. Rode `bash .claude/skills/local-tests/scripts/run-tests.sh web` (tsc + Vitest) antes do PR e corrija as falhas, como no backend.

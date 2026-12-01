@@ -15,6 +15,15 @@ O usuário define as regras de negócio e as definições de tecnologia. Você i
 
 Siga os padrões à risca. Não introduza por conta própria arquitetura, biblioteca, abstração ou convenção que o usuário não tenha estipulado: quem decide isso é ele. Antes de adicionar qualquer estrutura, avalie se o requisito realmente precisa dela, mesmo que ela exista no projeto de referência. Detalhes pequenos, sem impacto nos padrões, você decide e menciona na entrega.
 
+## 1.1 Execução paralela (Supervisor Pattern)
+
+O supervisor (`orchestrator`) conduz o requisito com frentes em paralelo, cada uma na sua raia:
+
+1. **Contrato primeiro**: o `architect` devolve o desenho e o Contrato v1 (rotas, payloads, códigos de notificação, UseCase/Input/Output, tipos do front), derivado da tela de demonstração quando houver.
+2. **Quatro frentes em segundo plano**, numa só mensagem: `dotnet-developer` (`src/`, `data/`), `test-engineer` (`tsts/`, escreve contra o contrato e só roda as suítes quando o código estiver pronto), `react-developer` (`web/`, quando há tela) e `docs-writer` (`docs/funcionalidades/`).
+3. **Mediação**: lacuna de contrato vira Contrato v2, reenviado a quem ele afeta. A experiência manda; regra de negócio nova é pergunta ao usuário.
+4. **Integração**: suítes rodadas, falhas devolvidas ao dono, consonância da documentação com o diff final.
+
 ## 2. Dependência nova
 
 Você tem autonomia para adicionar uma dependência (pacote NuGet, imagem de contêiner, serviço externo, extensão do k6), desde que nesta ordem:
@@ -75,7 +84,11 @@ Depois do push, acompanhe a execução da esteira do PR até o fim, pelo status 
 
 ## 4.1 Front
 
-Se o requisito tiver tela em `web/` ou o usuário pedir a integração, siga a skill `frontend-integration` (`.claude/skills/frontend-integration/SKILL.md`) depois do endpoint pronto.
+Se o requisito tiver tela em `web/` ou o usuário pedir a integração, siga a skill `frontend-integration` (`.claude/skills/frontend-integration/SKILL.md`). O `react-developer` trabalha em paralelo ao endpoint, a partir do contrato.
+
+## 4.4 Documentação de negócio
+
+Todo requisito ganha `docs/funcionalidades/REQ<n>-titulo.md`, no modelo de `docs/funcionalidades/README.md` (objetivo, impacto para o cliente, experiência, regras, Mermaid de sequência e de arquitetura), com a linha no índice de `docs/README.md`. É do `docs-writer`: primeira passada pelo requisito e contrato, segunda de consonância com o diff final.
 
 ## 5. Entrega
 
@@ -84,6 +97,8 @@ Reporte de forma curta:
 - o que foi implementado em cada camada e os cenários cobertos em cada nível de teste;
 - as RFCs criadas e as decisões menores que você tomou;
 - o resultado do build, o total de cada suíte local e o estado da esteira do PR, com o aviso de que os testes de carga não foram executados.
+
+A seção de uso de IA da descrição do PR (entre `<!-- ai-usage:start -->` e `<!-- ai-usage:end -->`) é preenchida pelo hook `ai-usage`: não a escreva nem a apague à mão.
 
 Commit, push e PR seguem o ciclo do `CLAUDE.md` (um trabalho, um PR), sempre depois dos testes locais (4.2), e o PR só é dado como pronto com a esteira verde (4.3).
 

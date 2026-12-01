@@ -3,9 +3,10 @@
 //    e cobertura do código alterado no limite do quality gate do Sonar.
 // 2. Log completo da esteira (`gh run view --log` / `--log-failed`) é trocado pelo relatório compacto ci-report.mjs.
 // 3. `git push` e `gh pr create` que mudam a estrutura de IA só passam se docs/arquitetura-de-ia.md também mudou.
+// 4. `git push` e `gh pr create` que criam caso de uso em src/Application/UseCases/ só passam com docs/funcionalidades/ alterado.
 import { readFileSync } from "node:fs";
 import {
-  AI_HARNESS_DOC, AI_HARNESS_PATHS, changedCodeFiles, changedFiles, fingerprint, MIN_NEW_COVERAGE, readState,
+  AI_HARNESS_DOC, AI_HARNESS_PATHS, changedCodeFiles, changedFiles, fingerprint, MIN_NEW_COVERAGE, newUseCaseFolders, readState,
 } from "./lib/local-tests-state.mjs";
 
 const input = JSON.parse(readFileSync(0, "utf8"));
@@ -42,6 +43,15 @@ if (isPush || isPrCreate) {
   } catch { /* sem git ou sem main: não bloqueia */ }
   if (harness.length > 0 && !docChanged)
     deny(`[ntix] A branch muda a estrutura de IA (${harness.slice(0, 3).join(", ")}${harness.length > 3 ? ", ..." : ""}) sem atualizar ${AI_HARNESS_DOC}. Atualize o diagrama ou a tabela afetada, o glossário, a linha do tempo e a data no topo (seção 13 do guia) e tente de novo.`);
+
+  let useCases = [];
+  let featureDocChanged = true;
+  try {
+    useCases = newUseCaseFolders(root);
+    if (useCases.length > 0) featureDocChanged = changedFiles(root, ["docs/funcionalidades"]).length > 0;
+  } catch { /* sem git ou sem main: não bloqueia */ }
+  if (useCases.length > 0 && !featureDocChanged)
+    deny(`[ntix] A branch cria caso de uso (${useCases.join(", ")}) sem documento em docs/funcionalidades/. Delegue ao docs-writer o documento da funcionalidade (modelo em docs/funcionalidades/README.md) e tente de novo.`);
 
   let changed;
   try { changed = changedCodeFiles(root); } catch { process.exit(0); }
