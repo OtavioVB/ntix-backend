@@ -336,7 +336,7 @@ try {
     // PR novo: acrescenta ao histórico e publica só esse arquivo, em commit próprio.
     if (new RegExp(AT_COMMAND + String.raw`gh\s+pr\s+create\b`, "m").test(cmd) && appendHistory(pr.number, pr.url, b, sessionsOf(b))) {
       const run = (args) => { try { execFileSync("git", args, { cwd: repo, stdio: "ignore", timeout: 30000 }); return true; } catch { return false; } };
-      const msg = `Registro de uso de IA do PR #${pr.number}\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`;
+      const msg = `Registro de uso de IA do PR #${pr.number}\n\nCo-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>`;
       if (run(["add", "--", HISTORY_REL]) && run(["commit", "-m", msg, "--", HISTORY_REL])) run(["push", "origin", "HEAD"]);
     }
     const section = render(sessionsOf(b));

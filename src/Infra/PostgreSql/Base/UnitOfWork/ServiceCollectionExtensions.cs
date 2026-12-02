@@ -1,4 +1,6 @@
 using Infra.PostgreSql.Base.Configuration;
+using Infra.PostgreSql.Base.Connection;
+using Infra.PostgreSql.Base.Connection.Interfaces;
 using Infra.PostgreSql.Base.UnitOfWork.Interfaces;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -14,6 +16,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton(postgreSqlConfiguration);
         services.AddScoped<PostgreSqlUnitOfWork>();
         services.AddScoped<IUnitOfWork>(serviceProvider => serviceProvider.GetRequiredService<PostgreSqlUnitOfWork>());
+        services.AddScoped<IReadConnectionFactory, PostgreSqlReadConnectionFactory>();
 
         return services;
     }

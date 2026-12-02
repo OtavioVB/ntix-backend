@@ -1,8 +1,11 @@
+using Infra.PostgreSql.Base.Connection.Interfaces;
 using Infra.PostgreSql.Base.UnitOfWork;
 using Infra.PostgreSql.Repositories.Orders.Interfaces;
 using Infra.PostgreSql.Repositories.Orders.Models;
+using Npgsql;
 using NpgsqlTypes;
 using System.Diagnostics;
+using System.Text;
 
 namespace Infra.PostgreSql.Repositories.Orders;
 
@@ -72,10 +75,12 @@ public sealed class SalesRepository : ISalesRepository
     private static readonly ActivitySource ACTIVITY_SOURCE = new("Ntix.PostgreSql");
 
     private readonly PostgreSqlUnitOfWork _unitOfWork;
+    private readonly IReadConnectionFactory _readConnections;
 
-    public SalesRepository(PostgreSqlUnitOfWork unitOfWork)
+    public SalesRepository(PostgreSqlUnitOfWork unitOfWork, IReadConnectionFactory readConnections)
     {
         _unitOfWork = unitOfWork;
+        _readConnections = readConnections;
     }
 
     // Span manual, sem valores de parâmetros.
@@ -223,5 +228,84 @@ public sealed class SalesRepository : ISalesRepository
         }
 
         return days;
+    }
+
+    public async Task<IReadOnlyList<SalesOrderRowModel>> ListOrdersByProducerAsync(Guid producerId, SalesOrderFilterModel filter, int offset, int pageSize, CancellationToken cancellationToken = default)
+    {
+        using var activity = StartDatabaseActivity(nameof(ListOrdersByProducerAsync), "orders.sale_entry");
+
+        // Itens de pedido pago (RN3) do produtor (RN1). Cada filtro entra no SQL e como parâmetro só se informado; o valor nunca vai no texto.
+        // A ordenação (RN5) segue o índice (id_producer, paid_at desc). O filtro de data em paid_at poda as partições (RN8).
+        var sql = new StringBuilder("""
+            SELECT o.code, se.paid_at, o.sales_channel, c.full_name, c.email, e.id_event, e.title, oi.batch_name, se.quantity, se.unit_price
+            FROM orders.sale_entry AS se
+            JOIN orders.orders AS o ON o.id_order = se.id_order
+            JOIN orders.order_item AS oi ON oi.id_order_item = se.id_order_item
+            JOIN customers.customer AS c ON c.id_customer = o.id_customer
+            JOIN events.event AS e ON e.id_event = se.id_event
+            WHERE se.id_producer = @id_producer AND o.status = 'PAID'
+            """);
+
+        if (filter.EventId is not null)
+            sql.Append(" AND se.id_event = @id_event");
+
+        if (filter.SalesChannel is not null)
+            sql.Append(" AND o.sales_channel = @sales_channel");
+
+        if (filter.OrderCodePrefix is not null)
+            sql.Append(" AND o.code LIKE @order_code_prefix");
+
+        if (filter.PaidFromUtc is not null)
+            sql.Append(" AND se.paid_at >= @paid_from");
+
+        if (filter.PaidBeforeUtc is not null)
+            sql.Append(" AND se.paid_at < @paid_before");
+
+        // RN5: paid_at decrescente, desempate pelo código do pedido e pelo item.
+        sql.Append(" ORDER BY se.paid_at DESC, o.code DESC, se.id_order_item DESC LIMIT @page_size OFFSET @offset;");
+
+        // Leitura sem transação: a conexão é própria desta consulta.
+        await using var connection = await _readConnections.OpenAsync(cancellationToken);
+        await using var command = new NpgsqlCommand(sql.ToString(), connection);
+
+        command.Parameters.Add("@id_producer", NpgsqlDbType.Uuid).Value = producerId;
+        command.Parameters.Add("@page_size", NpgsqlDbType.Integer).Value = pageSize;
+        command.Parameters.Add("@offset", NpgsqlDbType.Integer).Value = offset;
+
+        if (filter.EventId is not null)
+            command.Parameters.Add("@id_event", NpgsqlDbType.Uuid).Value = filter.EventId.Value;
+
+        if (filter.SalesChannel is not null)
+            command.Parameters.Add("@sales_channel", NpgsqlDbType.Varchar).Value = filter.SalesChannel;
+
+        if (filter.OrderCodePrefix is not null)
+            command.Parameters.Add("@order_code_prefix", NpgsqlDbType.Text).Value = filter.OrderCodePrefix + "%";
+
+        if (filter.PaidFromUtc is not null)
+            command.Parameters.Add("@paid_from", NpgsqlDbType.TimestampTz).Value = DateTime.SpecifyKind(filter.PaidFromUtc.Value, DateTimeKind.Utc);
+
+        if (filter.PaidBeforeUtc is not null)
+            command.Parameters.Add("@paid_before", NpgsqlDbType.TimestampTz).Value = DateTime.SpecifyKind(filter.PaidBeforeUtc.Value, DateTimeKind.Utc);
+
+        var items = new List<SalesOrderRowModel>();
+
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+
+        while (await reader.ReadAsync(cancellationToken))
+        {
+            items.Add(new SalesOrderRowModel(
+                OrderCode: reader.GetString(0),
+                PaidAt: reader.GetDateTime(1),
+                SalesChannel: reader.GetString(2),
+                BuyerName: reader.GetString(3),
+                BuyerEmail: reader.GetString(4),
+                EventId: reader.GetGuid(5),
+                EventTitle: reader.GetString(6),
+                BatchName: reader.GetString(7),
+                Quantity: reader.GetInt32(8),
+                UnitPrice: reader.GetDecimal(9)));
+        }
+
+        return items;
     }
 }

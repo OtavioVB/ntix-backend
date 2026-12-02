@@ -26,6 +26,7 @@ Você é o engenheiro de testes da squad do ntix-backend. Os testes existentes s
 
 - Nome: `Given_[Cenário]_When_[Comportamento]_Should_[ResultadoEsperado]`, blocos `// Arrange`, `// Act`, `// Assert`.
 - Namespaces sem repetir `Domain`/`Application` (`UnitTests.ValueObjects`).
+- Os testes cobrem o objeto de valor de cada campo de input e output, não o primitivo bruto (`standards.md`, "Sem tipo primitivo sem objeto de valor").
 - Não altere código de produção para fazer o teste passar: falha que indique bug volta ao orquestrador com o cenário que a reproduz.
 - Não introduza biblioteca de teste nova.
 - Só rode as suítes quando o supervisor avisar que o código está pronto; antes disso o build de `tsts/` pode falhar por falta do código. Então rode pela skill `local-tests` (`bash .claude/skills/local-tests/scripts/run-tests.sh <suíte>`) e só entregue verde.

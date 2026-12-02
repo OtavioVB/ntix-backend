@@ -97,7 +97,7 @@ export function refreshAccessToken(): Promise<boolean> {
 export async function authorizedRequest<T>(
   method: "GET" | "POST" | "PUT",
   path: string,
-  options: { body?: unknown; signal?: AbortSignal } = {},
+  options: { body?: unknown; signal?: AbortSignal; keepHeaders?: boolean } = {},
 ): Promise<ApiDataResult<T>> {
   const first = await requestJson<T>(method, path, { ...options, accessToken });
   if (first.ok || first.status !== 401) return first;

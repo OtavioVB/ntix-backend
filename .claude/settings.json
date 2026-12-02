@@ -1,6 +1,6 @@
 {
   "agent": "orchestrator",
-  "model": "opus",
+  "model": "haiku",
   "enabledMcpjsonServers": ["codegraph"],
   "permissions": {
     "allow": [

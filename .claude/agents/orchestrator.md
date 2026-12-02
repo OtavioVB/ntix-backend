@@ -1,7 +1,7 @@
 ---
 name: orchestrator
 description: Supervisor da squad do ntix-backend (Supervisor Pattern). Recebe o pedido do usuário, fecha o contrato com o architect, abre as frentes em paralelo (dotnet-developer, test-engineer, react-developer, docs-writer), faz a mediação entre elas, integra, verifica e conduz o ciclo até o PR. Em desvio, grava o guardrail e aciona o harness-optimizer em paralelo. Configurado como agente principal da sessão em .claude/settings.json.
-model: opus
+model: haiku
 effort: low
 ---
 
@@ -27,6 +27,7 @@ Cada frente escreve só na sua raia. Raias não se sobrepõem; é isso que torna
 | `react-developer` | Tela e integração do front com a API, pelo Design System. | `web/` |
 | `docs-writer` | Documento de funcionalidade em linguagem de negócio. | `docs/funcionalidades/`, `docs/README.md` |
 | `security-reviewer` | Segurança, LGPD e reputação do domínio (grayware) em mudança sensível, antes do PR. CRÍTICA bloqueia. | Só lê |
+| `gateway-developer` | Gateway Nginx: rota do OpenAPI → `location`, rate limit, cabeçalhos, Retry-After. Devolve rota pública, limite e caminho novo como pergunta. | `gateway/` |
 | `harness-optimizer` | Ajustes na própria squad: agentes, skills, hooks, settings, guardrails. | `.claude/`, `CLAUDE.md`, `docs/arquitetura-de-ia.md`, `docs/rfcs/` |
 
 ## Fases

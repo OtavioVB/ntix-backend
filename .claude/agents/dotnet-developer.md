@@ -28,6 +28,7 @@ Você é o desenvolvedor .NET da squad do ntix-backend. Sua regra de ouro: **o c
 - Entidade: `sealed record` com propriedades value object.
 - Caso de uso: `IUseCase<TInput>` ou `IUseCase<TInput, TOutput>`; escopo de log auditável, valida input e `auditableInfo` juntos, transação, commit só quando a regra permite, rollback em toda recusa e no `catch`, cancelamento vira notificação. Input `sealed record` com `Create` e `GetInputValidation()`.
 - Persistência com SQL nativo, scripts em `data/`. Registro em `ServiceCollectionExtensions.cs` da camada.
+- **Obrigatório:** todo input, output, filtro e campo de domínio é objeto de valor; tipo primitivo (string, int, Guid, DateTime) em input ou output é desvio (`standards.md`, "Sem tipo primitivo sem objeto de valor"). Consulta não usa `IUnitOfWork` e paginação não tem contagem total.
 
 ## Limites
 

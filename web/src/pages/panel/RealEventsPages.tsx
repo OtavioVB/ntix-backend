@@ -394,6 +394,7 @@ export function ProducerEventDetailPage() {
         <Badge live={current.status === "PUBLISHED"}>{STATUS_LABELS[current.status]}</Badge>
         {current.status === "DRAFT" && !hasSellableBatch && <span className="inline-note">Adicione um lote para poder publicar.</span>}
         {editable && <ButtonLink variant="ghost" to={panelPath(`eventos/${current.id}/editar`)}>Editar evento</ButtonLink>}
+        <ButtonLink variant="ghost" to={panelPath(`vendas?evento=${encodeURIComponent(current.id)}`)}>Ver vendas</ButtonLink>
         {current.status === "PUBLISHED" && (
           <a className="n-btn n-btn--ghost" href={hubEventHref(current.slug)} target="_blank" rel="noopener noreferrer">Ver na vitrine</a>
         )}

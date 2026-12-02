@@ -1,3 +1,5 @@
+using WebApi.Pagination;
+
 namespace WebApi.Cors;
 
 public sealed record CorsConfiguration(string[] AllowedOrigins);
@@ -16,7 +18,8 @@ public static class CorsExtensions
             .WithMethods(HttpMethods.Get, HttpMethods.Post, HttpMethods.Put, HttpMethods.Patch, HttpMethods.Delete)
             .AllowAnyHeader()
             // O front lê o Retry-After do 429 do login (REQ5, RN12) para dizer quando tentar de novo.
-            .WithExposedHeaders("Retry-After")));
+            // A paginação das listas novas (REQ17) vem nos headers de PaginationHeaders; sem eles o navegador não lê a página.
+            .WithExposedHeaders(["Retry-After", .. PaginationHeaders.ALL_HEADERS])));
 
         return services;
     }

@@ -1060,6 +1060,17 @@
     cursor: pointer;
   }
 
+  /* Busca por número do pedido (REQ17): campo e botão na mesma linha, alinhados pela base do campo. */
+  .sales-search {
+    display: flex;
+    align-items: flex-end;
+    gap: var(--n-space-3);
+  }
+
+  .sales-search .n-field {
+    flex: 1;
+  }
+
   .empty-state {
     align-items: center;
     padding-block: var(--n-space-8);
@@ -1075,6 +1086,59 @@
   .approval-addon a,
   .tile__note a {
     color: var(--n-accent-ink);
+  }
+
+  /* Estado sem vendas e filtro sem resultado (REQ17): ilustração e ações em coluna, margem de 16px no celular. */
+  .sales-empty {
+    gap: var(--n-space-3);
+    min-width: 0;
+    padding-inline: var(--n-space-4);
+    overflow-wrap: anywhere;
+  }
+
+  .sales-empty .n-title,
+  .sales-empty p {
+    margin: 0;
+    max-width: 36ch;
+  }
+
+  .sales-empty__art {
+    width: min(100%, 10rem);
+    height: auto;
+    margin-block-end: var(--n-space-2);
+  }
+
+  .sales-empty__ticket {
+    fill: var(--n-surface-2);
+    stroke: var(--n-line-strong);
+    stroke-width: 2;
+  }
+
+  .sales-empty__perf {
+    stroke: var(--n-line-strong);
+    stroke-width: 2;
+    stroke-dasharray: 4 5;
+  }
+
+  .sales-empty__bar {
+    fill: var(--n-ink-muted);
+    opacity: 0.45;
+  }
+
+  .sales-empty__coin {
+    fill: var(--n-accent-ink);
+    animation: sales-empty-coin 2.8s ease-in-out infinite;
+  }
+
+  @keyframes sales-empty-coin {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(4px); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .sales-empty__coin {
+      animation: none;
+    }
   }
 
   .back-link {

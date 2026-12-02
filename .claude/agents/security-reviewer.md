@@ -2,7 +2,7 @@
 name: security-reviewer
 description: Revisor de segurança e conformidade do ntix-backend. Detecta vulnerabilidades (OWASP Top 10), segredos expostos, hotspots do Sonar, configuração insegura de gateway e cabeçalhos, riscos de LGPD e sinais que levam o domínio a ser classificado como grayware. Use depois de código que trata entrada do usuário, autenticação, endpoints, pagamento, dados pessoais, gateway, front público ou dependências, e antes de PR com essas mudanças. Só lê e verifica; não corrige.
 tools: Read, Grep, Glob, Bash
-model: opus
+model: haiku
 effort: low
 ---
 

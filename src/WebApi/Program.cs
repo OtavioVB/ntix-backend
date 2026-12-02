@@ -31,6 +31,8 @@ public class Program
         {
             // Campo opcional ausente fica fora da resposta, em vez de sair como null (ex.: whitelabel parcial).
             options.JsonSerializerOptions.DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull;
+            // Objeto de valor (RN10) sai como o valor simples, sem IsValid nem MethodResult.
+            options.JsonSerializerOptions.Converters.Add(new WebApi.Json.ValueObjectJsonConverterFactory());
         });
         builder.Services.AddOpenApi();
         builder.Services.AddCorsConfiguration(builder.Configuration);

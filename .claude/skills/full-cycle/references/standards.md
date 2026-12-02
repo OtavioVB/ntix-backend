@@ -42,7 +42,7 @@ Toda nova aplicação de apresentação referencia apenas `Application`. `Domain
 ### Observabilidade
 - A definição da senha do cliente gera spans, e o dashboard aponta quando as iterações do hash extrapolam.
 - Logs, traces e métricas via OpenTelemetry, visualizados no Grafana ([RFC 0005](../../../../docs/rfcs/0005-observabilidade-com-opentelemetry.md)).
-- Caso de uso de negócio tem funil em métricas do Prometheus e dashboard próprio: um contador de solicitações e um contador de desfechos.
+- Funil em métricas do Prometheus e dashboard próprio (um contador de solicitações e um de desfechos) só quando o usuário pedir, com motivação de negócio. Consulta de leitura (listagem, detalhe) não tem funil nem painel; seus logs (filtro e quantidade devolvida) continuam.
 - Nenhum sinal pode expor dado pessoal completo, nem em mensagem de exceção copiada para um span.
 
 ### Integração contínua
@@ -79,8 +79,7 @@ Toda nova aplicação de apresentação referencia apenas `Application`. `Domain
 ### Modo de trabalho
 - A jornada de compra (`docs/jornada-de-compra.md`) é entregue na ordem do roteiro, um requisito por PR (REQ9 → REQ10 → REQ11 → REQ12 → REQ6 → REQ7 → REQ8 → REQ13). Pedido de implementar um requisito com pré-requisito ainda não entregue começa pelo pré-requisito, sem atalho (decidido no REQ6).
 - O front chama a API com `?api=real` (a flag existente em `web/src/api/mode.ts`); não há `?api=live` (confirmado no REQ6).
-- Squad multiagente com base no ECC: agente primário `orchestrator` em Opus com esforço baixo; subagentes de execução em Haiku com esforço baixo (estipulado em 2026-11-28).
-- Subagentes de planejamento ou de conhecimento de mais alto nível (hoje `architect` e `harness-optimizer`) usam Opus com esforço baixo (estipulado em 2026-11-28).
+- Squad multiagente com base no ECC: agente primário `orchestrator` e todos os subagentes em Claude Haiku 5.5 com esforço baixo (estipulado em 2026-11-28; unificado em Haiku 5.5 em 2026-12-01, pedido do usuário).
 - Token é recurso crítico: verificação determinística vira hook ou script com saída enxuta em vez de a IA ler saída longa. Push e PR com código alterado exigem `run-tests.sh all` verde e cobertura do código alterado de pelo menos 80%; o status da esteira e do Sonar vem do `pipeline-status`, nunca do log inteiro (estipulado em 2026-11-28).
 - Navegação da IA pelo CodeGraph (RFC 0012): só o agente principal consulta o grafo e entrega aos subagentes a lista de arquivos afetados no briefing; não há hook injetando instruções nos subagentes e Grep continua permitido para o que o grafo não vê. CLI instalado por npm global com versão exata (estipulado em 2026-11-28).
 - Toda correção de desvio da IA vira guardrail pela skill `self-improvement`; desvio repetido ou mecânico escala para passo de skill ou script (estipulado em 2026-11-28).
@@ -89,6 +88,8 @@ Toda nova aplicação de apresentação referencia apenas `Application`. `Domain
 
 ### Padrões de código
 - Seguir os padrões dos projetos de referência `Tech.Aquisition.Customers` e `ntix`, resumidos em [code-patterns.md](code-patterns.md).
+- **Sem tipo primitivo sem objeto de valor.** Dados de entrada e de saída (inputs, outputs, filtros, campos de domínio) são objetos de valor. Tipo primitivo (string, int, Guid, DateTime) exposto só se o usuário negociar. Cada campo tem o seu objeto de valor; um objeto composto só compõe outros objetos de valor, sem repetir validação. (Regra da memória: `_rules/padroes/tipos-primitivos-em-objetos-de-valor.md`.)
+- **Consulta não usa `IUnitOfWork`** (só escrita: concorrência, inserção em mais de uma entidade, update ou delete). **Paginação não tem contagem total** de itens nem de páginas: rolagem por `X-Current-Items` e filtros de período. (Regra da memória: `_rules/padroes/consulta-sem-unitofwork-e-sem-contagem.md`.)
 - **Antes de adicionar uma estrutura, avalie se ela é realmente necessária.** Um padrão existir na referência não é motivo para trazê-lo: só entra o que o requisito pede ou o que o usuário estipulou. Na dúvida, pergunte. Foi assim que uma camada de feature flag entrou e teve de sair.
 
 ### Auditabilidade

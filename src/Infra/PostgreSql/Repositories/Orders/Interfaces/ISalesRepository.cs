@@ -19,4 +19,10 @@ public interface ISalesRepository
 
     /// <summary>Vendas por dia do evento, no intervalo semiaberto em UTC, agrupadas pelo dia no fuso informado. Dias sem venda não vêm.</summary>
     Task<IReadOnlyList<DailySalesModel>> GetDailySalesAsync(Guid eventId, DateTime fromUtc, DateTime beforeUtc, string timeZone, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Itens dos pedidos pagos da produtora, do pagamento mais recente ao mais antigo, com o filtro aplicado (REQ17, RN1, RN3, RN5, RN8).
+    /// Uma linha por item do pedido. Sem contagem total (RN9).
+    /// </summary>
+    Task<IReadOnlyList<SalesOrderRowModel>> ListOrdersByProducerAsync(Guid producerId, SalesOrderFilterModel filter, int offset, int pageSize, CancellationToken cancellationToken = default);
 }

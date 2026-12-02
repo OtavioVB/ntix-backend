@@ -2,7 +2,7 @@
 
 > **Documento vivo.** Toda mudança na estrutura de IA (agentes, skills, hooks, memória, grafo, permissões) atualiza este guia no mesmo PR: o diagrama afetado, o glossário e a [linha do tempo](#10-linha-do-tempo-da-evolução). O hook `bash-guard` barra o push que mexe na estrutura de IA sem mexer aqui.
 >
-> Última atualização: 2026-12-01, Supervisor Pattern (frentes em paralelo, react-developer, docs-writer, raias, hooks lane-guard, agent-verify, stop-tests e ai-usage, catálogo do harness no ai-memory).
+> Última atualização: 2026-12-01, regra "sem tipo primitivo sem objeto de valor" e consulta sem `IUnitOfWork` nem contagem total no padrão de `full-cycle` e nos agentes `dotnet-developer`, `test-engineer` e `architect`; squad inteira em Haiku 5.5 com esforço baixo (pedido do usuário; antes Opus em architect, orchestrator, harness-optimizer, security-reviewer e gateway-developer), agente gateway-developer (raia gateway/ garantida pelo lane-guard) funil de métricas só com motivação de negócio (consulta de leitura sem funil nem painel) e `bash-guard` devolvendo o comando exato da esteira local (log em arquivo, só veredito e resumos).
 
 Este guia explica como a inteligência artificial trabalha neste repositório. Ele começa pelo básico, para quem nunca usou um agente de IA, e vai se aprofundando. Se um termo não fizer sentido, ele está no [glossário](#12-glossário).
 
@@ -43,6 +43,7 @@ Pense numa equipe pequena de engenharia:
 | O QA, que escreve e roda os testes | Agente **`test-engineer`** |
 | O redator técnico, que explica a funcionalidade para o negócio | Agente **`docs-writer`** |
 | O revisor de segurança | Agente **`security-reviewer`** |
+| Quem configura a portaria (gateway Nginx) | Agente **`gateway-developer`** |
 | Quem cuida do processo da equipe | Agente **`harness-optimizer`** |
 | O manual de processos ("como fazemos aqui") | **`CLAUDE.md`** e as **skills** |
 | A wiki da equipe com decisões e lições aprendidas | **ai-memory** |
@@ -64,14 +65,15 @@ flowchart TB
     end
 
     subgraph Squad["Squad multiagente"]
-        OR[orchestrator<br/>Opus · supervisor: planeja, delega em paralelo, media, revisa]
-        AR[architect<br/>Opus · desenho e contrato, só lê]
-        DEV[dotnet-developer<br/>Haiku · src/ e data/]
-        TE[test-engineer<br/>Haiku · tsts/]
-        RE[react-developer<br/>Haiku · web/]
-        DW[docs-writer<br/>Haiku · docs/funcionalidades/]
-        HO[harness-optimizer<br/>Opus · melhora a squad]
-        SR[security-reviewer<br/>Opus · segurança e grayware]
+        OR[orchestrator<br/>Haiku 5.5 · supervisor: planeja, delega em paralelo, media, revisa]
+        AR[architect<br/>Haiku 5.5 · desenho e contrato, só lê]
+        DEV[dotnet-developer<br/>Haiku 5.5 · src/ e data/]
+        TE[test-engineer<br/>Haiku 5.5 · tsts/]
+        RE[react-developer<br/>Haiku 5.5 · web/]
+        DW[docs-writer<br/>Haiku 5.5 · docs/funcionalidades/]
+        HO[harness-optimizer<br/>Haiku 5.5 · melhora a squad]
+        SR[security-reviewer<br/>Haiku 5.5 · segurança e grayware]
+        GW[gateway-developer<br/>Haiku 5.5 · gateway/ Nginx]
     end
 
     subgraph Contexto["Contexto: o que a IA sabe"]
@@ -87,8 +89,8 @@ flowchart TB
 
     U --> OR
     CM & SK & ST --> OR
-    OR --> AR & DEV & TE & RE & DW & HO & SR
-    MEM -- resumo de regras --> OR & AR & DEV & TE & RE & DW & HO & SR
+    OR --> AR & DEV & TE & RE & DW & HO & SR & GW
+    MEM -- resumo de regras --> OR & AR & DEV & TE & RE & DW & HO & SR & GW
     CG -- arquivos afetados --> OR
     OR -- grava o que aprendeu --> MEM
     DEV & TE & RE --> LT
@@ -119,16 +121,17 @@ Cada agente é um arquivo em `.claude/agents/` com papel, ferramentas e modelo. 
 
 | Agente | Modelo | Ferramentas | Por quê |
 |---|---|---|---|
-| `orchestrator` | Opus | Todas, inclusive MCP | Decide e integra; é o único que conversa com você e o único que grava na memória |
-| `architect` | Opus | Só leitura | Desenho exige raciocínio, e só ler impede que ele "já vá implementando" |
-| `dotnet-developer` | Haiku | Leitura, escrita, shell | Execução segue padrão existente: o modelo mais barato basta quando o briefing é bom |
-| `test-engineer` | Haiku | Leitura, escrita, shell | Mesma lógica, para os testes |
-| `react-developer` | Haiku | Leitura, escrita, shell | A tela de demonstração e o Design System são a especificação; o briefing e o contrato fazem o resto |
-| `docs-writer` | Haiku | Leitura, escrita | Escreve a partir do requisito, do contrato e do diff; não precisa de shell |
-| `harness-optimizer` | Opus | Leitura, escrita, edição, shell | Mexer no próprio processo exige julgamento |
-| `security-reviewer` | Opus | Leitura, shell | Segurança exige julgamento; só ler e verificar mantém o revisor independente de quem corrige |
+| `orchestrator` | Haiku 5.5 | Todas, inclusive MCP | Decide e integra; é o único que conversa com você e o único que grava na memória |
+| `architect` | Haiku 5.5 | Só leitura | Desenho segue o briefing e o contrato; só ler impede que ele "já vá implementando" |
+| `dotnet-developer` | Haiku 5.5 | Leitura, escrita, shell | Execução segue padrão existente: o modelo mais barato basta quando o briefing é bom |
+| `test-engineer` | Haiku 5.5 | Leitura, escrita, shell | Mesma lógica, para os testes |
+| `react-developer` | Haiku 5.5 | Leitura, escrita, shell | A tela de demonstração e o Design System são a especificação; o briefing e o contrato fazem o resto |
+| `docs-writer` | Haiku 5.5 | Leitura, escrita | Escreve a partir do requisito, do contrato e do diff; não precisa de shell |
+| `harness-optimizer` | Haiku 5.5 | Leitura, escrita, edição, shell | Mexer no próprio processo segue o catálogo e a avaliação antes e depois; só o que se verifica entra |
+| `security-reviewer` | Haiku 5.5 | Leitura, shell | Só ler e verificar mantém o revisor independente de quem corrige; a checagem vem do Grep e dos scans |
+| `gateway-developer` | Haiku 5.5 | Leitura, escrita, edição, shell | A borda segue o OpenAPI e a política publicada; o que for crítico volta como pergunta ao supervisor |
 
-Todos rodam com esforço baixo. Opus fica onde se pensa, Haiku onde se executa.
+Todos rodam com Claude Haiku 5.5 e esforço baixo (`effort: low`). Mudança em 2026-12-01, por pedido do usuário: a squad inteira ficou no mesmo modelo, com a regra de escalar o que é crítico ao supervisor em vez de ao Opus.
 
 ### 3.5 Supervisor Pattern: frentes em paralelo
 
@@ -154,6 +157,7 @@ flowchart TB
         TE[test-engineer<br/>tsts/]
         RE[react-developer<br/>web/]
         DW[docs-writer<br/>docs/funcionalidades/]
+        GW[gateway-developer<br/>gateway/]
     end
 
     subgraph Processo["Processo (em paralelo, quando há desvio ou atrito)"]
@@ -162,7 +166,8 @@ flowchart TB
 
     SUP -- 1. pede desenho --> AR
     AR -- Contrato v1 --> SUP
-    SUP -- 2. fan-out --> DEV & TE & RE & DW
+    SUP -- 2. fan-out --> DEV & TE & RE & DW & GW
+    GW -- rota pública, limite, caminho novo --> SUP
     RE -- lacunas de contrato --> SUP
     SUP -- 3. Contrato v2 --> DEV & TE & DW
     SUP -- 4. revisão sensível --> SR
@@ -178,6 +183,7 @@ flowchart TB
 | `react-developer` | Telas e integração com a API pelo Design System; aponta o que falta no contrato | `web/` | Fan-out, quando há tela |
 | `docs-writer` | Documento da funcionalidade em linguagem de negócio, com diagramas; passada de consonância no fim | `docs/funcionalidades/`, `docs/README.md` | Fan-out e fechamento |
 | `security-reviewer` | Revisão de segurança, conformidade e reputação; CRÍTICA bloqueia | Só lê | Mudança sensível, antes do PR |
+| `gateway-developer` | Mapeia rotas do OpenAPI para `location` do Nginx, rate limit, cabeçalhos e Retry-After; devolve situação crítica ao supervisor | `gateway/` | Fan-out, quando um endpoint é exposto ou a política de borda muda |
 | `harness-optimizer` | Transforma desvio e atrito em skill, hook ou regra; consulta o catálogo antes de criar | `.claude/`, `CLAUDE.md`, `docs/arquitetura-de-ia.md`, `docs/rfcs/` | Desvio, retro do fim do trabalho |
 
 **A experiência manda.** O contrato nasce da tela de demonstração. Se a tela mostra algo que a API não devolve, o `react-developer` não contorna no front: devolve a lacuna, o supervisor publica o **Contrato v2** e o backend passa a entregar. Regra de negócio nova vira pergunta para você.
@@ -572,6 +578,9 @@ timeline
     section Paralelismo
         Supervisor Pattern : frentes em paralelo, react-developer, docs-writer, raias (lane-guard)
         Supervisor Pattern : testes sozinhos (agent-verify, stop-tests), uso de IA no PR (ai-usage), catálogo do harness
+        REQ17 : agente gateway-developer (raia gateway/)
+        2026-12-01 : squad inteira em Haiku 5.5 com esforço baixo (pedido do usuário)
+        2026-12-01 : regra "sem tipo primitivo sem objeto de valor" nos padrões de full-cycle e nos agentes (dotnet-developer, test-engineer, architect)
 ```
 
 | PR | O que entrou | Que problema resolveu |
@@ -584,6 +593,8 @@ timeline
 | #34 | ai-memory, `project-memory`, este guia | Sem memória entre sessões, sem busca no que foi aprendido, subagentes sem as regras |
 | REQ15 | `security-reviewer`, `grayware-check` | O domínio aparecia como grayware e não havia revisão de segurança nem verificação de reputação |
 | Supervisor Pattern | `react-developer`, `docs-writer`, `lane-guard`, `agent-verify`, `stop-tests`, `ai-usage`, catálogo do harness, `docs/funcionalidades/` | Trabalho em fila, front e documentação de negócio sem dono, testes dependentes de lembrar e nenhuma medida do uso de IA por PR |
+| REQ17 | `gateway-developer` | O gateway Nginx não tinha dono: rotas, rate limit e cabeçalhos ficavam com o supervisor |
+| REQ17 | `bash-guard` (comando da esteira local) | A IA narrava a rodada da esteira e lia o log inteiro; agora recebe uma linha com o comando que grava o log e devolve só `exit=` e os resumos |
 
 ## 11. Diferenciais
 
@@ -591,7 +602,7 @@ O que esta estrutura tem além de "abrir o Claude Code e pedir":
 
 | Diferencial | Como funciona | Ganho |
 |---|---|---|
-| **Papéis separados com modelos diferentes** | Opus planeja e revisa; Haiku executa seguindo o padrão do código | Custo menor sem perder qualidade onde se decide |
+| **Papéis separados** | Cada agente tem raia, ferramenta e briefing próprios; o modelo é o mesmo (Haiku 5.5, esforço baixo) desde 2026-12-01 | Custo menor; a qualidade vem do contrato, da raia e da verificação, não do modelo mais caro |
 | **Regras chegam a todos os agentes** | O resumo do ai-memory é injetado na sessão e em cada subagente | Um guardrail novo vale na próxima delegação, sem editar agente |
 | **Memória que se organiza sozinha** | Hooks capturam as sessões; as páginas têm tipo, links e relações (`fixes`, `causes`, `contradicts`) | Busca por relevância e continuidade sem esforço manual |
 | **Mapa antes da busca** | O CodeGraph entrega os arquivos afetados no briefing | Menos tokens e subagentes que começam pelo lugar certo |
@@ -615,7 +626,7 @@ O que esta estrutura tem além de "abrir o Claude Code e pedir":
 | **Subagente** | Agente chamado pelo principal para uma parte do trabalho. Começa sem o contexto da conversa e devolve um relato. |
 | **Squad multiagente** | O conjunto de agentes que divide o trabalho: orquestrador, arquiteto, desenvolvedor, testes e otimizador do harness. |
 | **ECC (Everything Claude Code)** | Repositório público de agentes e práticas para Claude Code, usado como base da squad e adaptado ao projeto. |
-| **Modelo (Opus, Haiku)** | O "cérebro" de um agente. Opus raciocina mais e custa mais; Haiku é rápido e barato. |
+| **Modelo (Haiku 5.5)** | O "cérebro" de um agente. A squad usa Haiku 5.5 com esforço baixo; Opus ficou de fora para cortar custo de token. |
 | **Esforço** | Quanto o modelo pensa antes de responder. Aqui todos rodam com esforço baixo. |
 | **Contexto** | Tudo o que o modelo "vê" numa conversa: instruções, arquivos lidos, saídas de comando. É limitado e custa tokens. |
 | **Token** | Unidade de texto que o modelo processa e pela qual se paga. Menos tokens desperdiçados significam mais foco e menos custo. |
@@ -670,6 +681,7 @@ O que esta estrutura tem além de "abrir o Claude Code e pedir":
 | **Clean Architecture** | A arquitetura do produto: Presentation → Application → Infra e Domain. |
 | **Full cycle** | Entregar um requisito de ponta a ponta: endpoint, caso de uso, domínio, infra, quatro níveis de teste e PR com esteira verde. |
 | **Grayware** | Software ou site "potencialmente indesejado": veredito heurístico de reputação dado por antivírus e filtros quando somam sinais fracos (domínio novo, loja sem identificação, cabeçalhos ausentes), sem malware encontrado. |
+| **`gateway-developer`** | Agente que mantém o gateway Nginx (`gateway/`): rota publicada, rate limit, cabeçalhos; devolve rota pública, limite e caminho novo ao supervisor. |
 | **`security-reviewer`** | Agente que revisa segurança, conformidade e reputação; só lê e relata, e achado CRÍTICO bloqueia o PR. |
 | **OWASP Top 10** | Lista das dez categorias de vulnerabilidade web mais comuns, usada como roteiro da revisão. |
 | **Hotspot** | Trecho que o Sonar marca como sensível à segurança e que precisa de revisão humana. |
@@ -717,7 +729,7 @@ CLAUDE.md                          regras gerais do projeto
 .claude/
   settings.json                    agente principal, hooks, permissões
   agents/                          orchestrator, architect, dotnet-developer, test-engineer, react-developer,
-                                   docs-writer, harness-optimizer, security-reviewer
+                                   docs-writer, harness-optimizer, security-reviewer, gateway-developer
   hooks/
     bash-guard.mjs                 testes, cobertura e documentação antes do push; log da esteira bloqueado
     lane-guard.mjs                 escrita só na raia de cada subagente
