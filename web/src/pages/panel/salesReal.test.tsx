@@ -384,21 +384,60 @@ describe("vendas na API: valores e recusas", () => {
 });
 
 describe("vendas na API: estados", () => {
-  it("sem pedidos e sem filtro, mostra o estado vazio inicial", async () => {
+  const PUBLISHED_EVENTS = [{ id: "0b6e", title: "Festival Horizonte", status: "PUBLISHED" }];
+
+  it("produtora sem venda com evento publicado: texto acolhedor e link para os eventos publicados", async () => {
+    routeFetch([
+      { method: "GET", path: EVENTS_PATH, reply: () => jsonResponse(200, PUBLISHED_EVENTS) },
+      { method: "GET", path: SALES_PATH, reply: () => jsonResponse(200, [], pageHeaders(0)) },
+    ]);
+
+    renderAt("/painel/vendas");
+
+    expect(await screen.findByRole("heading", { name: "Suas primeiras vendas começam por aqui" })).toBeInTheDocument();
+    expect(screen.getByText("As vendas aparecem aqui assim que o primeiro pedido for pago.")).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "Ver eventos publicados" })).toHaveAttribute("href", "/painel/eventos");
+    expect(screen.queryByRole("link", { name: "Criar primeiro evento" })).not.toBeInTheDocument();
+  });
+
+  it("produtora sem evento publicado: o próximo passo é criar o primeiro evento", async () => {
+    routeFetch([
+      { method: "GET", path: EVENTS_PATH, reply: () => jsonResponse(200, []) },
+      { method: "GET", path: SALES_PATH, reply: () => jsonResponse(200, [], pageHeaders(0)) },
+    ]);
+
+    renderAt("/painel/vendas");
+
+    expect(await screen.findByRole("link", { name: "Criar primeiro evento" })).toHaveAttribute("href", "/painel/eventos/novo");
+    expect(screen.queryByRole("link", { name: "Ver eventos publicados" })).not.toBeInTheDocument();
+  });
+
+  it("filtro sem resultado: mostra Nada encontrado com esses filtros, e Limpar filtros zera a URL", async () => {
+    const user = userEvent.setup();
+    const fetchMock = routeFetch([eventsHandler, { method: "GET", path: SALES_PATH, reply: () => jsonResponse(200, [], pageHeaders(0)) }]);
+
+    renderAt("/painel/vendas?pedido=ZZZZ&canal=HUB&dataInicio=2027-01-01");
+
+    expect(await screen.findByRole("heading", { name: "Nada encontrado com esses filtros" })).toBeInTheDocument();
+    expect(screen.getByText("Tente outro número de pedido, evento, canal ou período.")).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Suas primeiras vendas começam por aqui" })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Limpar filtros" }));
+
+    await waitFor(() => expect(location()).toBe("/painel/vendas"));
+    const last = salesCalls(fetchMock).at(-1);
+    expect(last?.url.searchParams.has("orderCode")).toBe(false);
+    expect(last?.url.searchParams.has("channel")).toBe(false);
+    expect(last?.url.searchParams.has("dataInicio")).toBe(false);
+  });
+
+  it("sem pedidos e sem filtro, não mostra o botão Limpar filtros", async () => {
     routeFetch([eventsHandler, { method: "GET", path: SALES_PATH, reply: () => jsonResponse(200, [], pageHeaders(0)) }]);
 
     renderAt("/painel/vendas");
 
-    expect(await screen.findByRole("heading", { name: "Nenhuma venda ainda" })).toBeInTheDocument();
-  });
-
-  it("com filtro e sem pedidos, mostra Nada encontrado", async () => {
-    routeFetch([eventsHandler, { method: "GET", path: SALES_PATH, reply: () => jsonResponse(200, [], pageHeaders(0)) }]);
-
-    renderAt("/painel/vendas?pedido=ZZZZ");
-
-    expect(await screen.findByRole("heading", { name: "Nada encontrado" })).toBeInTheDocument();
-    expect(screen.getByText("Tente outros filtros.")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Suas primeiras vendas começam por aqui" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Limpar filtros" })).not.toBeInTheDocument();
   });
 
   it("mostra o carregamento enquanto a lista não chega", async () => {

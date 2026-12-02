@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Button, TextField } from "../../../design-system";
+import { Button, ButtonLink, TextField } from "../../../design-system";
 import { getProducerEvents, type ProducerEvent } from "../../../api/events";
 import { getProducerSalesOrders, type ProducerSalesOrder, type SalesChannel } from "../../../api/sales";
 import { formatCents } from "../../../platform/money";
 import { CHANNEL_LABELS } from "../../../platform/selectors";
+import { panelPath } from "../../../producer/paths";
 import { useProducerSession } from "../../../producer/session";
 
 const CHANNELS: SalesChannel[] = ["HUB", "STORE", "AFFILIATE"];
@@ -94,9 +95,11 @@ function useSalesOrders(slug: string, query: SalesQuery): { state: SalesState; l
   return { state, loadMore };
 }
 
-/** Eventos do filtro: a mesma lista da aba Eventos, sem situação. */
-function useEventOptions(slug: string): { events: ProducerEvent[]; error?: string } {
-  const [state, setState] = useState<{ events: ProducerEvent[]; error?: string }>({ events: [] });
+type EventOptions = { events: ProducerEvent[]; error?: string; loaded: boolean };
+
+/** Eventos do filtro: a mesma lista da aba Eventos, sem situação. `loaded` evita escolher o próximo passo antes da resposta. */
+function useEventOptions(slug: string): EventOptions {
+  const [state, setState] = useState<EventOptions>({ events: [], loaded: false });
 
   useEffect(() => {
     const controller = new AbortController();
@@ -104,16 +107,29 @@ function useEventOptions(slug: string): { events: ProducerEvent[]; error?: strin
     getProducerEvents(slug, undefined, controller.signal)
       .then((result) => {
         if (controller.signal.aborted) return;
-        setState(result.ok ? { events: result.data } : { events: [], error: EVENTS_ERROR });
+        setState(result.ok ? { events: result.data, loaded: true } : { events: [], error: EVENTS_ERROR, loaded: true });
       })
       .catch(() => {
-        if (!controller.signal.aborted) setState({ events: [], error: EVENTS_ERROR });
+        if (!controller.signal.aborted) setState({ events: [], error: EVENTS_ERROR, loaded: true });
       });
 
     return () => controller.abort();
   }, [slug]);
 
   return state;
+}
+
+/** Ilustração de ingresso com cores só por token; o movimento da moeda respeita prefers-reduced-motion (CSS). */
+function SalesEmptyArt() {
+  return (
+    <svg className="sales-empty__art" viewBox="0 0 160 104" aria-hidden="true" focusable="false">
+      <rect className="sales-empty__ticket" x="14" y="26" width="132" height="60" rx="10" />
+      <line className="sales-empty__perf" x1="108" y1="34" x2="108" y2="78" />
+      <rect className="sales-empty__bar" x="28" y="42" width="58" height="6" rx="3" />
+      <rect className="sales-empty__bar" x="28" y="56" width="40" height="6" rx="3" />
+      <circle className="sales-empty__coin" cx="124" cy="16" r="9" />
+    </svg>
+  );
 }
 
 function Field({ id, label, children }: Readonly<{ id: string; label: string; children: ReactNode }>) {
@@ -168,9 +184,16 @@ export function SalesRealPage() {
     update({ pedido: orderCodeInput.trim() });
   }
 
+  /** Volta a URL sem nenhum parâmetro de filtro. */
+  function clearFilters() {
+    setOrderCodeInput("");
+    setParams(new URLSearchParams(), { replace: true });
+  }
+
   const items = sales.items;
   const filtered = Boolean(query.orderCode || query.eventId || query.channel || query.dataInicio || query.dataFim);
   const showEmpty = !sales.loading && !sales.error && items.length === 0;
+  const hasPublished = eventOptions.events.some((event) => event.status === "PUBLISHED");
 
   return (
     <>
@@ -205,10 +228,23 @@ export function SalesRealPage() {
       {sales.error && <p className="n-field__error" role="alert">{sales.error}</p>}
       {sales.loading && <p className="tile__note" role="status">Carregando as vendas…</p>}
 
-      {showEmpty && (
-        <section className="tile empty-state">
-          <h2 className="n-title">{filtered ? "Nada encontrado" : "Nenhuma venda ainda"}</h2>
-          <p>{filtered ? "Tente outros filtros." : "Quando um evento vender, os pedidos pagos aparecem aqui."}</p>
+      {showEmpty && filtered && (
+        <section className="tile empty-state sales-empty">
+          <SalesEmptyArt />
+          <h2 className="n-title">Nada encontrado com esses filtros</h2>
+          <p>Tente outro número de pedido, evento, canal ou período.</p>
+          <Button variant="ghost" onClick={clearFilters}>Limpar filtros</Button>
+        </section>
+      )}
+
+      {showEmpty && !filtered && (
+        <section className="tile empty-state sales-empty">
+          <SalesEmptyArt />
+          <h2 className="n-title">Suas primeiras vendas começam por aqui</h2>
+          <p>As vendas aparecem aqui assim que o primeiro pedido for pago.</p>
+          {eventOptions.loaded && (hasPublished || eventOptions.error
+            ? <ButtonLink to={panelPath("eventos")}>Ver eventos publicados</ButtonLink>
+            : <ButtonLink to={panelPath("eventos/novo")}>Criar primeiro evento</ButtonLink>)}
         </section>
       )}
 

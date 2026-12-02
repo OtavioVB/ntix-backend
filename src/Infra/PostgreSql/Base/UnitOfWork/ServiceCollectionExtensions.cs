@@ -16,7 +16,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton(postgreSqlConfiguration);
         services.AddScoped<PostgreSqlUnitOfWork>();
         services.AddScoped<IUnitOfWork>(serviceProvider => serviceProvider.GetRequiredService<PostgreSqlUnitOfWork>());
-        services.AddTransient<IReadConnectionFactory, PostgreSqlReadConnectionFactory>();
+        services.AddScoped<IReadConnectionFactory, PostgreSqlReadConnectionFactory>();
 
         return services;
     }

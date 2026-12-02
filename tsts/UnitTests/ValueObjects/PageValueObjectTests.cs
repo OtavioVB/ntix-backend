@@ -2,10 +2,10 @@ using Domain.ValueObjects;
 
 namespace UnitTests.ValueObjects;
 
-/// <summary>Paginação genérica (REQ17, RN2): página de 1 a 10000, tamanho de 1 a 50, padrão 20. Recusa com PAGE_INVALID.</summary>
+/// <summary>Paginação genérica (REQ17, RN2): página de 1 a 10000, tamanho de 1 a 50, padrão 20. Recusa com SALES_ORDER_FILTER_INVALID (código do contrato de vendas).</summary>
 public sealed class PageValueObjectTests
 {
-    private const string INVALID_CODE = "PAGE_INVALID";
+    private const string INVALID_CODE = "SALES_ORDER_FILTER_INVALID";
 
     [Fact]
     public void Given_NoPage_When_Building_Should_DefaultToFirstPageOfTwenty()
@@ -37,7 +37,7 @@ public sealed class PageValueObjectTests
     [InlineData(1, 0)]
     [InlineData(1, 51)]
     [InlineData(2, -5)]
-    public void Given_PageOrSizeOutOfRange_When_Building_Should_RefuseWithPageInvalid(int page, int pageSize)
+    public void Given_PageOrSizeOutOfRange_When_Building_Should_RefuseWithSalesOrderFilterInvalid(int page, int pageSize)
     {
         // Act
         var result = PageValueObject.Build(page, pageSize);
@@ -61,7 +61,7 @@ public sealed class PageValueObjectTests
     }
 
     [Fact]
-    public void Given_PageAboveTheCeiling_When_Building_Should_RefuseWithPageInvalid()
+    public void Given_PageAboveTheCeiling_When_Building_Should_RefuseWithSalesOrderFilterInvalid()
     {
         // Act
         var result = PageValueObject.Build(PageValueObject.MAX_PAGE + 1, 20);
