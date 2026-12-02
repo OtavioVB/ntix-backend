@@ -11,6 +11,13 @@ const MARK_START = "<!-- ai-usage:start -->";
 const MARK_END = "<!-- ai-usage:end -->";
 const AT_COMMAND = String.raw`(?:^|[;&|(]\s*)`;
 const EDIT_TOOLS = new Set(["Edit", "Write", "NotebookEdit", "MultiEdit"]);
+// Preço de API em US$ por milhão de tokens. Fonte: referência oficial da API da Claude, tabela de 2026-11-03.
+const PRICES = {
+  "claude-opus-5-5": { input: 4, output: 20, cacheRead: 0.2, cacheCreate5m: 5, cacheCreate1h: 8 },
+  "claude-sonnet-5-5": { input: 2, output: 10, cacheRead: 0.1, cacheCreate5m: 2.5, cacheCreate1h: 4 },
+  "claude-haiku-5-5": { input: 0.1, output: 0.5, cacheRead: 0.01, cacheCreate5m: 0.125, cacheCreate1h: 0.2 },
+};
+const TOKEN_KEYS = ["input", "output", "cacheRead", "cacheCreate5m", "cacheCreate1h"];
 
 const mode = process.argv[2];
 let input = {};
@@ -63,11 +70,16 @@ function scan(file) {
     }
     if (!msg.id || seen.has(msg.id) || !msg.model || msg.model === "<synthetic>" || !msg.usage) continue;
     seen.add(msg.id);
-    const m = (out.models[msg.model] ||= { input: 0, output: 0, cacheRead: 0, cacheCreate: 0 });
+    const m = (out.models[msg.model] ||= { input: 0, output: 0, cacheRead: 0, cacheCreate5m: 0, cacheCreate1h: 0 });
     m.input += msg.usage.input_tokens || 0;
     m.output += msg.usage.output_tokens || 0;
     m.cacheRead += msg.usage.cache_read_input_tokens || 0;
-    m.cacheCreate += msg.usage.cache_creation_input_tokens || 0;
+    // Cache criado por TTL; sem detalhamento, o total conta como 5 min.
+    const cc = msg.usage.cache_creation;
+    if (cc && (cc.ephemeral_5m_input_tokens != null || cc.ephemeral_1h_input_tokens != null)) {
+      m.cacheCreate5m += cc.ephemeral_5m_input_tokens || 0;
+      m.cacheCreate1h += cc.ephemeral_1h_input_tokens || 0;
+    } else m.cacheCreate5m += msg.usage.cache_creation_input_tokens || 0;
   }
   return out;
 }
@@ -78,8 +90,16 @@ function relInRepo(p) {
   if (!rel || rel.startsWith("..") || path.isAbsolute(rel)) return null;
   return path.relative(repo, path.resolve(repo, p)).split(path.sep).join("/");
 }
-// Custo exibido = entrada + saída; cache fica só no estado.
+// Tokens exibidos = entrada + saída; cache só entra no custo em US$.
 const total = (m) => (m.input || 0) + (m.output || 0);
+// Custo estimado em US$ com cache; null para modelo sem preço. Estado antigo (cacheCreate) conta como 5 min.
+function cost(model, m) {
+  const p = PRICES[model];
+  if (!p) return null;
+  const v = { ...m, cacheCreate5m: (m.cacheCreate5m || 0) + (m.cacheCreate || 0) };
+  return TOKEN_KEYS.reduce((acc, k) => acc + (v[k] || 0) * p[k], 0) / 1e6;
+}
+const usd = (v) => (v == null ? "—" : v > 0 && v < 0.01 ? "< US$ 0,01" : `US$ ${v.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
 // Nome da sessão: último custom-title do transcript, senão último agent-name.
 function sessionName(file) {
   let title = null, agent = null;
@@ -178,11 +198,11 @@ function sessionsOf(b) {
 }
 
 function render(sessions) {
-  const md = [MARK_START, "### Uso de IA", "", "| Sessão | Nome | Início | Fim | Duração |", "|---|---|---|---|---|"];
+  const md = [MARK_START, "### Uso de IA", "_Custo estimado pelo preço de API por modelo, incluindo cache; não é a fatura._", "", "| Sessão | Nome | Início | Fim | Duração |", "|---|---|---|---|---|"];
   let dur = 0;
   const models = {};
   const subs = {};
-  const sum = (dst, src) => { for (const k of ["input", "output", "cacheRead", "cacheCreate"]) dst[k] = (dst[k] || 0) + (src[k] || 0); };
+  const sum = (dst, src) => { for (const k of [...TOKEN_KEYS, "cacheCreate"]) dst[k] = (dst[k] || 0) + (src[k] || 0); };
   for (const s of sessions) {
     const ms = s.startedAt && s.endedAt ? new Date(s.endedAt) - new Date(s.startedAt) : 0;
     dur += ms;
@@ -190,22 +210,29 @@ function render(sessions) {
     for (const [k, v] of Object.entries(s.models || {})) sum((models[k] ||= {}), v);
     for (const a of Object.values(s.subagents || {})) {
       if (!Object.keys(a.models || {}).length && !(a.files || []).length) continue;
-      const x = (subs[`${a.type}|${a.model}`] ||= { type: a.type, model: a.model, runs: 0, files: new Set(), tokens: 0 });
+      const x = (subs[`${a.type}|${a.model}`] ||= { type: a.type, model: a.model, runs: 0, files: new Set(), tokens: 0, cost: 0, known: false });
       x.runs++;
       (a.files || []).forEach((f) => x.files.add(f));
-      for (const [k, v] of Object.entries(a.models || {})) { sum((models[k] ||= {}), v); x.tokens += total(v); }
+      for (const [k, v] of Object.entries(a.models || {})) { sum((models[k] ||= {}), v); x.tokens += total(v); const c = cost(k, v); if (c != null) { x.cost += c; x.known = true; } }
     }
   }
-  md.push("", "| Modelo | Entrada | Saída | Total |", "|---|---:|---:|---:|");
-  let tok = 0;
-  for (const [k, v] of Object.entries(models)) { tok += total(v); md.push(`| ${k} | ${n(v.input)} | ${n(v.output)} | ${n(total(v))} |`); }
+  md.push("", "| Modelo | Entrada | Saída | Total | Custo estimado (US$) |", "|---|---:|---:|---:|---:|");
+  let tok = 0, usdTotal = 0;
+  const unpriced = [];
+  for (const [k, v] of Object.entries(models)) {
+    tok += total(v);
+    const c = cost(k, v);
+    if (c == null) unpriced.push(k); else usdTotal += c;
+    md.push(`| ${k} | ${n(v.input)} | ${n(v.output)} | ${n(total(v))} | ${usd(c)} |`);
+  }
+  if (unpriced.length) md.push("", `_Sem preço para ${unpriced.map(cell).join(", ")}._`);
   if (Object.keys(subs).length) {
-    md.push("", "| Subagente | Modelo | Execuções | Arquivos alterados | Tokens |", "|---|---|---:|---:|---:|");
-    for (const x of Object.values(subs)) md.push(`| ${x.type} | ${x.model} | ${x.runs} | ${x.files.size} | ${n(x.tokens)} |`);
+    md.push("", "| Subagente | Modelo | Execuções | Arquivos alterados | Tokens | Custo estimado (US$) |", "|---|---|---:|---:|---:|---:|");
+    for (const x of Object.values(subs)) md.push(`| ${x.type} | ${x.model} | ${x.runs} | ${x.files.size} | ${n(x.tokens)} | ${usd(x.known ? x.cost : null)} |`);
   }
   md.push("", "| Área | Linhas alteradas |", "|---|---|");
   for (const [k, v] of Object.entries(lines()).sort()) md.push(`| ${k} | +${n(v.add)} / −${n(v.del)} em ${v.files} ${v.files === 1 ? "arquivo" : "arquivos"} |`);
-  md.push("", `**Totais:** ${sessions.length} ${sessions.length === 1 ? "sessão" : "sessões"}, ${fmtDur(dur)} de duração, ${n(tok)} tokens.`, MARK_END);
+  md.push("", `**Totais:** ${sessions.length} ${sessions.length === 1 ? "sessão" : "sessões"}, ${fmtDur(dur)} de duração, ${n(tok)} tokens, ${usd(usdTotal)} estimados.`, MARK_END);
   return md.join("\n");
 }
 

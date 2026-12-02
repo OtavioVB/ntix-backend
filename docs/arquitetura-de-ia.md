@@ -408,7 +408,7 @@ Token é recurso crítico: tudo o que entra no contexto custa e dilui a atençã
 | Garantir testes antes do push | A IA "lembra" de rodar | O `stop-tests` roda o `all` sozinho no fim do turno, e o `bash-guard` nega o `git push` se o código mudou desde o último verde ou se a cobertura do código alterado está abaixo de 80% |
 | Saber se o código do subagente compila | O supervisor pede e lê o build | O `agent-verify` compila `src/` (ou testa o front) quando o subagente termina e devolve só os erros a ele |
 | Duas frentes no mesmo arquivo | Depende do briefing ser seguido | O `lane-guard` nega a escrita fora da raia |
-| Medir o uso de IA de um PR | A IA soma tokens lendo transcripts | O `ai-usage` soma por programa e publica na descrição do PR |
+| Medir o uso e o custo de IA de um PR | A IA soma tokens lendo transcripts | O `ai-usage` soma tokens e custo estimado por programa e publica na descrição do PR |
 | Achar arquivos afetados | Grep em todo o repositório, em cada agente | Um `impact` no grafo, colado no briefing |
 | Lembrar regras | Ler `standards.md` inteiro | Resumo de até 9.000 caracteres injetado, e o resto por busca |
 | Instruções de cada fluxo | Tudo no `CLAUDE.md` | Skills carregadas só quando o fluxo aparece |
@@ -451,7 +451,8 @@ Todo PR traz na descrição quanto de IA o produziu, medido por programa:
 | Medida | De onde vem |
 |---|---|
 | Id curto, nome, início, fim e duração de cada sessão | Título da sessão (`custom-title`) e primeiro e último registro do transcript |
-| Modelos usados e tokens de entrada e saída | `message.model` e `message.usage` do transcript, sem repetir a mesma resposta (`message.id`). Os tokens de cache ficam fora da seção e das somas, por decisão do usuário |
+| Modelos usados e tokens de entrada e saída | `message.model` e `message.usage` do transcript, sem repetir a mesma resposta (`message.id`). As colunas de cache não aparecem, por decisão do usuário |
+| Custo estimado em US$ por modelo, por subagente e no total | Tokens de cada tipo vezes o preço de API do modelo (constante `PRICES` no hook): entrada, saída, cache lido e cache criado de 5 min e de 1 h. O cache entra no custo, embora não apareça em coluna, porque é a maior parte dele. É uma estimativa pelo preço de API, não a fatura |
 | Subagentes que participaram, execuções, arquivos alterados e tokens | Transcript e metadados de cada subagente |
 | Linhas alteradas por área (`src`, `tsts`, `web`, `docs`, `.claude`...) | `git diff --numstat` desde a saída da `main` |
 
@@ -685,7 +686,8 @@ O que esta estrutura tem além de "abrir o Claude Code e pedir":
 | **`SessionEnd`** | Evento de fim da sessão. Aqui marca a sessão como encerrada no registro de uso. |
 | **`PostToolUse`** | Evento depois de uma ferramenta rodar. Aqui o `ai-usage` atualiza a descrição do PR depois de `git push`, `gh pr create` ou `gh pr edit`. |
 | **Transcript** | O arquivo JSONL em que o Claude Code grava cada mensagem da sessão e dos subagentes, com o modelo e os tokens de cada resposta. |
-| **Tokens de cache** | Partes do contexto reaproveitadas entre chamadas: "cache lido" custa bem menos que entrada nova; "cache criado" é o que foi guardado para reuso. A seção de uso de IA do PR não os mostra nem os soma. |
+| **Tokens de cache** | Partes do contexto reaproveitadas entre chamadas: "cache lido" custa bem menos que entrada nova; "cache criado" é o que foi guardado para reuso. A seção de uso de IA do PR não os mostra em coluna, mas os inclui no custo estimado. |
+| **Custo estimado** | Quanto a implementação custaria pelo preço de API de cada modelo, somando entrada, saída e cache. Aparece em US$ na seção de uso de IA de cada PR. |
 | **Catálogo do harness** | Uma página do ai-memory por hook e por skill, em `procedures/harness/`, consultada antes de criar peça nova. |
 | **Retro** | Revisão curta no fim de cada trabalho atrás de desvio, retrabalho ou verificação manual que possa virar hook. |
 
