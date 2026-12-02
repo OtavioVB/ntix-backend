@@ -1060,6 +1060,26 @@
     cursor: pointer;
   }
 
+  /* Busca por número do pedido (REQ17): campo e botão na mesma linha, alinhados pela base do campo. */
+  .sales-search {
+    display: flex;
+    align-items: flex-end;
+    gap: var(--n-space-3);
+  }
+
+  .sales-search .n-field {
+    flex: 1;
+  }
+
+  /* Paginação da lista de vendas (REQ17): Anterior, página e total, Próxima. */
+  .sales-pager {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--n-space-3);
+    padding-top: var(--n-space-3);
+  }
+
   .empty-state {
     align-items: center;
     padding-block: var(--n-space-8);

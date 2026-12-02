@@ -59,6 +59,9 @@ using Application.UseCases.CreateTicketBatch.Inputs;
 using Application.UseCases.GetEventDailySales;
 using Application.UseCases.GetEventDailySales.Inputs;
 using Application.UseCases.GetEventDailySales.Outputs;
+using Application.UseCases.GetProducerSalesOrders;
+using Application.UseCases.GetProducerSalesOrders.Inputs;
+using Application.UseCases.GetProducerSalesOrders.Outputs;
 using Application.UseCases.GetTicketBatches;
 using Application.UseCases.GetTicketBatches.Inputs;
 using Application.UseCases.GetTicketBatches.Outputs;
@@ -143,6 +146,7 @@ public static class ServiceCollectionExtensions
 
         services.AddSingleton<GetEventDailySalesDiagnostics>();
         services.AddScoped<IUseCase<GetEventDailySalesUseCaseInput, GetEventDailySalesUseCaseOutput>, GetEventDailySalesUseCase>();
+        services.AddScoped<IUseCase<GetProducerSalesOrdersUseCaseInput, ProducerSalesOrdersPageOutput>, GetProducerSalesOrdersUseCase>();
         services.AddSingleton<UpdateTicketBatchDiagnostics>();
         services.AddScoped<IUseCase<UpdateTicketBatchUseCaseInput, TicketBatchOutput>, UpdateTicketBatchUseCase>();
         services.AddSingleton<PublishEventDiagnostics>();

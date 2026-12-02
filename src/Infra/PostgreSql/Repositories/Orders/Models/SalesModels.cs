@@ -20,3 +20,19 @@ public sealed record TicketBatchSalesTotalsModel(decimal GrossAmount, int PaidOr
 
 /// <summary>Vendas efetivadas de um dia, no fuso do relatório. Valor em reais.</summary>
 public sealed record DailySalesModel(DateOnly Date, int SoldQuantity, decimal GrossAmount, int PaidOrders);
+
+/// <summary>Filtros da lista de vendas do produtor (REQ17). Canal e prefixo do pedido já validados na Domain.</summary>
+public sealed record SalesOrderFilterModel(Guid? EventId, string? SalesChannel, string? OrderCodePrefix);
+
+/// <summary>Item vendido na lista do produtor (REQ17): uma linha por item do pedido pago, com comprador, evento e lote. Valor em reais.</summary>
+public sealed record SalesOrderRowModel(
+    string OrderCode,
+    DateTime PaidAt,
+    string SalesChannel,
+    string BuyerName,
+    string BuyerEmail,
+    Guid EventId,
+    string EventTitle,
+    string BatchName,
+    int Quantity,
+    decimal UnitPrice);

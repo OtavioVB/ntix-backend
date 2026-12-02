@@ -290,6 +290,20 @@ describe("página do evento (/eventos/:id)", () => {
     expect(screen.queryByRole("button", { name: "Publicar evento" })).not.toBeInTheDocument();
   });
 
+  it("o botão Ver vendas leva às vendas filtradas pelo id do evento", async () => {
+    routeFetch(detailHandlers(apiEvent()));
+
+    renderAt("/painel/eventos/0b6e");
+
+    expect(await screen.findByRole("heading", { level: 1, name: "Festival Horizonte" })).toBeInTheDocument();
+    const link = screen.getByRole("link", { name: "Ver vendas" });
+    expect(link).toHaveAttribute("href", "/painel/vendas?evento=0b6e");
+
+    const user = userEvent.setup();
+    await user.click(link);
+    expect(location()).toBe("/painel/vendas?evento=0b6e");
+  });
+
   it("troca o período do gráfico", async () => {
     const fetchMock = routeFetch(detailHandlers(apiEvent()));
     const user = userEvent.setup();

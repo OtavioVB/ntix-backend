@@ -16,7 +16,8 @@ public static class CorsExtensions
             .WithMethods(HttpMethods.Get, HttpMethods.Post, HttpMethods.Put, HttpMethods.Patch, HttpMethods.Delete)
             .AllowAnyHeader()
             // O front lê o Retry-After do 429 do login (REQ5, RN12) para dizer quando tentar de novo.
-            .WithExposedHeaders("Retry-After")));
+            // A paginação das listas novas (REQ17) vem nos X-* do mesmo deploy; sem eles o navegador não lê o total.
+            .WithExposedHeaders("Retry-After", "X-Current-Page", "X-Page-Size", "X-Current-Items", "X-Total-Items", "X-Total-Pages")));
 
         return services;
     }

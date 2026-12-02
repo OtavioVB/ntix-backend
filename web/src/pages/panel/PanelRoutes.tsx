@@ -17,6 +17,7 @@ import { EventDetailPage, EventFormPage, EventsListPage } from "./production/Eve
 import { EntryPage } from "./production/EntryPage";
 import { ChargesPage, PlanPage, WalletPage } from "./production/FinancePages";
 import { AffiliatesPage, CustomersPage, SalesPage } from "./production/SalesPages";
+import { SalesRealPage } from "./production/SalesRealPage";
 
 /** Antes da aprovação, o ensaio. Depois, a plataforma de verdade. */
 function ByStatus({ rehearsal, production }: { rehearsal: ReactElement; production: ReactElement }) {
@@ -41,15 +42,17 @@ export default function PanelRoutes() {
             <Route path="eventos/novo" element={<ProducerEventCreatePage />} />
             <Route path="eventos/:eventId" element={<ProducerEventDetailPage />} />
             <Route path="eventos/:eventId/editar" element={<ProducerEventEditPage />} />
+            {/* Vendas com a API real (REQ17): filtros e página na URL, valor e total de cada pedido pago. */}
+            <Route path="vendas" element={<SalesRealPage />} />
           </>
         ) : (
           <>
             <Route path="eventos" element={<ByStatus rehearsal={<EventsPage />} production={<EventsListPage />} />} />
             <Route path="eventos/novo" element={<ByStatus rehearsal={toEvents} production={<EventFormPage />} />} />
             <Route path="eventos/:eventId" element={<ByStatus rehearsal={toEvents} production={<EventDetailPage />} />} />
+            <Route path="vendas" element={<ByStatus rehearsal={<LockedPage domain={LOCKED_DOMAINS.vendas} />} production={<SalesPage />} />} />
           </>
         )}
-        <Route path="vendas" element={<ByStatus rehearsal={<LockedPage domain={LOCKED_DOMAINS.vendas} />} production={<SalesPage />} />} />
         <Route path="portaria" element={<ByStatus rehearsal={<LockedPage domain={LOCKED_DOMAINS.portaria} />} production={<EntryPage />} />} />
         <Route path="clientes" element={<ByStatus rehearsal={<LockedPage domain={LOCKED_DOMAINS.clientes} />} production={<CustomersPage />} />} />
         <Route path="afiliados" element={<ByStatus rehearsal={<LockedPage domain={LOCKED_DOMAINS.afiliados} />} production={<AffiliatesPage />} />} />

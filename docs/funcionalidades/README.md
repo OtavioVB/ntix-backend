@@ -8,7 +8,7 @@ Quem escreve é o subagente `docs-writer`, em paralelo à implementação, com u
 
 | Requisito | Documento |
 |---|---|
-| _vazio até o primeiro documento_ | |
+| REQ17 | [Consulta paginada de vendas do produtor](REQ17-consulta-paginada-de-vendas-do-produtor.md) |
 
 ## Modelo
 

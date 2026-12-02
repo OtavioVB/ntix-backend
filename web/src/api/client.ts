@@ -70,9 +70,10 @@ export async function postJson(path: string, body: unknown, options: { execution
 /**
  * Resultado de endpoint que devolve dados no sucesso (ex.: integrações) e `Notification[]` na recusa.
  * `retryAfterSeconds` vem do header `Retry-After` do 429 (ex.: limite de tentativas de login do REQ5).
+ * `headers` só vem com `keepHeaders` (ex.: paginação por `X-*`, REQ17); nos demais endpoints o resultado não muda.
  */
 export type ApiDataResult<T> =
-  | { ok: true; status: number; data: T }
+  | { ok: true; status: number; data: T; headers?: Headers }
   | { ok: false; status: number; notifications: ApiNotification[]; retryAfterSeconds?: number };
 
 export const UNAUTHORIZED_CODE = "UNAUTHORIZED";
@@ -89,7 +90,7 @@ const FORBIDDEN_MESSAGE = "Você não tem acesso a esta produtora.";
 export async function requestJson<T>(
   method: "GET" | "POST" | "PUT",
   path: string,
-  options: { body?: unknown; accessToken?: string; signal?: AbortSignal } = {},
+  options: { body?: unknown; accessToken?: string; signal?: AbortSignal; keepHeaders?: boolean } = {},
 ): Promise<ApiDataResult<T>> {
   const headers: Record<string, string> = { ...auditableHeaders() };
   if (options.body !== undefined) headers["Content-Type"] = "application/json";
@@ -108,7 +109,9 @@ export async function requestJson<T>(
   }
 
   const body = await response.json().catch(() => null);
-  if (response.ok) return { ok: true, status: response.status, data: body as T };
+  if (response.ok) {
+    return { ok: true, status: response.status, data: body as T, ...(options.keepHeaders ? { headers: response.headers } : {}) };
+  }
 
   const notifications = toNotifications(body);
   if (!notifications.length && response.status === 401) return { ok: false, status: 401, notifications: [{ code: UNAUTHORIZED_CODE, message: UNAUTHORIZED_MESSAGE }] };
