@@ -2,7 +2,7 @@
 
 > **Documento vivo.** Toda mudança na estrutura de IA (agentes, skills, hooks, memória, grafo, permissões) atualiza este guia no mesmo PR: o diagrama afetado, o glossário e a [linha do tempo](#10-linha-do-tempo-da-evolução). O hook `bash-guard` barra o push que mexe na estrutura de IA sem mexer aqui.
 >
-> Última atualização: 2026-12-01, agente gateway-developer (raia gateway/ garantida pelo lane-guard) funil de métricas só com motivação de negócio (consulta de leitura sem funil nem painel) e `bash-guard` devolvendo o comando exato da esteira local (log em arquivo, só veredito e resumos).
+> Última atualização: 2026-12-01, squad inteira em Haiku 5.5 com esforço baixo (pedido do usuário; antes Opus em architect, orchestrator, harness-optimizer, security-reviewer e gateway-developer), agente gateway-developer (raia gateway/ garantida pelo lane-guard) funil de métricas só com motivação de negócio (consulta de leitura sem funil nem painel) e `bash-guard` devolvendo o comando exato da esteira local (log em arquivo, só veredito e resumos).
 
 Este guia explica como a inteligência artificial trabalha neste repositório. Ele começa pelo básico, para quem nunca usou um agente de IA, e vai se aprofundando. Se um termo não fizer sentido, ele está no [glossário](#12-glossário).
 
@@ -65,15 +65,15 @@ flowchart TB
     end
 
     subgraph Squad["Squad multiagente"]
-        OR[orchestrator<br/>Opus · supervisor: planeja, delega em paralelo, media, revisa]
-        AR[architect<br/>Opus · desenho e contrato, só lê]
-        DEV[dotnet-developer<br/>Haiku · src/ e data/]
-        TE[test-engineer<br/>Haiku · tsts/]
-        RE[react-developer<br/>Haiku · web/]
-        DW[docs-writer<br/>Haiku · docs/funcionalidades/]
-        HO[harness-optimizer<br/>Opus · melhora a squad]
-        SR[security-reviewer<br/>Opus · segurança e grayware]
-        GW[gateway-developer<br/>Opus · gateway/ Nginx]
+        OR[orchestrator<br/>Haiku 5.5 · supervisor: planeja, delega em paralelo, media, revisa]
+        AR[architect<br/>Haiku 5.5 · desenho e contrato, só lê]
+        DEV[dotnet-developer<br/>Haiku 5.5 · src/ e data/]
+        TE[test-engineer<br/>Haiku 5.5 · tsts/]
+        RE[react-developer<br/>Haiku 5.5 · web/]
+        DW[docs-writer<br/>Haiku 5.5 · docs/funcionalidades/]
+        HO[harness-optimizer<br/>Haiku 5.5 · melhora a squad]
+        SR[security-reviewer<br/>Haiku 5.5 · segurança e grayware]
+        GW[gateway-developer<br/>Haiku 5.5 · gateway/ Nginx]
     end
 
     subgraph Contexto["Contexto: o que a IA sabe"]
@@ -121,17 +121,17 @@ Cada agente é um arquivo em `.claude/agents/` com papel, ferramentas e modelo. 
 
 | Agente | Modelo | Ferramentas | Por quê |
 |---|---|---|---|
-| `orchestrator` | Opus | Todas, inclusive MCP | Decide e integra; é o único que conversa com você e o único que grava na memória |
-| `architect` | Opus | Só leitura | Desenho exige raciocínio, e só ler impede que ele "já vá implementando" |
-| `dotnet-developer` | Haiku | Leitura, escrita, shell | Execução segue padrão existente: o modelo mais barato basta quando o briefing é bom |
-| `test-engineer` | Haiku | Leitura, escrita, shell | Mesma lógica, para os testes |
-| `react-developer` | Haiku | Leitura, escrita, shell | A tela de demonstração e o Design System são a especificação; o briefing e o contrato fazem o resto |
-| `docs-writer` | Haiku | Leitura, escrita | Escreve a partir do requisito, do contrato e do diff; não precisa de shell |
-| `harness-optimizer` | Opus | Leitura, escrita, edição, shell | Mexer no próprio processo exige julgamento |
-| `security-reviewer` | Opus | Leitura, shell | Segurança exige julgamento; só ler e verificar mantém o revisor independente de quem corrige |
-| `gateway-developer` | Opus | Leitura, escrita, edição, shell | A borda decide o que fica exposto e com que limite; erro ali é incidente de segurança |
+| `orchestrator` | Haiku 5.5 | Todas, inclusive MCP | Decide e integra; é o único que conversa com você e o único que grava na memória |
+| `architect` | Haiku 5.5 | Só leitura | Desenho segue o briefing e o contrato; só ler impede que ele "já vá implementando" |
+| `dotnet-developer` | Haiku 5.5 | Leitura, escrita, shell | Execução segue padrão existente: o modelo mais barato basta quando o briefing é bom |
+| `test-engineer` | Haiku 5.5 | Leitura, escrita, shell | Mesma lógica, para os testes |
+| `react-developer` | Haiku 5.5 | Leitura, escrita, shell | A tela de demonstração e o Design System são a especificação; o briefing e o contrato fazem o resto |
+| `docs-writer` | Haiku 5.5 | Leitura, escrita | Escreve a partir do requisito, do contrato e do diff; não precisa de shell |
+| `harness-optimizer` | Haiku 5.5 | Leitura, escrita, edição, shell | Mexer no próprio processo segue o catálogo e a avaliação antes e depois; só o que se verifica entra |
+| `security-reviewer` | Haiku 5.5 | Leitura, shell | Só ler e verificar mantém o revisor independente de quem corrige; a checagem vem do Grep e dos scans |
+| `gateway-developer` | Haiku 5.5 | Leitura, escrita, edição, shell | A borda segue o OpenAPI e a política publicada; o que for crítico volta como pergunta ao supervisor |
 
-Todos rodam com esforço baixo. Opus fica onde se pensa, Haiku onde se executa.
+Todos rodam com Claude Haiku 5.5 e esforço baixo (`effort: low`). Mudança em 2026-12-01, por pedido do usuário: a squad inteira ficou no mesmo modelo, com a regra de escalar o que é crítico ao supervisor em vez de ao Opus.
 
 ### 3.5 Supervisor Pattern: frentes em paralelo
 
@@ -579,6 +579,7 @@ timeline
         Supervisor Pattern : frentes em paralelo, react-developer, docs-writer, raias (lane-guard)
         Supervisor Pattern : testes sozinhos (agent-verify, stop-tests), uso de IA no PR (ai-usage), catálogo do harness
         REQ17 : agente gateway-developer (raia gateway/)
+        2026-12-01 : squad inteira em Haiku 5.5 com esforço baixo (pedido do usuário)
 ```
 
 | PR | O que entrou | Que problema resolveu |
@@ -600,7 +601,7 @@ O que esta estrutura tem além de "abrir o Claude Code e pedir":
 
 | Diferencial | Como funciona | Ganho |
 |---|---|---|
-| **Papéis separados com modelos diferentes** | Opus planeja e revisa; Haiku executa seguindo o padrão do código | Custo menor sem perder qualidade onde se decide |
+| **Papéis separados** | Cada agente tem raia, ferramenta e briefing próprios; o modelo é o mesmo (Haiku 5.5, esforço baixo) desde 2026-12-01 | Custo menor; a qualidade vem do contrato, da raia e da verificação, não do modelo mais caro |
 | **Regras chegam a todos os agentes** | O resumo do ai-memory é injetado na sessão e em cada subagente | Um guardrail novo vale na próxima delegação, sem editar agente |
 | **Memória que se organiza sozinha** | Hooks capturam as sessões; as páginas têm tipo, links e relações (`fixes`, `causes`, `contradicts`) | Busca por relevância e continuidade sem esforço manual |
 | **Mapa antes da busca** | O CodeGraph entrega os arquivos afetados no briefing | Menos tokens e subagentes que começam pelo lugar certo |
@@ -624,7 +625,7 @@ O que esta estrutura tem além de "abrir o Claude Code e pedir":
 | **Subagente** | Agente chamado pelo principal para uma parte do trabalho. Começa sem o contexto da conversa e devolve um relato. |
 | **Squad multiagente** | O conjunto de agentes que divide o trabalho: orquestrador, arquiteto, desenvolvedor, testes e otimizador do harness. |
 | **ECC (Everything Claude Code)** | Repositório público de agentes e práticas para Claude Code, usado como base da squad e adaptado ao projeto. |
-| **Modelo (Opus, Haiku)** | O "cérebro" de um agente. Opus raciocina mais e custa mais; Haiku é rápido e barato. |
+| **Modelo (Haiku 5.5)** | O "cérebro" de um agente. A squad usa Haiku 5.5 com esforço baixo; Opus ficou de fora para cortar custo de token. |
 | **Esforço** | Quanto o modelo pensa antes de responder. Aqui todos rodam com esforço baixo. |
 | **Contexto** | Tudo o que o modelo "vê" numa conversa: instruções, arquivos lidos, saídas de comando. É limitado e custa tokens. |
 | **Token** | Unidade de texto que o modelo processa e pela qual se paga. Menos tokens desperdiçados significam mais foco e menos custo. |
