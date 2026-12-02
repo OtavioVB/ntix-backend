@@ -60,3 +60,20 @@ function server_exe() {
 }
 
 if (notes.length) console.log(`[ntix] ai-memory: ${notes.join("; ")}.`);
+
+// Catálogo do harness: todo hook (.claude/hooks/*.mjs, fora lib/) e toda skill tem página em procedures/harness/.
+// Uma consulta só, timeout curto, falha silenciosa.
+try {
+  const root = path.resolve(path.dirname((await import("node:url")).fileURLToPath(import.meta.url)), "..", "..");
+  const hooks = fs.readdirSync(path.join(root, ".claude", "hooks")).filter((f) => f.endsWith(".mjs")).map((f) => `hooks/${f.slice(0, -4)}`);
+  const skills = fs.readdirSync(path.join(root, ".claude", "skills"), { withFileTypes: true })
+    .filter((d) => d.isDirectory() && fs.existsSync(path.join(root, ".claude", "skills", d.name, "SKILL.md")))
+    .map((d) => `skills/${d.name}`);
+  const { execFileSync } = await import("node:child_process");
+  const out = execFileSync(server_exe() || "ai-memory", ["call", "memory_query", JSON.stringify({ query: "", path_prefix: "procedures/harness/", limit: 500 })], {
+    cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], timeout: 5000, windowsHide: true,
+  });
+  const have = new Set(JSON.parse(out).hits.map((h) => h.path));
+  const missing = [...hooks, ...skills].filter((k) => !have.has(`procedures/harness/${k}.md`)).map((k) => k.split("/")[1]);
+  if (missing.length) console.log(`[ntix] catálogo do harness: sem página para ${missing.join(", ")} (skill project-memory).`);
+} catch {}

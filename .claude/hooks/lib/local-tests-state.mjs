@@ -34,6 +34,19 @@ export function changedFiles(root, paths) {
   return [...new Set([...tracked, ...fresh])];
 }
 
+// Pastas de caso de uso criadas pela branch: arquivo novo (commitado ou não rastreado) em
+// src/Application/UseCases/<Nome>/ cujo <Nome> não existe na base.
+export function newUseCaseFolders(root) {
+  const dir = "src/Application/UseCases";
+  const lines = (out) => out.split(/\r?\n/).filter(Boolean);
+  const added = lines(git(root, "diff", "--name-only", "--diff-filter=A", base(root), "--", dir));
+  const fresh = lines(git(root, "ls-files", "-o", "--exclude-standard", "--", dir));
+  const names = new Set([...added, ...fresh].map((f) => f.slice(dir.length + 1).split("/")).filter((p) => p.length > 1).map((p) => p[0]));
+  let existing = new Set();
+  try { existing = new Set(lines(git(root, "ls-tree", "-d", "--name-only", `${base(root)}:${dir}`))); } catch { /* pasta nova na base */ }
+  return [...names].filter((n) => !existing.has(n));
+}
+
 export function fingerprint(root) {
   const hash = createHash("sha256");
   hash.update(git(root, "diff", "--binary", base(root), "--", ...CODE_PATHS));

@@ -25,9 +25,14 @@ Passe sempre `workspace: "default"` e `project: "otaviovb-ntix-backend"` (de `.a
 | Armadilha técnica: algo que falhou de forma não óbvia e como contornar | `gotchas/<slug>.md` | `gotcha` | Não, só por consulta |
 | Conhecimento de negócio ou de domínio que não é regra (glossário, fluxo, motivo de uma regra) | `concepts/<slug>.md` | `fact` | Não, só por consulta |
 | Passo a passo operacional que se repete | `procedures/<slug>.md`, `tier: "procedural"` | `procedure` | Não, só por consulta |
+| Catálogo do harness: um hook ou uma skill do projeto | `procedures/harness/hooks/<nome>.md` ou `procedures/harness/skills/<nome>.md`, tags `harness` e `hook`/`skill` | `procedure` | Não, só por consulta |
 | Preferência pessoal do usuário que vale para todo projeto | `scope: "profile"`, caminho `<tema>/<slug>.md` | `rule` | Sim, em todo projeto |
 
 O resumo automático vem do `[briefing]` de `.ai-memory.toml`: as páginas fixadas e as de `_rules/` entram no início da sessão **e de cada subagente**, até 9.000 caracteres. Por isso página de `_rules/` é curta e abre, logo depois do título, com uma linha imperativa que se sustenta sozinha (é ela que entra quando falta espaço). Passe essa linha também em `abstract`.
+
+### Catálogo do harness
+
+Página por peça: **o que faz**, **gatilho** (evento e matcher do hook, ou quando a skill é usada), **desvio de origem** (guardrail ou gotcha em `relations.fixes`) e **como verificar**. `entities` com agentes e arquivos. Criou ou mudou um hook ou skill: atualize a página do catálogo no mesmo turno. O `harness-optimizer` consulta o catálogo antes de criar peça nova.
 
 ## Antes de planejar um trabalho
 

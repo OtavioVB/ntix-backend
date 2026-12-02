@@ -2,7 +2,7 @@
 
 > **Documento vivo.** Toda mudança na estrutura de IA (agentes, skills, hooks, memória, grafo, permissões) atualiza este guia no mesmo PR: o diagrama afetado, o glossário e a [linha do tempo](#10-linha-do-tempo-da-evolução). O hook `bash-guard` barra o push que mexe na estrutura de IA sem mexer aqui.
 >
-> Última atualização: 2026-11-28, REQ15 (security-reviewer, grayware-check e hook ai-memory-check).
+> Última atualização: 2026-12-01, Supervisor Pattern (frentes em paralelo, react-developer, docs-writer, raias, hooks lane-guard, agent-verify, stop-tests e ai-usage, catálogo do harness no ai-memory).
 
 Este guia explica como a inteligência artificial trabalha neste repositório. Ele começa pelo básico, para quem nunca usou um agente de IA, e vai se aprofundando. Se um termo não fizer sentido, ele está no [glossário](#12-glossário).
 
@@ -36,10 +36,13 @@ Pense numa equipe pequena de engenharia:
 | Na equipe humana | No ntix-backend |
 |---|---|
 | O dono do produto, que decide o que fazer | **Você** (o usuário) |
-| O tech lead, que planeja, divide o trabalho e revisa | Agente **`orchestrator`** |
-| O arquiteto, que desenha a solução | Agente **`architect`** |
-| O desenvolvedor | Agente **`dotnet-developer`** |
+| O tech lead, que planeja, divide o trabalho, coordena as frentes ao mesmo tempo e revisa | Agente **`orchestrator`** (o supervisor) |
+| O arquiteto, que desenha a solução e fecha o contrato entre front e back | Agente **`architect`** |
+| O desenvolvedor backend | Agente **`dotnet-developer`** |
+| O desenvolvedor front, que segue o design system | Agente **`react-developer`** |
 | O QA, que escreve e roda os testes | Agente **`test-engineer`** |
+| O redator técnico, que explica a funcionalidade para o negócio | Agente **`docs-writer`** |
+| O revisor de segurança | Agente **`security-reviewer`** |
 | Quem cuida do processo da equipe | Agente **`harness-optimizer`** |
 | O manual de processos ("como fazemos aqui") | **`CLAUDE.md`** e as **skills** |
 | A wiki da equipe com decisões e lições aprendidas | **ai-memory** |
@@ -61,10 +64,12 @@ flowchart TB
     end
 
     subgraph Squad["Squad multiagente"]
-        OR[orchestrator<br/>Opus · planeja, delega, revisa]
-        AR[architect<br/>Opus · só lê]
-        DEV[dotnet-developer<br/>Haiku · código em src/]
-        TE[test-engineer<br/>Haiku · testes em tsts/]
+        OR[orchestrator<br/>Opus · supervisor: planeja, delega em paralelo, media, revisa]
+        AR[architect<br/>Opus · desenho e contrato, só lê]
+        DEV[dotnet-developer<br/>Haiku · src/ e data/]
+        TE[test-engineer<br/>Haiku · tsts/]
+        RE[react-developer<br/>Haiku · web/]
+        DW[docs-writer<br/>Haiku · docs/funcionalidades/]
         HO[harness-optimizer<br/>Opus · melhora a squad]
         SR[security-reviewer<br/>Opus · segurança e grayware]
     end
@@ -75,18 +80,18 @@ flowchart TB
     end
 
     subgraph Guardas["Guardas: o que a IA não consegue pular"]
-        HK[Hooks<br/>bash-guard, codegraph-sync, ai-memory, ai-memory-check]
+        HK[Hooks<br/>bash-guard, lane-guard, agent-verify, stop-tests,<br/>ai-usage, codegraph-sync, ai-memory, ai-memory-check]
         LT[local-tests<br/>suítes na máquina]
         CI[Esteira GitHub Actions + Sonar]
     end
 
     U --> OR
     CM & SK & ST --> OR
-    OR --> AR & DEV & TE & HO & SR
-    MEM -- resumo de regras --> OR & AR & DEV & TE & HO & SR
+    OR --> AR & DEV & TE & RE & DW & HO & SR
+    MEM -- resumo de regras --> OR & AR & DEV & TE & RE & DW & HO & SR
     CG -- arquivos afetados --> OR
     OR -- grava o que aprendeu --> MEM
-    DEV & TE --> LT
+    DEV & TE & RE --> LT
     LT --> HK --> CI
 ```
 
@@ -118,10 +123,64 @@ Cada agente é um arquivo em `.claude/agents/` com papel, ferramentas e modelo. 
 | `architect` | Opus | Só leitura | Desenho exige raciocínio, e só ler impede que ele "já vá implementando" |
 | `dotnet-developer` | Haiku | Leitura, escrita, shell | Execução segue padrão existente: o modelo mais barato basta quando o briefing é bom |
 | `test-engineer` | Haiku | Leitura, escrita, shell | Mesma lógica, para os testes |
-| `harness-optimizer` | Opus | Leitura, edição, shell | Mexer no próprio processo exige julgamento |
+| `react-developer` | Haiku | Leitura, escrita, shell | A tela de demonstração e o Design System são a especificação; o briefing e o contrato fazem o resto |
+| `docs-writer` | Haiku | Leitura, escrita | Escreve a partir do requisito, do contrato e do diff; não precisa de shell |
+| `harness-optimizer` | Opus | Leitura, escrita, edição, shell | Mexer no próprio processo exige julgamento |
 | `security-reviewer` | Opus | Leitura, shell | Segurança exige julgamento; só ler e verificar mantém o revisor independente de quem corrige |
 
 Todos rodam com esforço baixo. Opus fica onde se pensa, Haiku onde se executa.
+
+### 3.5 Supervisor Pattern: frentes em paralelo
+
+Um subagente não abre outro subagente nem conversa com outro. Por isso a squad segue o **Supervisor Pattern**: o `orchestrator` é o supervisor, o único canal entre as frentes. Ele dispara várias frentes **ao mesmo tempo, em segundo plano**, continua cada uma por mensagem (`SendMessage`) e leva a cada uma o que ela precisa da outra.
+
+O que torna o paralelismo seguro é a **raia**: cada agente só escreve na sua pasta, e o hook `lane-guard` nega a escrita fora dela. Duas frentes nunca disputam o mesmo arquivo.
+
+```mermaid
+flowchart TB
+    U([Você]) --> SUP
+
+    subgraph Supervisor
+        SUP[orchestrator<br/>decide, media, integra, verifica]
+    end
+
+    subgraph Desenho["Desenho (só leem)"]
+        AR[architect<br/>desenho + Contrato v1]
+        SR[security-reviewer<br/>segurança, LGPD, grayware]
+    end
+
+    subgraph Frentes["Frentes em paralelo (cada uma na sua raia)"]
+        DEV[dotnet-developer<br/>src/ · data/]
+        TE[test-engineer<br/>tsts/]
+        RE[react-developer<br/>web/]
+        DW[docs-writer<br/>docs/funcionalidades/]
+    end
+
+    subgraph Processo["Processo (em paralelo, quando há desvio ou atrito)"]
+        HO[harness-optimizer<br/>.claude/ · CLAUDE.md · este guia]
+    end
+
+    SUP -- 1. pede desenho --> AR
+    AR -- Contrato v1 --> SUP
+    SUP -- 2. fan-out --> DEV & TE & RE & DW
+    RE -- lacunas de contrato --> SUP
+    SUP -- 3. Contrato v2 --> DEV & TE & DW
+    SUP -- 4. revisão sensível --> SR
+    SUP -. desvio .-> HO
+```
+
+| Agente | Responsabilidade | Raia (escrita) | Entra quando |
+|---|---|---|---|
+| `orchestrator` | Entende o pedido, fecha o contrato, abre as frentes, media, revisa o diff, grava a memória, abre o PR | Integração de uma linha | Sempre |
+| `architect` | Desenho por camada e **contrato** (rotas, payloads, códigos, tipos do front) derivado da tela de demonstração | Só lê | Requisito novo ou mudança estrutural |
+| `dotnet-developer` | Código de produção .NET seguindo o caso mais parecido | `src/`, `data/` | Fan-out |
+| `test-engineer` | Unitários, integrados, funcionais e k6 escritos contra o contrato; roda as suítes quando o supervisor avisa | `tsts/` | Fan-out, junto com o código |
+| `react-developer` | Telas e integração com a API pelo Design System; aponta o que falta no contrato | `web/` | Fan-out, quando há tela |
+| `docs-writer` | Documento da funcionalidade em linguagem de negócio, com diagramas; passada de consonância no fim | `docs/funcionalidades/`, `docs/README.md` | Fan-out e fechamento |
+| `security-reviewer` | Revisão de segurança, conformidade e reputação; CRÍTICA bloqueia | Só lê | Mudança sensível, antes do PR |
+| `harness-optimizer` | Transforma desvio e atrito em skill, hook ou regra; consulta o catálogo antes de criar | `.claude/`, `CLAUDE.md`, `docs/arquitetura-de-ia.md`, `docs/rfcs/` | Desvio, retro do fim do trabalho |
+
+**A experiência manda.** O contrato nasce da tela de demonstração. Se a tela mostra algo que a API não devolve, o `react-developer` não contorna no front: devolve a lacuna, o supervisor publica o **Contrato v2** e o backend passa a entregar. Regra de negócio nova vira pergunta para você.
 
 ### 3.3 Contexto
 
@@ -130,8 +189,19 @@ Todos rodam com esforço baixo. Opus fica onde se pensa, Haiku onde se executa.
 
 ### 3.4 Guardas
 
-- **Hooks**: comandos que o Claude Code roda sozinho em eventos (abrir a sessão, antes de usar uma ferramenta, ao iniciar um subagente). A IA não decide se eles rodam.
-- **`local-tests`**: as suítes unitária, integrada, funcional e do front, rodadas na máquina antes do PR.
+- **Hooks**: comandos que o Claude Code roda sozinho em eventos (abrir a sessão, antes de usar uma ferramenta, ao iniciar ou terminar um subagente, ao fim do turno). A IA não decide se eles rodam.
+
+  | Hook | Evento | O que faz |
+  |---|---|---|
+  | `bash-guard` | Antes de Bash/PowerShell | Nega push e PR sem testes verdes, com cobertura abaixo de 80%, sem este guia (estrutura de IA) ou sem `docs/funcionalidades/` (caso de uso novo); troca o log da esteira pelo relatório compacto |
+  | `lane-guard` | Antes de Edit/Write | Nega a escrita de um subagente fora da raia dele |
+  | `agent-verify` | Fim do `dotnet-developer` e do `react-developer` | Compila `src/` ou roda os testes do front; vermelho devolve o erro ao próprio subagente |
+  | `stop-tests` | Fim do turno do supervisor | Roda `run-tests.sh all` sozinho se o código mudou desde o último verde; vermelho impede encerrar sem tratar |
+  | `ai-usage` | Início e fim de sessão e de subagente, e depois de push e PR | Registra o uso de IA e publica a seção na descrição do PR ([seção 8.2](#82-observabilidade-do-uso-de-ia)) |
+  | `codegraph-sync` | Início e fim da sessão | Atualiza o grafo de código ao abrir (ou cria, em máquina nova) e de novo ao fechar, em segundo plano, para a próxima sessão já começar com o que esta mudou |
+  | `ai-memory-check` | Início da sessão | Garante o ai-memory conectado e avisa peça do harness sem página no catálogo |
+
+- **`local-tests`**: as suítes unitária, integrada, funcional e do front, rodadas na máquina antes do PR (e sozinhas pelo `stop-tests`).
 - **Esteira**: GitHub Actions e SonarCloud. O PR só é liberado verde.
 
 ## 4. Como um trabalho acontece, do pedido ao PR
@@ -149,31 +219,44 @@ sequenceDiagram
     participant A as architect
     participant D as dotnet-developer
     participant T as test-engineer
+    participant R as react-developer
+    participant W as docs-writer
     participant CI as Esteira
 
-    H->>OR: SessionStart: índice do grafo atualizado + resumo da memória (regras, guardrails, handoff)
+    H->>OR: SessionStart: grafo atualizado + resumo da memória + início do registro de uso
     U->>OR: "Implemente o REQ5"
     OR->>M: memory_query "login produtor"
     M-->>OR: decisões e armadilhas da área
     OR->>G: impact AuthenticateProducerUseCase
     G-->>OR: ## Arquivos afetados (por camada)
-    OR->>A: desenho do REQ5 + arquivos afetados
-    A-->>OR: arquivos por camada, contratos, trade-offs, perguntas
+    OR->>A: desenho do REQ5 + arquivos afetados + tela de demonstração
+    A-->>OR: desenho + Contrato v1 + perguntas
     OR->>U: perguntas de negócio (se houver)
-    par em paralelo, sem arquivos em comum
-        OR->>D: briefing: REQ5, arquivos de src/, páginas da memória
-        H-->>D: SubagentStart: resumo de regras
-        D-->>OR: código + "armadilhas novas"
+    par fan-out em segundo plano, cada um na sua raia
+        OR->>D: briefing: REQ5, Contrato v1, src/ e data/
+        D-->>OR: código (agent-verify compila src/ ao terminar)
     and
-        OR->>T: briefing: REQ5, arquivos de tsts/
-        H-->>T: SubagentStart: resumo de regras
-        T-->>OR: testes + resultado das suítes
+        OR->>T: briefing: REQ5, Contrato v1, tsts/
+        T-->>OR: testes escritos, suítes ainda não rodadas
+    and
+        OR->>R: briefing: REQ5, Contrato v1, web/, Design System
+        R-->>OR: tela + "Lacunas de contrato" (agent-verify roda os testes do front)
+    and
+        OR->>W: briefing: REQ5, Contrato v1, docs/funcionalidades/
+        W-->>OR: documento da funcionalidade (1ª passada)
     end
-    OR->>OR: revisa o diff (relato não é prova) e roda local-tests all
+    OR->>D: SendMessage: Contrato v2 (o que a tela precisa)
+    OR->>T: SendMessage: Contrato v2
+    D-->>OR: ajuste do backend
+    OR->>T: SendMessage: código pronto, rode as suítes
+    T-->>OR: suítes verdes (ou falha devolvida ao dono)
+    OR->>W: SendMessage: resumo do diff final, faça a consonância
+    OR->>OR: revisa o diff (relato não é prova)
     OR->>M: grava armadilhas e decisões novas
-    OR->>H: git push
-    H-->>OR: bash-guard: testes verdes e cobertura ≥ 80%? então libera
-    OR->>CI: PR aberto
+    H-->>OR: Stop: stop-tests roda run-tests.sh all sozinho
+    OR->>H: git push e gh pr create
+    H-->>OR: bash-guard: testes, cobertura, guia e documento de funcionalidade? então libera
+    H-->>CI: ai-usage publica o uso de IA na descrição do PR
     CI-->>OR: pipeline-status: checks + quality gate
     OR->>U: PR pronto, esteira verde
 ```
@@ -181,10 +264,11 @@ sequenceDiagram
 Os passos que fazem diferença:
 
 1. **Antes de olhar o código, a IA já sabe as regras.** O resumo da memória chega pelo hook, e o grafo diz onde mexer.
-2. **Quem pensa e quem executa são agentes diferentes.** O arquiteto não escreve código e o desenvolvedor não decide negócio.
-3. **Cada subagente começa do zero**, então o briefing é autossuficiente: requisito, arquivos afetados, páginas da memória e o que conta como "pronto".
-4. **O relato do subagente não é prova.** O orquestrador confere o diff e roda os testes.
-5. **Aprender é parte da entrega.** O que o trabalho ensinou vai para a memória antes do PR.
+2. **Contrato primeiro, depois todos ao mesmo tempo.** Com o contrato fechado, código, testes, tela e documentação andam juntos, cada um na sua raia ([seção 3.5](#35-supervisor-pattern-frentes-em-paralelo)).
+3. **A experiência manda.** O que a tela precisa e a API não entrega vira Contrato v2, e o backend se adapta.
+4. **Cada subagente começa do zero**, então o briefing é autossuficiente: requisito, contrato, raia, arquivos afetados, páginas da memória e o que conta como "pronto".
+5. **O relato do subagente não é prova.** O supervisor confere o diff, e os hooks compilam e testam sozinhos.
+6. **Aprender é parte da entrega.** O que o trabalho ensinou vai para a memória antes do PR, e a retro do fim aciona o `harness-optimizer` quando houve atrito.
 
 ## 5. A memória: curto e longo prazo
 
@@ -294,6 +378,26 @@ flowchart TD
 
 A escada vai do mecanismo mais fraco (um texto que precisa ser lido) ao mais forte (um hook que a IA não consegue pular). O objetivo é subir a regra até o degrau mais forte que couber.
 
+### 7.1 Em paralelo, sem parar o trabalho
+
+Quando há desvio, o supervisor grava o guardrail (só ele tem acesso de escrita à memória) e dispara o `harness-optimizer` **em segundo plano**. Como a raia dele (`.claude/`, `CLAUDE.md`, este guia) não encosta nas raias das frentes de produto, a correção do processo anda junto com a entrega e entra no mesmo PR, num commit à parte.
+
+```mermaid
+flowchart LR
+    D[Desvio ou atrito] --> SUP[supervisor]
+    SUP --> GR[Guardrail no ai-memory]
+    SUP -. segundo plano .-> HO[harness-optimizer]
+    HO --> CAT{Catálogo do harness<br/>procedures/harness/}
+    CAT -- já existe peça --> AJ[Ajusta a peça existente]
+    CAT -- não existe --> NV[Cria skill, hook ou regra]
+    AJ & NV --> PG[Página do catálogo<br/>atualizada pelo supervisor]
+    SUP --> FR[Frentes de produto<br/>continuam]
+```
+
+**O catálogo do harness** é uma página no ai-memory para cada hook e cada skill (`procedures/harness/hooks/<nome>.md`, `procedures/harness/skills/<nome>.md`): o que faz, quando dispara, de qual desvio nasceu e como verificar. Antes de criar qualquer coisa, o `harness-optimizer` consulta o catálogo, para ajustar o que já existe em vez de duplicar. O hook `ai-memory-check` avisa, no início da sessão, toda peça sem página.
+
+**Melhoria contínua.** Ao fim de cada trabalho, o supervisor faz uma retro curta: houve desvio, retrabalho ou verificação manual? A pergunta-chave é "isto poderia ser um hook?". Rodar testes, compilar e checar raia já viraram hooks; o próximo atrito repetível segue o mesmo caminho.
+
 ## 8. Economia de tokens e verificação determinística
 
 Token é recurso crítico: tudo o que entra no contexto custa e dilui a atenção do modelo. A regra do projeto é que **o que pode ser verificado por um programa não é verificado pela IA lendo saída longa**.
@@ -301,7 +405,10 @@ Token é recurso crítico: tudo o que entra no contexto custa e dilui a atençã
 | Situação | Sem a estrutura | Com a estrutura |
 |---|---|---|
 | Saber se a esteira passou | `gh run view --log`: milhares de linhas | `pipeline-status`: estado, só as linhas de erro e o quality gate do Sonar |
-| Garantir testes antes do push | A IA "lembra" de rodar | O `bash-guard` nega o `git push` se o código mudou desde o último `run-tests.sh all` verde ou se a cobertura do código alterado está abaixo de 80% |
+| Garantir testes antes do push | A IA "lembra" de rodar | O `stop-tests` roda o `all` sozinho no fim do turno, e o `bash-guard` nega o `git push` se o código mudou desde o último verde ou se a cobertura do código alterado está abaixo de 80% |
+| Saber se o código do subagente compila | O supervisor pede e lê o build | O `agent-verify` compila `src/` (ou testa o front) quando o subagente termina e devolve só os erros a ele |
+| Duas frentes no mesmo arquivo | Depende do briefing ser seguido | O `lane-guard` nega a escrita fora da raia |
+| Medir o uso e o custo de IA de um PR | A IA soma tokens lendo transcripts | O `ai-usage` soma tokens e custo estimado por programa e publica na descrição do PR |
 | Achar arquivos afetados | Grep em todo o repositório, em cada agente | Um `impact` no grafo, colado no briefing |
 | Lembrar regras | Ler `standards.md` inteiro | Resumo de até 9.000 caracteres injetado, e o resto por busca |
 | Instruções de cada fluxo | Tudo no `CLAUDE.md` | Skills carregadas só quando o fluxo aparece |
@@ -312,8 +419,63 @@ flowchart LR
     BG -- código mudou depois do<br/>último run-tests verde --> NEG1[Negado: rode run-tests.sh all]
     BG -- cobertura do código<br/>alterado abaixo de 80% --> NEG2[Negado: veja as linhas descobertas]
     BG -- estrutura de IA mudou e<br/>este guia não --> NEG3[Negado: atualize docs/arquitetura-de-ia.md]
+    BG -- caso de uso novo sem<br/>docs/funcionalidades/ --> NEG4[Negado: peça o documento ao docs-writer]
     BG -- tudo certo --> OK[Push liberado]
 ```
+
+### 8.1 Testes que rodam sozinhos
+
+Rodar testes é tarefa de programa, não de memória. Dois hooks fazem isso sem a IA pedir:
+
+```mermaid
+flowchart TD
+    SA[Subagente termina] --> AV{agent-verify}
+    AV -- dotnet-developer --> B[dotnet build src/WebApi<br/>cobre todo o src/, não o tsts/]
+    AV -- react-developer --> W[run-tests.sh web]
+    B & W -- vermelho --> BK1[Erros devolvidos ao próprio subagente]
+    B & W -- verde --> OK1[Relato chega ao supervisor]
+
+    ST[Supervisor encerra o turno] --> STT{stop-tests}
+    STT -- código igual ao último verde,<br/>nada mudou ou frentes ainda rodando --> OK2[Encerra]
+    STT -- código mudou --> ALL[run-tests.sh all<br/>saída em .claude/.state/stop-tests.log]
+    ALL -- verde --> OK3[Estado verde gravado: push liberado]
+    ALL -- vermelho --> BK2[Resumo das falhas: corrigir antes de encerrar]
+```
+
+O `agent-verify` compila só `src/` porque, com as frentes em paralelo, os testes em `tsts/` podem estar à frente do código. Os dois hooks bloqueiam uma vez só (`stop_hook_active`), para nunca prender a sessão em laço.
+
+### 8.2 Observabilidade do uso de IA
+
+Todo PR traz na descrição quanto de IA o produziu, medido por programa:
+
+| Medida | De onde vem |
+|---|---|
+| Id curto, nome, início, fim e duração de cada sessão | Título da sessão (`custom-title`) e primeiro e último registro do transcript |
+| Modelos usados e tokens de entrada e saída | `message.model` e `message.usage` do transcript, sem repetir a mesma resposta (`message.id`). As colunas de cache não aparecem, por decisão do usuário |
+| Custo estimado em US$ por modelo, por subagente e no total | Tokens de cada tipo vezes o preço de API do modelo (constante `PRICES` no hook): entrada, saída, cache lido e cache criado de 5 min e de 1 h. O cache entra no custo, embora não apareça em coluna, porque é a maior parte dele. É uma estimativa pelo preço de API, não a fatura |
+| Subagentes que participaram, execuções, arquivos alterados e tokens | Transcript e metadados de cada subagente |
+| Linhas alteradas por área (`src`, `tsts`, `web`, `docs`, `.claude`...) | `git diff --numstat` desde a saída da `main` |
+
+```mermaid
+sequenceDiagram
+    participant CC as Claude Code
+    participant AU as ai-usage.mjs
+    participant ST as .claude/.state/ai-usage/
+    participant GH as PR no GitHub
+    CC->>AU: SessionStart (start)
+    AU->>ST: sessão, nome, branch, início
+    CC->>AU: SubagentStop (subagent)
+    AU->>ST: tipo, modelo, tokens, arquivos do subagente
+    CC->>AU: Stop / SessionEnd (stop)
+    AU->>ST: nome, fim, modelos e tokens da sessão
+    CC->>AU: PostToolUse de git push, gh pr create ou gh pr edit (pr)
+    AU->>ST: junta as sessões da branch
+    AU->>GH: substitui a seção entre os marcadores ai-usage
+```
+
+**Histórico versionado.** Além da descrição, cada PR novo (`gh pr create`) acrescenta uma entrada ao arquivo `.claude/ai-usage/history.json`, um array JSON **append-only**: entradas antigas nunca mudam. Cada entrada traz o PR, a branch, o commit, as sessões (nome, início, fim, duração, tokens e custo por modelo, subagentes), as linhas por área e os totais (tokens e custo em US$, com a data da tabela de preços). O hook grava a entrada, faz um commit só com esse arquivo ("Registro de uso de IA do PR #n") e o envia à branch do PR. É a série histórica para comparar o custo das implementações ao longo do tempo.
+
+A seção fica entre `<!-- ai-usage:start -->` e `<!-- ai-usage:end -->`; o resto da descrição não é tocado, e a IA não escreve nem apaga a seção à mão. Os arquivos temporários ficam fora do Git. Só contagens saem: nenhum prompt, conteúdo de mensagem ou segredo. Se algo falhar, o hook fica em silêncio e não bloqueia o trabalho.
 
 ## 9. Casos reais
 
@@ -381,6 +543,14 @@ flowchart LR
 
 **Diferencial.** Uma reclamação vaga ("o site é bloqueado") virou um diagnóstico verificável e uma correção que o script confirma depois do deploy.
 
+### Caso 9: a squad que aprendeu a trabalhar em paralelo (Supervisor Pattern)
+
+**Contexto.** O fluxo era em fila: o arquiteto desenhava, o desenvolvedor implementava e só depois o `test-engineer` começava. O front e a documentação de negócio não tinham dono, rodar os testes dependia de a IA lembrar e não havia como saber quanto de IA cada PR consumia.
+
+**O que a estrutura fez.** O próprio trabalho de mudança foi feito no padrão novo. O supervisor confirmou na documentação do Claude Code o que os hooks podiam fazer (por um subagente em segundo plano) e abriu três frentes do `harness-optimizer` ao mesmo tempo, com raias separadas: agentes e skills, hooks de raia e testes, e observabilidade. Enquanto elas trabalhavam, o supervisor gravou as regras e o catálogo do harness no ai-memory e atualizou este guia. A revisão encontrou um caso que nenhuma frente tinha testado: a regra do documento de funcionalidade não negava nesta branch porque o próprio modelo em `docs/funcionalidades/` contava como documento. O teste foi refeito com o modelo afastado, e a negação apareceu.
+
+**Diferencial.** As frentes andaram ao mesmo tempo sem conflito porque cada uma só podia escrever na sua raia. O resultado já mede a si mesmo: este PR traz na descrição o uso de IA que o produziu.
+
 ## 10. Linha do tempo da evolução
 
 ```mermaid
@@ -399,6 +569,9 @@ timeline
     section Segurança
         REQ15 : agente security-reviewer e skill grayware-check
         REQ15 : hook ai-memory-check (MCP conectado em toda sessão)
+    section Paralelismo
+        Supervisor Pattern : frentes em paralelo, react-developer, docs-writer, raias (lane-guard)
+        Supervisor Pattern : testes sozinhos (agent-verify, stop-tests), uso de IA no PR (ai-usage), catálogo do harness
 ```
 
 | PR | O que entrou | Que problema resolveu |
@@ -410,6 +583,7 @@ timeline
 | #32 | CodeGraph | Cada agente varria o repositório inteiro |
 | #34 | ai-memory, `project-memory`, este guia | Sem memória entre sessões, sem busca no que foi aprendido, subagentes sem as regras |
 | REQ15 | `security-reviewer`, `grayware-check` | O domínio aparecia como grayware e não havia revisão de segurança nem verificação de reputação |
+| Supervisor Pattern | `react-developer`, `docs-writer`, `lane-guard`, `agent-verify`, `stop-tests`, `ai-usage`, catálogo do harness, `docs/funcionalidades/` | Trabalho em fila, front e documentação de negócio sem dono, testes dependentes de lembrar e nenhuma medida do uso de IA por PR |
 
 ## 11. Diferenciais
 
@@ -426,6 +600,11 @@ O que esta estrutura tem além de "abrir o Claude Code e pedir":
 | **Um fato, um lugar** | Fato novo na memória; a linha de base só muda quando é alterada | Nenhuma regra diverge em dois lugares |
 | **Nada de estrutura sem requisito** | Dependência nova exige RFC; o arquiteto barra estrutura sem pedido | O repositório não acumula abstrações de outros projetos |
 | **Documentação viva** | Este guia é atualizado no PR que muda a estrutura, e o hook confere | O entendimento acompanha a evolução |
+| **Frentes em paralelo com raias** | O supervisor dispara código, testes, tela e documentação ao mesmo tempo; o `lane-guard` impede escrita fora da raia | Entrega mais rápida sem conflito entre agentes |
+| **A experiência manda no contrato** | O contrato nasce da tela de demonstração; lacuna vira Contrato v2 para o backend | O front não improvisa em cima de uma API insuficiente |
+| **Testes sem depender de lembrar** | `agent-verify` no fim de cada subagente e `stop-tests` no fim do turno | Nenhuma entrega termina com código sem compilar ou testes vermelhos |
+| **Uso de IA medido** | `ai-usage` publica sessões, modelos, subagentes, linhas e tokens em cada PR | Custo e esforço visíveis por entrega |
+| **Documentação de negócio junto com o código** | `docs-writer` em paralelo, com passada de consonância no fim | O cliente e o negócio entendem cada funcionalidade |
 
 ## 12. Glossário
 
@@ -494,6 +673,26 @@ O que esta estrutura tem além de "abrir o Claude Code e pedir":
 | **`security-reviewer`** | Agente que revisa segurança, conformidade e reputação; só lê e relata, e achado CRÍTICO bloqueia o PR. |
 | **OWASP Top 10** | Lista das dez categorias de vulnerabilidade web mais comuns, usada como roteiro da revisão. |
 | **Hotspot** | Trecho que o Sonar marca como sensível à segurança e que precisa de revisão humana. |
+| **Supervisor Pattern** | Arranjo em que um agente supervisor divide o trabalho, dispara os agentes trabalhadores em paralelo, é o único canal entre eles e integra os resultados. Aqui o supervisor é o `orchestrator`. |
+| **Frente** | Uma parte do trabalho entregue a um subagente (código, testes, tela, documentação), que anda ao mesmo tempo que as outras. |
+| **Fan-out** | Disparar várias frentes de uma vez, numa só mensagem e em segundo plano. |
+| **Segundo plano** | Subagente que roda sem travar o supervisor; quando termina, o supervisor é avisado. |
+| **`SendMessage`** | Mensagem do supervisor para um subagente que já existe, com o contexto dele preservado. É como o Contrato v2 chega a cada frente. |
+| **Raia** | Pastas em que um agente pode escrever. Raias não se sobrepõem, e o `lane-guard` nega a escrita fora delas. |
+| **Contrato (v1, v2)** | O acordo entre front e back: rotas, payloads, códigos de notificação, assinaturas e tipos do front. O v1 sai do `architect`; cada lacuna apontada pela tela gera uma versão nova. |
+| **Lacuna de contrato** | Algo que a tela de demonstração precisa e a API não entrega. Volta ao supervisor; não é contornada no front. |
+| **Design System** | Os componentes e tokens visuais do front, em `web/src/design-system/`. O `react-developer` só usa o que está lá. |
+| **Documento de funcionalidade** | `docs/funcionalidades/REQn-*.md`: a funcionalidade explicada para o negócio, com experiência, regras e diagramas de sequência e de arquitetura. |
+| **`Stop`** | Evento de fim de turno do agente principal. Aqui roda o `stop-tests` e fecha o registro de uso. |
+| **`SubagentStop`** | Evento de fim de um subagente. Aqui roda o `agent-verify` e registra o uso do subagente. |
+| **`SessionEnd`** | Evento de fim da sessão. Aqui marca a sessão como encerrada no registro de uso. |
+| **`PostToolUse`** | Evento depois de uma ferramenta rodar. Aqui o `ai-usage` atualiza a descrição do PR depois de `git push`, `gh pr create` ou `gh pr edit`. |
+| **Transcript** | O arquivo JSONL em que o Claude Code grava cada mensagem da sessão e dos subagentes, com o modelo e os tokens de cada resposta. |
+| **Tokens de cache** | Partes do contexto reaproveitadas entre chamadas: "cache lido" custa bem menos que entrada nova; "cache criado" é o que foi guardado para reuso. A seção de uso de IA do PR não os mostra em coluna, mas os inclui no custo estimado. |
+| **Append-only** | Arquivo ou registro em que só se acrescenta: nada do que já foi gravado muda. É a regra do histórico `.claude/ai-usage/history.json`. |
+| **Custo estimado** | Quanto a implementação custaria pelo preço de API de cada modelo, somando entrada, saída e cache. Aparece em US$ na seção de uso de IA de cada PR. |
+| **Catálogo do harness** | Uma página do ai-memory por hook e por skill, em `procedures/harness/`, consultada antes de criar peça nova. |
+| **Retro** | Revisão curta no fim de cada trabalho atrás de desvio, retrabalho ou verificação manual que possa virar hook. |
 
 ## 13. Como manter este documento vivo
 
@@ -501,7 +700,7 @@ O que esta estrutura tem além de "abrir o Claude Code e pedir":
 
 **O que atualizar:**
 
-1. O diagrama ou a tabela da peça que mudou (seções 3 a 8).
+1. O diagrama ou a tabela da peça que mudou (seções 3 a 8). Agente novo, removido ou com papel alterado atualiza sempre o diagrama de agentes e a tabela de responsabilidades e raias da [seção 3.5](#35-supervisor-pattern-frentes-em-paralelo), além da página do catálogo do harness no ai-memory quando a peça é hook ou skill.
 2. Um caso real, se a mudança nasceu de um problema concreto (seção 9).
 3. Uma linha na [linha do tempo](#10-linha-do-tempo-da-evolução), com o PR e o problema que resolveu.
 4. O [glossário](#12-glossário), para todo conceito novo.
@@ -517,11 +716,19 @@ CLAUDE.md                          regras gerais do projeto
 .mcp.json                          servidor MCP do CodeGraph
 .claude/
   settings.json                    agente principal, hooks, permissões
-  agents/                          orchestrator, architect, dotnet-developer, test-engineer, harness-optimizer, security-reviewer
+  agents/                          orchestrator, architect, dotnet-developer, test-engineer, react-developer,
+                                   docs-writer, harness-optimizer, security-reviewer
   hooks/
     bash-guard.mjs                 testes, cobertura e documentação antes do push; log da esteira bloqueado
-    codegraph-sync.mjs             atualiza o grafo no SessionStart
+    lane-guard.mjs                 escrita só na raia de cada subagente
+    agent-verify.mjs               compila src/ ou testa o front no fim do subagente
+    stop-tests.mjs                 run-tests.sh all no fim do turno quando o código mudou
+    ai-usage.mjs                   uso de IA (sessões, modelos, subagentes, linhas, tokens) na descrição do PR
+    ai-memory-check.mjs            ai-memory conectado e aviso de peça sem página no catálogo
+    codegraph-sync.mjs             atualiza o grafo no SessionStart e no SessionEnd
     lib/local-tests-state.mjs      impressão digital do código e do último run-tests verde
+  ai-usage/history.json            histórico append-only do uso e do custo de IA, uma entrada por PR
+  .state/                          estado local fora do Git (testes verdes, uso de IA, log do stop-tests)
   skills/
     business-requirement/          escrever REQ
     full-cycle/                    implementar REQ (references: standards, code-patterns, testing)
@@ -533,6 +740,7 @@ CLAUDE.md                          regras gerais do projeto
     self-improvement/              guardrails
 docs/
   arquitetura-de-ia.md             este guia
+  funcionalidades/                 documentos de funcionalidade (modelo no README.md)
   rfcs/0012, 0013                  CodeGraph e ai-memory
 
 Fora do repositório (por máquina):

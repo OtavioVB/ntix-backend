@@ -5,7 +5,7 @@ description: Grafo de código do ntix-backend (CodeGraph) para mapear arquivos e
 
 # Codegraph: impacto antes de varredura
 
-O CodeGraph mantém em `.codegraph/` (local, fora do Git) um grafo SQLite dos símbolos, chamadas e referências de `src/`, `tsts/` e `web/` (RFC 0012). O hook `SessionStart` (`.claude/hooks/codegraph-sync.mjs`) cria ou atualiza o índice ao abrir a sessão, e o servidor MCP (`.mcp.json`) o mantém atualizado enquanto os arquivos mudam.
+O CodeGraph mantém em `.codegraph/` (local, fora do Git) um grafo SQLite dos símbolos, chamadas e referências de `src/`, `tsts/` e `web/` (RFC 0012). O hook `codegraph-sync` (`.claude/hooks/codegraph-sync.mjs`) cria ou atualiza o índice ao abrir e ao fechar a sessão, e o servidor MCP (`.mcp.json`) o mantém atualizado enquanto os arquivos mudam.
 
 ## Quem consulta
 

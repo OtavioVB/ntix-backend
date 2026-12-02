@@ -1,0 +1,72 @@
+[
+  {
+    "pr": 37,
+    "url": "https://github.com/OtavioVB/ntix-backend/pull/37",
+    "branch": "feat/supervisor-pattern",
+    "recordedAt": "2026-12-02T00:06:41.297Z",
+    "commit": "84adaa0",
+    "sessions": [
+      {
+        "id": "e1a70ab4-e449-45c4-ac41-721262f67d9d",
+        "name": "Supervisor Pattern com paralelização de subagentes",
+        "startedAt": "2026-12-01T23:29:57.618Z",
+        "endedAt": "2026-12-02T00:06:40.473Z",
+        "closed": false,
+        "durationMinutes": 37,
+        "models": {
+          "claude-opus-5-5": {
+            "input": 206,
+            "output": 114993,
+            "cacheRead": 22027577,
+            "cacheCreate5m": 0,
+            "cacheCreate1h": 379011,
+            "tokens": 115199,
+            "costUsd": 9.7383
+          }
+        },
+        "subagents": [
+          {
+            "type": "claude-code-guide",
+            "model": "claude-haiku-5-5",
+            "runs": 1,
+            "files": 0,
+            "tokens": 7389,
+            "costUsd": 0.0102
+          },
+          {
+            "type": "harness-optimizer",
+            "model": "claude-opus-5-5",
+            "runs": 7,
+            "files": 10,
+            "tokens": 82632,
+            "costUsd": 3.4734
+          }
+        ]
+      }
+    ],
+    "lines": {
+      ".claude": {
+        "add": 801,
+        "del": 48,
+        "files": 22
+      },
+      "outros": {
+        "add": 2,
+        "del": 2,
+        "files": 1
+      },
+      "docs": {
+        "add": 349,
+        "del": 37,
+        "files": 3
+      }
+    },
+    "totals": {
+      "sessions": 1,
+      "durationMinutes": 37,
+      "tokens": 205220,
+      "costUsd": 13.2219,
+      "pricesAsOf": "2026-11-03"
+    }
+  }
+]

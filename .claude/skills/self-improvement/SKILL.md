@@ -25,7 +25,7 @@ No mesmo turno em que corrigir o desvio, antes de encerrar:
 
 4. **Procure antes de criar**: `memory_query` pelo tema com `path_prefix: "_rules/guardrails/"`. Se o desvio já tiver guardrail, não duplique: incremente `Ocorrências`, reescreva a regra para fechar a brecha que deixou passar (`memory_patch_page`) e escale.
 5. **Grave o guardrail** no formato da seção 3, na negativa e verificável ("Não abrir PR sem rodar `local-tests all`", não "ter mais cuidado com testes").
-6. **Avalie a escalada** (seção 2).
+6. **Avalie a escalada** (seção 2). Na squad, o supervisor grava o guardrail (único com MCP) e, em paralelo, dispara o `harness-optimizer` em segundo plano para escalar, sem parar as outras frentes.
 7. **Avise o usuário** em uma linha: o caminho do guardrail e, se houver, a skill ou script criado.
 
 ## 2. Escalada: quando a regra não basta
@@ -37,7 +37,10 @@ Uma regra em texto depende de ser lida. Prefira o mecanismo mais forte que caiba
 | Primeira ocorrência, erro de julgamento | Guardrail |
 | Segunda ocorrência do mesmo guardrail | Mover a regra para dentro da skill do fluxo onde o erro acontece (ex.: um passo explícito no checklist do `full-cycle`) e marcar o guardrail como absorvido |
 | Erro mecânico (comando esquecido, arquivo não atualizado, ordem de passos) | Script em `.claude/skills/<skill>/scripts/` ou hook em `.claude/hooks/` que faça ou verifique o passo |
+| Tarefa repetida que um programa faz (rodar testes, compilar, checar raia) | Hook em `.claude/hooks/`, ligado em `.claude/settings.json` |
 | Família de erros num tipo de trabalho sem skill | Nova skill em `.claude/skills/<nome>/SKILL.md`, ligada no `CLAUDE.md` |
+
+Antes de criar, consulte o catálogo do harness (`memory_query` com `path_prefix: "procedures/harness/"`): se um hook ou skill já cobre o tema, ajuste-o. Criou ou mudou peça: atualize a página do catálogo (skill `project-memory`).
 
 Não crie skill ou script por antecipação: só quando a escalada pedir (regra do `CLAUDE.md` de não introduzir estrutura desnecessária). Skill ou script novo é avisado ao usuário.
 
