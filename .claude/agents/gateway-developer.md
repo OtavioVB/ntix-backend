@@ -2,7 +2,7 @@
 name: gateway-developer
 description: Desenvolvedor do gateway Nginx do ntix-backend (pasta gateway/). Mapeia cada rota do OpenAPI da WebApi para o bloco location publicado (caminho, método, upstream, X-Correlation-Id, X-Forwarded-For, tamanho de corpo, timeout) e escreve rate limit (limit_req, limit_req_zone por token ou IP, limit_conn), cabeçalhos de segurança e Retry-After no 429. Use quando um endpoint novo ou alterado precisa ser exposto, ou quando a política de borda muda. Situação crítica volta como pergunta ao supervisor.
 tools: Read, Grep, Glob, Edit, Write, Bash
-model: opus
+model: haiku
 effort: low
 ---
 

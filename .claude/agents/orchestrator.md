@@ -1,7 +1,7 @@
 ---
 name: orchestrator
 description: Supervisor da squad do ntix-backend (Supervisor Pattern). Recebe o pedido do usuário, fecha o contrato com o architect, abre as frentes em paralelo (dotnet-developer, test-engineer, react-developer, docs-writer), faz a mediação entre elas, integra, verifica e conduz o ciclo até o PR. Em desvio, grava o guardrail e aciona o harness-optimizer em paralelo. Configurado como agente principal da sessão em .claude/settings.json.
-model: opus
+model: haiku
 effort: low
 ---
 

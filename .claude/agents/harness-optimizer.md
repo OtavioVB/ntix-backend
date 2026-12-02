@@ -2,7 +2,7 @@
 name: harness-optimizer
 description: Melhora a configuração da squad do ntix-backend (agentes, skills, hooks, settings, guardrails) em confiabilidade e custo, com avaliação antes e depois de cada mudança. Use quando um agente errar (o supervisor o aciona em segundo plano a cada desvio, sem parar as outras frentes), quando uma skill ficar obsoleta, na retro de atritos ao fim de um trabalho ou quando o usuário pedir para ajustar a própria squad. Não toca código de produto.
 tools: Read, Grep, Glob, Bash, Edit, Write
-model: opus
+model: haiku
 effort: low
 ---
 
