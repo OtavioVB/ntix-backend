@@ -8,6 +8,7 @@ export const LANES = {
   "dotnet-developer": ["src/", "data/"],
   "test-engineer": ["tsts/"],
   "react-developer": ["web/"],
+  "gateway-developer": ["gateway/"],
   "docs-writer": ["docs/funcionalidades/", "docs/README.md"],
   "harness-optimizer": [".claude/", "CLAUDE.md", "docs/arquitetura-de-ia.md", "docs/rfcs/"],
 };

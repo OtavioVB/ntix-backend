@@ -2,7 +2,7 @@
 
 > **Documento vivo.** Toda mudança na estrutura de IA (agentes, skills, hooks, memória, grafo, permissões) atualiza este guia no mesmo PR: o diagrama afetado, o glossário e a [linha do tempo](#10-linha-do-tempo-da-evolução). O hook `bash-guard` barra o push que mexe na estrutura de IA sem mexer aqui.
 >
-> Última atualização: 2026-12-01, Supervisor Pattern (frentes em paralelo, react-developer, docs-writer, raias, hooks lane-guard, agent-verify, stop-tests e ai-usage, catálogo do harness no ai-memory).
+> Última atualização: 2026-12-01, agente gateway-developer (raia gateway/ garantida pelo lane-guard).
 
 Este guia explica como a inteligência artificial trabalha neste repositório. Ele começa pelo básico, para quem nunca usou um agente de IA, e vai se aprofundando. Se um termo não fizer sentido, ele está no [glossário](#12-glossário).
 
@@ -43,6 +43,7 @@ Pense numa equipe pequena de engenharia:
 | O QA, que escreve e roda os testes | Agente **`test-engineer`** |
 | O redator técnico, que explica a funcionalidade para o negócio | Agente **`docs-writer`** |
 | O revisor de segurança | Agente **`security-reviewer`** |
+| Quem configura a portaria (gateway Nginx) | Agente **`gateway-developer`** |
 | Quem cuida do processo da equipe | Agente **`harness-optimizer`** |
 | O manual de processos ("como fazemos aqui") | **`CLAUDE.md`** e as **skills** |
 | A wiki da equipe com decisões e lições aprendidas | **ai-memory** |
@@ -72,6 +73,7 @@ flowchart TB
         DW[docs-writer<br/>Haiku · docs/funcionalidades/]
         HO[harness-optimizer<br/>Opus · melhora a squad]
         SR[security-reviewer<br/>Opus · segurança e grayware]
+        GW[gateway-developer<br/>Opus · gateway/ Nginx]
     end
 
     subgraph Contexto["Contexto: o que a IA sabe"]
@@ -87,8 +89,8 @@ flowchart TB
 
     U --> OR
     CM & SK & ST --> OR
-    OR --> AR & DEV & TE & RE & DW & HO & SR
-    MEM -- resumo de regras --> OR & AR & DEV & TE & RE & DW & HO & SR
+    OR --> AR & DEV & TE & RE & DW & HO & SR & GW
+    MEM -- resumo de regras --> OR & AR & DEV & TE & RE & DW & HO & SR & GW
     CG -- arquivos afetados --> OR
     OR -- grava o que aprendeu --> MEM
     DEV & TE & RE --> LT
@@ -127,6 +129,7 @@ Cada agente é um arquivo em `.claude/agents/` com papel, ferramentas e modelo. 
 | `docs-writer` | Haiku | Leitura, escrita | Escreve a partir do requisito, do contrato e do diff; não precisa de shell |
 | `harness-optimizer` | Opus | Leitura, escrita, edição, shell | Mexer no próprio processo exige julgamento |
 | `security-reviewer` | Opus | Leitura, shell | Segurança exige julgamento; só ler e verificar mantém o revisor independente de quem corrige |
+| `gateway-developer` | Opus | Leitura, escrita, edição, shell | A borda decide o que fica exposto e com que limite; erro ali é incidente de segurança |
 
 Todos rodam com esforço baixo. Opus fica onde se pensa, Haiku onde se executa.
 
@@ -154,6 +157,7 @@ flowchart TB
         TE[test-engineer<br/>tsts/]
         RE[react-developer<br/>web/]
         DW[docs-writer<br/>docs/funcionalidades/]
+        GW[gateway-developer<br/>gateway/]
     end
 
     subgraph Processo["Processo (em paralelo, quando há desvio ou atrito)"]
@@ -162,7 +166,8 @@ flowchart TB
 
     SUP -- 1. pede desenho --> AR
     AR -- Contrato v1 --> SUP
-    SUP -- 2. fan-out --> DEV & TE & RE & DW
+    SUP -- 2. fan-out --> DEV & TE & RE & DW & GW
+    GW -- rota pública, limite, caminho novo --> SUP
     RE -- lacunas de contrato --> SUP
     SUP -- 3. Contrato v2 --> DEV & TE & DW
     SUP -- 4. revisão sensível --> SR
@@ -178,6 +183,7 @@ flowchart TB
 | `react-developer` | Telas e integração com a API pelo Design System; aponta o que falta no contrato | `web/` | Fan-out, quando há tela |
 | `docs-writer` | Documento da funcionalidade em linguagem de negócio, com diagramas; passada de consonância no fim | `docs/funcionalidades/`, `docs/README.md` | Fan-out e fechamento |
 | `security-reviewer` | Revisão de segurança, conformidade e reputação; CRÍTICA bloqueia | Só lê | Mudança sensível, antes do PR |
+| `gateway-developer` | Mapeia rotas do OpenAPI para `location` do Nginx, rate limit, cabeçalhos e Retry-After; devolve situação crítica ao supervisor | `gateway/` | Fan-out, quando um endpoint é exposto ou a política de borda muda |
 | `harness-optimizer` | Transforma desvio e atrito em skill, hook ou regra; consulta o catálogo antes de criar | `.claude/`, `CLAUDE.md`, `docs/arquitetura-de-ia.md`, `docs/rfcs/` | Desvio, retro do fim do trabalho |
 
 **A experiência manda.** O contrato nasce da tela de demonstração. Se a tela mostra algo que a API não devolve, o `react-developer` não contorna no front: devolve a lacuna, o supervisor publica o **Contrato v2** e o backend passa a entregar. Regra de negócio nova vira pergunta para você.
@@ -572,6 +578,7 @@ timeline
     section Paralelismo
         Supervisor Pattern : frentes em paralelo, react-developer, docs-writer, raias (lane-guard)
         Supervisor Pattern : testes sozinhos (agent-verify, stop-tests), uso de IA no PR (ai-usage), catálogo do harness
+        REQ17 : agente gateway-developer (raia gateway/)
 ```
 
 | PR | O que entrou | Que problema resolveu |
@@ -584,6 +591,7 @@ timeline
 | #34 | ai-memory, `project-memory`, este guia | Sem memória entre sessões, sem busca no que foi aprendido, subagentes sem as regras |
 | REQ15 | `security-reviewer`, `grayware-check` | O domínio aparecia como grayware e não havia revisão de segurança nem verificação de reputação |
 | Supervisor Pattern | `react-developer`, `docs-writer`, `lane-guard`, `agent-verify`, `stop-tests`, `ai-usage`, catálogo do harness, `docs/funcionalidades/` | Trabalho em fila, front e documentação de negócio sem dono, testes dependentes de lembrar e nenhuma medida do uso de IA por PR |
+| REQ17 | `gateway-developer` | O gateway Nginx não tinha dono: rotas, rate limit e cabeçalhos ficavam com o supervisor |
 
 ## 11. Diferenciais
 
@@ -670,6 +678,7 @@ O que esta estrutura tem além de "abrir o Claude Code e pedir":
 | **Clean Architecture** | A arquitetura do produto: Presentation → Application → Infra e Domain. |
 | **Full cycle** | Entregar um requisito de ponta a ponta: endpoint, caso de uso, domínio, infra, quatro níveis de teste e PR com esteira verde. |
 | **Grayware** | Software ou site "potencialmente indesejado": veredito heurístico de reputação dado por antivírus e filtros quando somam sinais fracos (domínio novo, loja sem identificação, cabeçalhos ausentes), sem malware encontrado. |
+| **`gateway-developer`** | Agente que mantém o gateway Nginx (`gateway/`): rota publicada, rate limit, cabeçalhos; devolve rota pública, limite e caminho novo ao supervisor. |
 | **`security-reviewer`** | Agente que revisa segurança, conformidade e reputação; só lê e relata, e achado CRÍTICO bloqueia o PR. |
 | **OWASP Top 10** | Lista das dez categorias de vulnerabilidade web mais comuns, usada como roteiro da revisão. |
 | **Hotspot** | Trecho que o Sonar marca como sensível à segurança e que precisa de revisão humana. |
@@ -717,7 +726,7 @@ CLAUDE.md                          regras gerais do projeto
 .claude/
   settings.json                    agente principal, hooks, permissões
   agents/                          orchestrator, architect, dotnet-developer, test-engineer, react-developer,
-                                   docs-writer, harness-optimizer, security-reviewer
+                                   docs-writer, harness-optimizer, security-reviewer, gateway-developer
   hooks/
     bash-guard.mjs                 testes, cobertura e documentação antes do push; log da esteira bloqueado
     lane-guard.mjs                 escrita só na raia de cada subagente
