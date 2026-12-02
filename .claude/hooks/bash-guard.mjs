@@ -21,7 +21,8 @@ function deny(reason) {
 }
 
 const REPORT = "node .claude/skills/pipeline-status/scripts/ci-report.mjs <pr>";
-const RUN_ALL = "bash .claude/skills/local-tests/scripts/run-tests.sh all (em segundo plano, com a saída em arquivo)";
+// Comando único, em segundo plano: log em arquivo; só o código de saída e os resumos voltam para a IA.
+const RUN_ALL = String.raw`bash .claude/skills/local-tests/scripts/run-tests.sh all > .claude/.state/run-tests.log 2>&1; echo "exit=$?"; grep -E "^(Passed!|Failed!|Aprovado!|Com falha!)|Test Files|^\s*Tests |Total:|Arquivos alterados" .claude/.state/run-tests.log`;
 
 // Só conta como comando no início da linha ou depois de ; & | ( — texto citado num argumento (corpo de PR,
 // mensagem de commit) não dispara o hook.
@@ -59,7 +60,7 @@ if (isPush || isPrCreate) {
 
   const state = readState(root);
   if (!state || state.fingerprint !== fingerprint(root))
-    deny(`[ntix] ${changed.length} arquivo(s) de código mudaram desde o último run-tests.sh all verde. Rode ${RUN_ALL} e tente de novo.`);
+    deny(`[ntix] testes desatualizados. Rode em segundo plano, sem narrar: ${RUN_ALL}`);
   if (state.newCoverage !== null && state.newCoverage < MIN_NEW_COVERAGE)
     deny(`[ntix] Cobertura do código alterado em ${state.newCoverage}%, abaixo dos ${MIN_NEW_COVERAGE}% do quality gate do Sonar. Veja os arquivos e linhas descobertos no fim do run-tests.sh all, escreva os testes e rode de novo.`);
 }

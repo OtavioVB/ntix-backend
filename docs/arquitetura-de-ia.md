@@ -2,7 +2,7 @@
 
 > **Documento vivo.** Toda mudança na estrutura de IA (agentes, skills, hooks, memória, grafo, permissões) atualiza este guia no mesmo PR: o diagrama afetado, o glossário e a [linha do tempo](#10-linha-do-tempo-da-evolução). O hook `bash-guard` barra o push que mexe na estrutura de IA sem mexer aqui.
 >
-> Última atualização: 2026-12-01, agente gateway-developer (raia gateway/ garantida pelo lane-guard) e funil de métricas só com motivação de negócio (consulta de leitura sem funil nem painel).
+> Última atualização: 2026-12-01, agente gateway-developer (raia gateway/ garantida pelo lane-guard) funil de métricas só com motivação de negócio (consulta de leitura sem funil nem painel) e `bash-guard` devolvendo o comando exato da esteira local (log em arquivo, só veredito e resumos).
 
 Este guia explica como a inteligência artificial trabalha neste repositório. Ele começa pelo básico, para quem nunca usou um agente de IA, e vai se aprofundando. Se um termo não fizer sentido, ele está no [glossário](#12-glossário).
 
@@ -592,6 +592,7 @@ timeline
 | REQ15 | `security-reviewer`, `grayware-check` | O domínio aparecia como grayware e não havia revisão de segurança nem verificação de reputação |
 | Supervisor Pattern | `react-developer`, `docs-writer`, `lane-guard`, `agent-verify`, `stop-tests`, `ai-usage`, catálogo do harness, `docs/funcionalidades/` | Trabalho em fila, front e documentação de negócio sem dono, testes dependentes de lembrar e nenhuma medida do uso de IA por PR |
 | REQ17 | `gateway-developer` | O gateway Nginx não tinha dono: rotas, rate limit e cabeçalhos ficavam com o supervisor |
+| REQ17 | `bash-guard` (comando da esteira local) | A IA narrava a rodada da esteira e lia o log inteiro; agora recebe uma linha com o comando que grava o log e devolve só `exit=` e os resumos |
 
 ## 11. Diferenciais
 
