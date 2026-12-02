@@ -82,7 +82,7 @@ Agrega `CorrelationId`, `OriginService`, `ExecutionUser` e `RequestedAt`. `Build
 ## Métricas e traces
 
 - Cada caso de uso tem seu `<Acao>Diagnostics`, com `ActivitySource` e `Meter` chamados `Ntix.<Dominio>`, cobertos pelo curinga `Ntix.*` do `TelemetryExtensions`.
-- Funil: `ntix.<dominio>.<fluxo>.requests` na entrada e `ntix.<dominio>.<fluxo>.outcomes` com a tag `outcome` em cada desfecho. Tags sempre de baixa cardinalidade.
+- Funil só quando o usuário pedir, com motivação de negócio; consulta de leitura não tem funil nem painel, só logs e span. Quando houver: `ntix.<dominio>.<fluxo>.requests` na entrada e `ntix.<dominio>.<fluxo>.outcomes` com a tag `outcome` em cada desfecho. Tags sempre de baixa cardinalidade.
 - Inicie os contadores com `Add(0)` no construtor. O `increase()` do Prometheus ignora a primeira amostra de uma série, e sem isso o primeiro evento se perderia.
 - O funil padrão vem de `UseCases/Base/Diagnostics/FunnelDiagnostics`: o `<Acao>Diagnostics` herda dele, passando o fluxo e os desfechos, e só cria à parte a métrica extra do fluxo (ex.: `ntix.payments.ranking.empty`).
 - O span do caso de uso abre com `ACTIVITY_SOURCE.StartAuditableActivity("<Acao>", auditableInfo)`, que já traz os campos auditáveis.

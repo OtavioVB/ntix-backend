@@ -42,7 +42,7 @@ Toda nova aplicação de apresentação referencia apenas `Application`. `Domain
 ### Observabilidade
 - A definição da senha do cliente gera spans, e o dashboard aponta quando as iterações do hash extrapolam.
 - Logs, traces e métricas via OpenTelemetry, visualizados no Grafana ([RFC 0005](../../../../docs/rfcs/0005-observabilidade-com-opentelemetry.md)).
-- Caso de uso de negócio tem funil em métricas do Prometheus e dashboard próprio: um contador de solicitações e um contador de desfechos.
+- Funil em métricas do Prometheus e dashboard próprio (um contador de solicitações e um de desfechos) só quando o usuário pedir, com motivação de negócio. Consulta de leitura (listagem, detalhe) não tem funil nem painel; seus logs (filtro e quantidade devolvida) continuam.
 - Nenhum sinal pode expor dado pessoal completo, nem em mensagem de exceção copiada para um span.
 
 ### Integração contínua
