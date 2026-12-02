@@ -88,6 +88,8 @@ Toda nova aplicação de apresentação referencia apenas `Application`. `Domain
 
 ### Padrões de código
 - Seguir os padrões dos projetos de referência `Tech.Aquisition.Customers` e `ntix`, resumidos em [code-patterns.md](code-patterns.md).
+- **Sem tipo primitivo sem objeto de valor.** Dados de entrada e de saída (inputs, outputs, filtros, campos de domínio) são objetos de valor. Tipo primitivo (string, int, Guid, DateTime) exposto só se o usuário negociar. Cada campo tem o seu objeto de valor; um objeto composto só compõe outros objetos de valor, sem repetir validação. (Regra da memória: `_rules/padroes/tipos-primitivos-em-objetos-de-valor.md`.)
+- **Consulta não usa `IUnitOfWork`** (só escrita: concorrência, inserção em mais de uma entidade, update ou delete). **Paginação não tem contagem total** de itens nem de páginas: rolagem por `X-Current-Items` e filtros de período. (Regra da memória: `_rules/padroes/consulta-sem-unitofwork-e-sem-contagem.md`.)
 - **Antes de adicionar uma estrutura, avalie se ela é realmente necessária.** Um padrão existir na referência não é motivo para trazê-lo: só entra o que o requisito pede ou o que o usuário estipulou. Na dúvida, pergunte. Foi assim que uma camada de feature flag entrou e teve de sair.
 
 ### Auditabilidade

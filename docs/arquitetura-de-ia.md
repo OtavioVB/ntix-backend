@@ -2,7 +2,7 @@
 
 > **Documento vivo.** Toda mudança na estrutura de IA (agentes, skills, hooks, memória, grafo, permissões) atualiza este guia no mesmo PR: o diagrama afetado, o glossário e a [linha do tempo](#10-linha-do-tempo-da-evolução). O hook `bash-guard` barra o push que mexe na estrutura de IA sem mexer aqui.
 >
-> Última atualização: 2026-12-01, squad inteira em Haiku 5.5 com esforço baixo (pedido do usuário; antes Opus em architect, orchestrator, harness-optimizer, security-reviewer e gateway-developer), agente gateway-developer (raia gateway/ garantida pelo lane-guard) funil de métricas só com motivação de negócio (consulta de leitura sem funil nem painel) e `bash-guard` devolvendo o comando exato da esteira local (log em arquivo, só veredito e resumos).
+> Última atualização: 2026-12-01, regra "sem tipo primitivo sem objeto de valor" e consulta sem `IUnitOfWork` nem contagem total no padrão de `full-cycle` e nos agentes `dotnet-developer`, `test-engineer` e `architect`; squad inteira em Haiku 5.5 com esforço baixo (pedido do usuário; antes Opus em architect, orchestrator, harness-optimizer, security-reviewer e gateway-developer), agente gateway-developer (raia gateway/ garantida pelo lane-guard) funil de métricas só com motivação de negócio (consulta de leitura sem funil nem painel) e `bash-guard` devolvendo o comando exato da esteira local (log em arquivo, só veredito e resumos).
 
 Este guia explica como a inteligência artificial trabalha neste repositório. Ele começa pelo básico, para quem nunca usou um agente de IA, e vai se aprofundando. Se um termo não fizer sentido, ele está no [glossário](#12-glossário).
 
@@ -580,6 +580,7 @@ timeline
         Supervisor Pattern : testes sozinhos (agent-verify, stop-tests), uso de IA no PR (ai-usage), catálogo do harness
         REQ17 : agente gateway-developer (raia gateway/)
         2026-12-01 : squad inteira em Haiku 5.5 com esforço baixo (pedido do usuário)
+        2026-12-01 : regra "sem tipo primitivo sem objeto de valor" nos padrões de full-cycle e nos agentes (dotnet-developer, test-engineer, architect)
 ```
 
 | PR | O que entrou | Que problema resolveu |
