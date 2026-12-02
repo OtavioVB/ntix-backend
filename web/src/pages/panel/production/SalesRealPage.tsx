@@ -1,8 +1,8 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Button, TextField } from "../../../design-system";
 import { getProducerEvents, type ProducerEvent } from "../../../api/events";
-import { getProducerSalesOrders, SALES_ORDERS_PAGE_SIZE, type ProducerSalesOrdersPage, type SalesChannel } from "../../../api/sales";
+import { getProducerSalesOrders, type ProducerSalesOrder, type SalesChannel } from "../../../api/sales";
 import { formatCents } from "../../../platform/money";
 import { CHANNEL_LABELS } from "../../../platform/selectors";
 import { useProducerSession } from "../../../producer/session";
@@ -12,44 +12,86 @@ const DATE_FORMAT = new Intl.DateTimeFormat("pt-BR", { dateStyle: "medium", time
 const LOAD_ERROR = "Não foi possível carregar as vendas.";
 const EVENTS_ERROR = "Não foi possível carregar a lista de eventos do filtro.";
 
-/** Filtros na URL (REQ17): `pedido`, `evento`, `canal` e `pagina`. Valor desconhecido de canal ou página é ignorado. */
-type SalesQuery = { orderCode: string; eventId: string; channel: SalesChannel | ""; page: number };
+/**
+ * Filtros na URL (REQ17): `pedido`, `evento`, `canal`, `dataInicio` e `dataFim`. Canal desconhecido é ignorado.
+ * A página não vai à URL: a rolagem infinita começa sempre da primeira página a cada filtro novo.
+ */
+type SalesQuery = { orderCode: string; eventId: string; channel: SalesChannel | ""; dataInicio: string; dataFim: string };
 
 function readQuery(params: URLSearchParams): SalesQuery {
   const channel = CHANNELS.find((value) => value === params.get("canal")) ?? "";
-  const page = Number(params.get("pagina"));
   return {
     orderCode: (params.get("pedido") ?? "").trim(),
     eventId: params.get("evento") ?? "",
     channel,
-    page: Number.isInteger(page) && page >= 1 ? page : 1,
+    dataInicio: params.get("dataInicio") ?? "",
+    dataFim: params.get("dataFim") ?? "",
   };
 }
 
-type SalesState = { data?: ProducerSalesOrdersPage; error?: string };
+type SalesState = { items: ProducerSalesOrder[]; nextPage: number; hasMore: boolean; loading: boolean; error?: string };
 
-/** Carrega a página sempre que um filtro ou a página muda; a consulta anterior é cancelada. */
-function useSalesOrders(slug: string, query: SalesQuery): SalesState {
-  const [state, setState] = useState<SalesState>({});
-  const { orderCode, eventId, channel, page } = query;
+const INITIAL: SalesState = { items: [], nextPage: 1, hasMore: false, loading: true };
+
+/**
+ * Rolagem infinita (REQ17): carrega a página 1; a próxima é pedida enquanto `X-Current-Items` for igual a
+ * `X-Page-Size`. Trocar o filtro cancela a consulta em curso e limpa a lista.
+ */
+function useSalesOrders(slug: string, query: SalesQuery): { state: SalesState; loadMore: () => void } {
+  const { orderCode, eventId, channel, dataInicio, dataFim } = query;
+  const [state, setState] = useState<SalesState>(INITIAL);
+  const controllerRef = useRef<AbortController | null>(null);
+  const busyRef = useRef(false);
+
+  const load = useCallback(
+    (page: number, append: boolean) => {
+      controllerRef.current?.abort();
+      const controller = new AbortController();
+      controllerRef.current = controller;
+      busyRef.current = true;
+      setState((prev) => ({ ...(append ? prev : INITIAL), loading: true, error: undefined }));
+
+      getProducerSalesOrders(
+        slug,
+        { orderCode: orderCode || undefined, eventId: eventId || undefined, channel: channel || undefined, dataInicio: dataInicio || undefined, dataFim: dataFim || undefined, page },
+        controller.signal,
+      )
+        .then((result) => {
+          if (controller.signal.aborted) return;
+          busyRef.current = false;
+          if (!result.ok) {
+            setState((prev) => ({ ...prev, loading: false, error: result.notifications[0]?.message ?? LOAD_ERROR }));
+            return;
+          }
+          const { items, currentItems, pageSize } = result.data;
+          setState((prev) => ({
+            items: append ? [...prev.items, ...items] : items,
+            nextPage: page + 1,
+            hasMore: currentItems === pageSize,
+            loading: false,
+          }));
+        })
+        .catch(() => {
+          if (controller.signal.aborted) return;
+          busyRef.current = false;
+          setState((prev) => ({ ...prev, loading: false, error: LOAD_ERROR }));
+        });
+    },
+    [slug, orderCode, eventId, channel, dataInicio, dataFim],
+  );
 
   useEffect(() => {
-    const controller = new AbortController();
-    setState({});
+    load(1, false);
+    return () => controllerRef.current?.abort();
+  }, [load]);
 
-    getProducerSalesOrders(slug, { orderCode: orderCode || undefined, eventId: eventId || undefined, channel: channel || undefined, page }, controller.signal)
-      .then((result) => {
-        if (controller.signal.aborted) return;
-        setState(result.ok ? { data: result.data } : { error: result.notifications[0]?.message ?? LOAD_ERROR });
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setState({ error: LOAD_ERROR });
-      });
+  const { hasMore, nextPage } = state;
+  const loadMore = useCallback(() => {
+    if (busyRef.current || !hasMore) return;
+    load(nextPage, true);
+  }, [load, hasMore, nextPage]);
 
-    return () => controller.abort();
-  }, [slug, orderCode, eventId, channel, page]);
-
-  return state;
+  return { state, loadMore };
 }
 
 /** Eventos do filtro: a mesma lista da aba Eventos, sem situação. */
@@ -83,22 +125,34 @@ function Field({ id, label, children }: Readonly<{ id: string; label: string; ch
   );
 }
 
-/** Aba Vendas e ingressos com a API real (REQ17): pedidos pagos, filtros e paginação refletidos na URL. */
+/** Aba Vendas e ingressos com a API real (REQ17): pedidos pagos em rolagem infinita, filtros refletidos na URL. */
 export function SalesRealPage() {
   const { session } = useProducerSession();
   const [params, setParams] = useSearchParams();
   const query = readQuery(params);
-  const sales = useSalesOrders(session.slug, query);
+  const { state: sales, loadMore } = useSalesOrders(session.slug, query);
   const eventOptions = useEventOptions(session.slug);
   const [orderCodeInput, setOrderCodeInput] = useState(query.orderCode);
+  const sentinelRef = useRef<HTMLDivElement>(null);
 
   // Voltar e avançar no navegador trocam o pedido da URL; o campo acompanha.
   useEffect(() => {
     setOrderCodeInput(query.orderCode);
   }, [query.orderCode]);
 
-  /** Muda só as chaves informadas na URL, preservando as demais. Valor vazio tira o parâmetro. Página 1 não vai à URL. */
-  function update(changes: Partial<Record<"pedido" | "evento" | "canal" | "pagina", string>>) {
+  // Quando o fim da lista está perto da tela, pede a próxima página. O botão "Carregar mais" é a alternativa.
+  useEffect(() => {
+    const node = sentinelRef.current;
+    if (!node || !sales.hasMore || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) loadMore();
+    }, { rootMargin: "240px 0px" });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [sales.hasMore, loadMore]);
+
+  /** Muda só as chaves informadas na URL, preservando as demais. Valor vazio tira o parâmetro. */
+  function update(changes: Partial<Record<"pedido" | "evento" | "canal" | "dataInicio" | "dataFim", string>>) {
     setParams((current) => {
       const next = new URLSearchParams(current);
       for (const [key, value] of Object.entries(changes)) {
@@ -109,16 +163,14 @@ export function SalesRealPage() {
     }, { replace: true });
   }
 
-  /** Trocar filtro volta à página 1. */
-  const resetPage = { pagina: "" };
-
   function searchOrder(event: FormEvent) {
     event.preventDefault();
-    update({ pedido: orderCodeInput.trim(), ...resetPage });
+    update({ pedido: orderCodeInput.trim() });
   }
 
-  const data = sales.data;
-  const filtered = Boolean(query.orderCode || query.eventId || query.channel);
+  const items = sales.items;
+  const filtered = Boolean(query.orderCode || query.eventId || query.channel || query.dataInicio || query.dataFim);
+  const showEmpty = !sales.loading && !sales.error && items.length === 0;
 
   return (
     <>
@@ -134,31 +186,33 @@ export function SalesRealPage() {
           <Button type="submit" variant="ghost">Buscar</Button>
         </div>
         <Field id="sales-event" label="Evento">
-          <select id="sales-event" className="n-input" value={query.eventId} onChange={(event) => update({ evento: event.target.value, ...resetPage })}>
+          <select id="sales-event" className="n-input" value={query.eventId} onChange={(event) => update({ evento: event.target.value })}>
             <option value="">Todos</option>
             {eventOptions.events.map((event) => <option key={event.id} value={event.id}>{event.title}</option>)}
           </select>
         </Field>
         <Field id="sales-channel" label="Canal">
-          <select id="sales-channel" className="n-input" value={query.channel} onChange={(event) => update({ canal: event.target.value, ...resetPage })}>
+          <select id="sales-channel" className="n-input" value={query.channel} onChange={(event) => update({ canal: event.target.value })}>
             <option value="">Todos</option>
             {CHANNELS.map((value) => <option key={value} value={value}>{CHANNEL_LABELS[value]}</option>)}
           </select>
         </Field>
+        <TextField id="sales-data-inicio" label="Data inicial" type="date" value={query.dataInicio} onChange={(event) => update({ dataInicio: event.target.value })} />
+        <TextField id="sales-data-fim" label="Data final" type="date" value={query.dataFim} onChange={(event) => update({ dataFim: event.target.value })} />
       </form>
       {eventOptions.error && <p className="n-field__error" role="alert">{eventOptions.error}</p>}
 
       {sales.error && <p className="n-field__error" role="alert">{sales.error}</p>}
-      {!data && !sales.error && <p className="tile__note">Carregando as vendas…</p>}
+      {sales.loading && <p className="tile__note" role="status">Carregando as vendas…</p>}
 
-      {data && data.items.length === 0 && (
+      {showEmpty && (
         <section className="tile empty-state">
           <h2 className="n-title">{filtered ? "Nada encontrado" : "Nenhuma venda ainda"}</h2>
           <p>{filtered ? "Tente outros filtros." : "Quando um evento vender, os pedidos pagos aparecem aqui."}</p>
         </section>
       )}
 
-      {data && data.items.length > 0 && (
+      {items.length > 0 && (
         <section className="tile" aria-label="Lista de pedidos">
           <div className="n-ledger-scroll">
             <table className="n-ledger">
@@ -169,8 +223,8 @@ export function SalesRealPage() {
                 </tr>
               </thead>
               <tbody>
-                {data.items.map((order) => (
-                  <tr key={order.orderCode}>
+                {items.map((order, index) => (
+                  <tr key={`${index}-${order.orderCode}`}>
                     <td className="n-figure">{order.orderCode}</td>
                     <td>{order.buyer.name}<small>{order.buyer.email}</small></td>
                     <td>{order.event.name}<small>{order.batchName}</small></td>
@@ -184,15 +238,12 @@ export function SalesRealPage() {
               </tbody>
             </table>
           </div>
-          <nav className="sales-pager" aria-label="Paginação das vendas">
-            <Button variant="ghost" disabled={data.currentPage <= 1} onClick={() => update({ pagina: data.currentPage - 1 > 1 ? String(data.currentPage - 1) : "" })}>
-              Anterior
-            </Button>
-            <span className="n-figure">Página {data.currentPage} de {data.totalPages} · {data.totalItems.toLocaleString("pt-BR")} pedidos ({SALES_ORDERS_PAGE_SIZE} por página)</span>
-            <Button variant="ghost" disabled={data.currentPage >= data.totalPages} onClick={() => update({ pagina: String(data.currentPage + 1) })}>
-              Próxima
-            </Button>
-          </nav>
+          {sales.hasMore && (
+            <>
+              <div ref={sentinelRef} aria-hidden="true" />
+              <Button variant="ghost" className="load-more" disabled={sales.loading} onClick={loadMore}>Carregar mais</Button>
+            </>
+          )}
         </section>
       )}
     </>

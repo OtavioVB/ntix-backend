@@ -57,6 +57,9 @@ public sealed class ProducerSalesOrdersSteps
         return normalized.ToLowerInvariant().Replace(' ', '-');
     }
 
+    private static string BrasiliaToday()
+        => DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, SalesOrderPeriodValueObject.TIME_ZONE)).ToString(SalesOrderPeriodValueObject.DATE_FORMAT);
+
     private static int ParseReaisToCents(string reais)
         => int.Parse(reais.Replace(".", string.Empty).Replace(",", string.Empty), CultureInfo.InvariantCulture);
 
@@ -262,6 +265,18 @@ public sealed class ProducerSalesOrdersSteps
     [When(@"^o usuário lista as vendas com (\d+) vendas? por página$")]
     public Task WhenListSalesWithPageSize(int pageSize)
         => SendAsync(HttpMethod.Get, $"/api/v1/producers/{_current.Slug}/sales/orders?page=1&pageSize={pageSize}", _current.Token);
+
+    [When("o usuário lista as vendas de hoje")]
+    public Task WhenListSalesToday()
+    {
+        var today = BrasiliaToday();
+
+        return SendAsync(HttpMethod.Get, $"/api/v1/producers/{_current.Slug}/sales/orders?dataInicio={today}&dataFim={today}", _current.Token);
+    }
+
+    [When(@"^o usuário lista as vendas de ""([^""]*)"" até ""([^""]*)""$")]
+    public Task WhenListSalesBetween(string dataInicio, string dataFim)
+        => SendAsync(HttpMethod.Get, $"/api/v1/producers/{_current.Slug}/sales/orders?dataInicio={dataInicio}&dataFim={dataFim}", _current.Token);
 
     [When(@"^o usuário da ""([^""]*)"" busca o pedido ""([^""]*)""$")]
     public Task WhenSearchOrder(string name, string orderCode)

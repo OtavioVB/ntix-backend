@@ -16,6 +16,7 @@ using Application.UseCases.GetProducerSalesOrders.Outputs;
 using Application.UseCases.ReplacePaymentRoute.Inputs;
 using Application.UseCases.ReplacePaymentRoute.Outputs;
 using Domain.CrossCutting.MethodResultContext;
+using Domain.ValueObjects;
 using IntegratedTests.Support;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
@@ -26,7 +27,7 @@ namespace IntegratedTests.UseCases;
 
 /// <summary>
 /// Vendas do produtor (REQ17) contra o PostgreSQL real: isolamento entre produtoras, código por prefixo sem diferença de caixa,
-/// só pedidos pagos, ordenação por paidAt com desempate por código, canal AFFILIATE e contagem com páginas.
+/// só pedidos pagos, período pelo dia de Brasília, ordenação por paidAt com desempate por código, e paginação sem total.
 /// </summary>
 [Collection(PostgreSqlCollection.NAME)]
 public sealed class ProducerSalesOrdersUseCasesTests
@@ -64,10 +65,17 @@ public sealed class ProducerSalesOrdersUseCasesTests
         return await scope.ServiceProvider.GetRequiredService<IUseCase<TInput, TOutput>>().ExecuteAsync(input, CustomerTestData.NewAuditableInfo());
     }
 
-    private async Task<ProducerSalesOrdersPageOutput> ListAsync(string producerSlug, string? orderCode = null, string? channel = null, int? page = null, int? pageSize = null)
+    private async Task<ProducerSalesOrdersPageOutput> ListAsync(
+        string producerSlug,
+        string? orderCode = null,
+        string? channel = null,
+        string? dataInicio = null,
+        string? dataFim = null,
+        int? page = null,
+        int? pageSize = null)
     {
         var result = await ExecuteAsync<GetProducerSalesOrdersUseCaseInput, ProducerSalesOrdersPageOutput>(
-            GetProducerSalesOrdersUseCaseInput.Create(producerSlug, orderCode, null, channel, page, pageSize));
+            GetProducerSalesOrdersUseCaseInput.Create(producerSlug, orderCode, null, channel, dataInicio, dataFim, page, pageSize));
 
         Assert.True(result.IsSuccess, string.Join("; ", result.Notifications.Select(notification => notification.Code)));
 
@@ -100,7 +108,7 @@ public sealed class ProducerSalesOrdersUseCasesTests
         => value.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'");
 
     /// <summary>Comprador novo reserva os ingressos; o pedido fica aguardando pagamento.</summary>
-    private async Task<Sale> ReserveAsync(Shop shop, int quantity, string channel = "HUB")
+    private async Task<Sale> ReserveAsync(Shop shop, int quantity)
     {
         var buyerName = CustomerTestData.NewFullName();
         var email = CustomerTestData.NewEmail();
@@ -113,7 +121,7 @@ public sealed class ProducerSalesOrdersUseCasesTests
 
         var customerId = (await _fixture.FindCustomerByEmailAsync(email))!.Id;
         var created = await ExecuteAsync<CreateOrderUseCaseInput, OrderOutput>(
-            CreateOrderUseCaseInput.Create(customerId.ToString(), shop.EventSlug, channel, [(shop.BatchId.ToString(), quantity)]));
+            CreateOrderUseCaseInput.Create(customerId.ToString(), shop.EventSlug, "HUB", [(shop.BatchId.ToString(), quantity)]));
 
         Assert.True(created.IsSuccess, string.Join("; ", created.Notifications.Select(notification => $"{notification.Code}: {notification.Message}")));
 
@@ -140,9 +148,9 @@ public sealed class ProducerSalesOrdersUseCasesTests
         Assert.True(webhook.IsSuccess);
     }
 
-    private async Task<Sale> GivenPaidSaleAsync(Shop shop, int quantity, string channel = "HUB")
+    private async Task<Sale> GivenPaidSaleAsync(Shop shop, int quantity)
     {
-        var sale = await ReserveAsync(shop, quantity, channel);
+        var sale = await ReserveAsync(shop, quantity);
 
         await PayAsync(sale);
 
@@ -151,6 +159,9 @@ public sealed class ProducerSalesOrdersUseCasesTests
 
     private Task SetPaidAtAsync(Sale sale, DateTime paidAt)
         => _fixture.ExecuteAsync(SET_SALE_PAID_AT_SQL, Text("@code", sale.Code), new NpgsqlParameter("@at", NpgsqlDbType.TimestampTz) { Value = paidAt });
+
+    private static string BrasiliaToday()
+        => DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, SalesOrderPeriodValueObject.TIME_ZONE)).ToString(SalesOrderPeriodValueObject.DATE_FORMAT);
 
     [Fact]
     public async Task Given_PaidSalesOfTwoProducers_When_ListingOne_Should_ShowOnlyItsOwnSales()
@@ -165,8 +176,8 @@ public sealed class ProducerSalesOrdersUseCasesTests
         var page = await ListAsync(mine.ProducerSlug);
 
         // Assert
-        Assert.Equal([mineSale.Code], page.Items.Select(item => item.OrderCode));
-        Assert.DoesNotContain(page.Items, item => item.OrderCode == otherSale.Code);
+        Assert.Equal([mineSale.Code], page.Items.Select(item => item.OrderCode.Value));
+        Assert.DoesNotContain(page.Items, item => item.OrderCode.Value == otherSale.Code);
     }
 
     [Fact]
@@ -180,8 +191,7 @@ public sealed class ProducerSalesOrdersUseCasesTests
         var page = await ListAsync(shop.ProducerSlug, orderCode: sale.Code[..4].ToLowerInvariant());
 
         // Assert
-        Assert.Equal(sale.Code, Assert.Single(page.Items).OrderCode);
-        Assert.Equal(1, page.TotalItems);
+        Assert.Equal(sale.Code, Assert.Single(page.Items).OrderCode.Value);
     }
 
     [Fact]
@@ -196,8 +206,7 @@ public sealed class ProducerSalesOrdersUseCasesTests
         var page = await ListAsync(shop.ProducerSlug);
 
         // Assert
-        Assert.Equal(paid.Code, Assert.Single(page.Items).OrderCode);
-        Assert.Equal(1, page.TotalItems);
+        Assert.Equal(paid.Code, Assert.Single(page.Items).OrderCode.Value);
     }
 
     [Fact]
@@ -220,31 +229,15 @@ public sealed class ProducerSalesOrdersUseCasesTests
         var page = await ListAsync(shop.ProducerSlug);
 
         // Assert (backend: paid_at DESC, code DESC, id_order_item DESC; paid_at é o de sale_entry)
-        Assert.Equal([tie[0], tie[1], older.Code], page.Items.Select(item => item.OrderCode));
+        Assert.Equal([tie[0], tie[1], older.Code], page.Items.Select(item => item.OrderCode.Value));
     }
 
-    // Pendente de decisão: CreateOrder recusa AFFILIATE (ORDER_SALES_CHANNEL_INVALID) e ck_orders_sales_channel não aceita o valor em orders.orders.
-    [Fact(Skip = "Pendente de decisão: canal AFFILIATE não existe no modelo de pedido (CreateOrder e ck_orders_sales_channel recusam).")]
-    public async Task Given_AffiliateSale_When_FilteringByAffiliateChannel_Should_ShowOnlyThatChannel()
-    {
-        // Arrange
-        var shop = await GivenShopAsync();
-        var sale = await GivenPaidSaleAsync(shop, 1, channel: "AFFILIATE");
-
-        // Act
-        var affiliate = await ListAsync(shop.ProducerSlug, channel: "AFFILIATE");
-        var hub = await ListAsync(shop.ProducerSlug, channel: "HUB");
-
-        // Assert
-        var item = Assert.Single(affiliate.Items);
-        Assert.Equal(sale.Code, item.OrderCode);
-        Assert.Equal("AFFILIATE", item.Channel);
-        Assert.Empty(hub.Items);
-        Assert.Equal(0, hub.TotalItems);
-    }
+    [Fact(Skip = "Pendente de decisão: o canal AFFILIATE não existe no modelo de pedido (CreateOrder e ck_orders_sales_channel recusam) e o filtro só aceita HUB e STORE.")]
+    public Task Given_AffiliateSale_When_FilteringByAffiliateChannel_Should_ShowOnlyThatChannel()
+        => Task.CompletedTask;
 
     [Fact]
-    public async Task Given_ThreeSales_When_ListingPagesOfTwo_Should_ReturnTwoThenOneAndTheTotalOfThree()
+    public async Task Given_ThreeSales_When_ListingPagesOfTwo_Should_ReturnTwoThenOneWithThePageInformation()
     {
         // Arrange
         var shop = await GivenShopAsync();
@@ -256,16 +249,34 @@ public sealed class ProducerSalesOrdersUseCasesTests
         var first = await ListAsync(shop.ProducerSlug, page: 1, pageSize: 2);
         var second = await ListAsync(shop.ProducerSlug, page: 2, pageSize: 2);
 
-        // Assert
+        // Assert (RN9: sem total; a página e o tamanho voltam)
         Assert.Equal(2, first.Items.Count);
-        Assert.Equal(3, first.TotalItems);
+        Assert.Equal(1, first.Page.Page);
+        Assert.Equal(2, first.Page.PageSize);
         Assert.Single(second.Items);
-        Assert.Equal(3, second.TotalItems);
-        Assert.Equal(2, second.Page);
+        Assert.Equal(2, second.Page.Page);
     }
 
     [Fact]
-    public async Task Given_ProducerWithoutSales_When_Listing_Should_ReturnEmptyWithZeroTotal()
+    public async Task Given_SaleToday_When_ListingTodayInBrasilia_Should_ShowTheSaleAndNotTomorrow()
+    {
+        // Arrange (RN8): pago agora, então entra no dia de Brasília de hoje e não no de amanhã.
+        var shop = await GivenShopAsync();
+        var sale = await GivenPaidSaleAsync(shop, 1);
+        var today = BrasiliaToday();
+        var tomorrow = DateOnly.ParseExact(today, SalesOrderPeriodValueObject.DATE_FORMAT).AddDays(1).ToString(SalesOrderPeriodValueObject.DATE_FORMAT);
+
+        // Act
+        var inToday = await ListAsync(shop.ProducerSlug, dataInicio: today, dataFim: today);
+        var inTomorrow = await ListAsync(shop.ProducerSlug, dataInicio: tomorrow, dataFim: tomorrow);
+
+        // Assert
+        Assert.Equal(sale.Code, Assert.Single(inToday.Items).OrderCode.Value);
+        Assert.Empty(inTomorrow.Items);
+    }
+
+    [Fact]
+    public async Task Given_ProducerWithoutSales_When_Listing_Should_ReturnAnEmptyPage()
     {
         // Arrange
         var shop = await GivenShopAsync();
@@ -275,7 +286,7 @@ public sealed class ProducerSalesOrdersUseCasesTests
 
         // Assert
         Assert.Empty(page.Items);
-        Assert.Equal(0, page.TotalItems);
+        Assert.Equal(1, page.Page.Page);
     }
 
     [Fact]
@@ -289,11 +300,11 @@ public sealed class ProducerSalesOrdersUseCasesTests
         var item = Assert.Single((await ListAsync(shop.ProducerSlug)).Items);
 
         // Assert (RN6: valor unitário do lote na venda)
-        Assert.Equal(sale.Code, item.OrderCode);
-        Assert.Equal(sale.BuyerName, item.Buyer.Name);
-        Assert.Equal("Pista", item.BatchName);
-        Assert.Equal(2, item.Quantity);
-        Assert.Equal(PRICE_CENTS, item.UnitPriceCents);
-        Assert.Equal(PRICE_CENTS * 2, item.TotalCents);
+        Assert.Equal(sale.Code, item.OrderCode.Value);
+        Assert.Equal(sale.BuyerName, item.Buyer.Name.Value);
+        Assert.Equal("Pista", item.BatchName.Value);
+        Assert.Equal(2, item.Quantity.Value);
+        Assert.Equal(PRICE_CENTS, item.UnitPriceCents.Value);
+        Assert.Equal(PRICE_CENTS * 2, item.TotalCents.Value);
     }
 }

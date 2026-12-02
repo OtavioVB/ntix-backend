@@ -42,6 +42,7 @@ Hoje a aba `/painel/vendas` mostra pedidos fictícios (`SalesPage` em `web/src/p
 | Consulta sem limite de taxa no gateway | Abuso e custo | Rota publicada no Nginx com `limit_req` por token; 429 com `Retry-After` (ver seção de gateway) |
 | Headers de paginação bloqueados pelo CORS | Front não lê o total | `X-*` em `WithExposedHeaders` |
 | Varredura de `sale_entry` sem poda de partição | Consulta lenta | Filtro em `paid_at` para podar partições; índice `(id_producer, paid_at desc)` |
+| Contagem completa da tabela de pedidos | Varredura da base inteira a cada consulta, com a tabela crescendo todo dia | Sem contagem total (RN9). Qualquer contagem futura é decidida pelo `architect` e não entra sem essa avaliação |
 
 ## Implementação de Tecnologia
 
@@ -49,16 +50,16 @@ Hoje a aba `/painel/vendas` mostra pedidos fictícios (`SalesPage` em `web/src/p
 
 Headers auditáveis e access token do usuário do produtor (política `ProducerUser`).
 
-#### `GET /api/v1/producers/{slug}/sales/orders?orderCode=NX7K&eventId=…&channel=HUB&page=1&pageSize=20`
+#### `GET /api/v1/producers/{slug}/sales/orders?orderCode=NX7K&eventId=…&channel=HUB&dataInicio=2027-01-01&dataFim=2027-01-31&page=1&pageSize=20`
 
 Filtros e paginação na query. Todos opcionais, exceto a paginação, que tem padrão.
 
-**Headers de resposta** (paginação padronizada para endpoints novos):
+**Headers de resposta** (paginação padronizada para endpoints novos, definidos numa única classe reutilizável):
 - `X-Current-Page`: página devolvida.
 - `X-Page-Size`: tamanho aplicado.
-- `X-Current-Items`: itens nesta página.
-- `X-Total-Items`: total que casa com o filtro.
-- `X-Total-Pages`: total de páginas.
+- `X-Current-Items`: itens nesta página. A tela pede a próxima página enquanto `X-Current-Items` for igual a `X-Page-Size` (rolagem infinita).
+
+Sem total de itens e sem total de páginas: contar o resultado varre a base inteira, e a tabela de pedidos cresce todo dia. Quem precisa de um período específico filtra por `dataInicio` e `dataFim`.
 
 **200 OK**: body é só o array de itens, do mais recente ao mais antigo.
 ```json
@@ -92,6 +93,9 @@ Filtros e paginação na query. Todos opcionais, exceto a paginação, que tem p
 - **RN5**: ordenação por `paidAt` decrescente (data de pagamento do item de venda); desempate por código do pedido decrescente e depois pelo item.
 - **RN6**: o valor unitário do ingresso é o do lote na venda (`unit_price` de `sale_entry`), não o preço atual do lote.
 - **RN7**: sem funil de métricas de negócio (consulta de leitura). Logs de consulta com filtro e quantidade devolvida.
+- **RN8**: `dataInicio` e `dataFim` filtram pela data de pagamento (`paidAt`), em dias inclusivos no fuso de Brasília. `dataInicio` não pode ser depois de `dataFim`. Sem data, a lista vai do pedido mais recente.
+- **RN9**: sem contagem total. A resposta traz só a página e a quantidade de itens dela.
+- **RN10**: todo valor de entrada e de saída é objeto de valor (`OrderCodeValueObject`, `EventIdValueObject`, `SalesChannelValueObject`, `SalesPeriodValueObject`, `PageValueObject`); tipo primitivo só se for negociado.
 
 ### Camadas
 - **Domain**: `PageValueObject` genérico em `Domain/ValueObjects`, para listas novas. `SalesOrderFilterValueObject` valida código, evento e canal.
@@ -106,7 +110,7 @@ Filtros e paginação na query. Todos opcionais, exceto a paginação, que tem p
 - Nenhuma chave nova.
 - **CORS** (`src/WebApi/Cors/CorsExtensions.cs`): `WithExposedHeaders` ganha os cinco `X-*`.
 - **Gateway Nginx**: rota `/api/v1/producers/*/sales/orders` com `limit_req` por token e 429 com `Retry-After`. Configuração pelo `gateway-developer`; revisão de exposição pelo `security-reviewer`.
-- **Front (`web/`)**: `PanelRoutes` usa `SalesRealPage` com `isRealApi()`. Filtros na URL (`pedido`, `evento`, `canal`, `pagina`). Paginação lê `X-Current-Page` e `X-Total-Pages`.
+- **Front (`web/`)**: `PanelRoutes` usa `SalesRealPage` com `isRealApi()`. Filtros na URL (`pedido`, `evento`, `canal`, `dataInicio`, `dataFim`). Rolagem infinita: pede a página seguinte enquanto `X-Current-Items` for igual a `X-Page-Size`, com "Carregar mais" como alternativa. Sem total de itens nem de páginas (RN9).
 
 ### Observabilidade
 - Logs: filtro aplicado (com `orderCode` mascarado nos 4 últimos caracteres), página, quantidade devolvida. Sem e-mail nem nome no log.
@@ -143,8 +147,16 @@ Funcionalidade: Consulta paginada de vendas do produtor
   Cenário: Listar vendas da produtora
     Quando o usuário da "Maré Cultural" lista as vendas
     Então vê "NX7K2QH9MP" com valor unitário R$ 130,00 e total R$ 390,00
-    E o header "X-Total-Items" é 1
-    E não vê "NXJOAO0001"
+    E o header "X-Current-Items" é 1
+    E não vê "NXJQAB7Z3M"
+
+  Cenário: Filtrar por período
+    Quando o usuário lista as vendas com dataInicio "2027-01-01" e dataFim "2027-01-31"
+    Então vê só as vendas pagas nesse intervalo
+
+  Cenário: Período invertido
+    Quando o usuário lista as vendas com dataInicio "2027-02-01" e dataFim "2027-01-01"
+    Então recebe 400 com SALES_ORDER_FILTER_INVALID
 
   Cenário: Buscar pelo número do pedido
     Quando o usuário lista as vendas com orderCode "NX7K"
@@ -153,7 +165,8 @@ Funcionalidade: Consulta paginada de vendas do produtor
   Cenário: Paginação
     Quando o usuário lista as vendas com pageSize 1
     Então recebe 1 item
-    E o header "X-Total-Pages" é 1
+    E o header "X-Current-Items" é 1
+    E não há header de total de itens nem de total de páginas
 
   Cenário: Filtro inválido
     Quando o usuário lista as vendas com pageSize 100
@@ -165,7 +178,7 @@ Funcionalidade: Consulta paginada de vendas do produtor
 
   Cenário: Pedido de outra produtora não aparece
     Quando o usuário da "Maré Cultural" busca o pedido "NXJQAB7Z3M"
-    Então recebe lista vazia com "X-Total-Items" 0
+    Então recebe lista vazia com "X-Current-Items" 0
 
   Cenário: Sem token
     Quando a lista de vendas é pedida sem token

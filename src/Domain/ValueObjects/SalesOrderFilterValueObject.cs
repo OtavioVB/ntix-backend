@@ -5,76 +5,59 @@ using Domain.CrossCutting.NotificationContext.Interfaces;
 namespace Domain.ValueObjects;
 
 /// <summary>
-/// Filtros da lista de vendas do produtor (REQ17, RN4): número do pedido (código exato ou prefixo, sem diferença de caixa),
-/// evento e canal (<c>HUB</c>, <c>STORE</c> ou <c>AFFILIATE</c>, pelo nome exato). Valor inválido recusa a consulta.
+/// Filtros da lista de vendas do produtor (REQ17): compõe o prefixo do pedido (RN4), o evento, o canal e o período (RN8).
+/// Cada campo é opcional (nulo não filtra) e é validado pelo próprio value object; qualquer campo inválido recusa a consulta
+/// com <see cref="SALES_ORDER_FILTER_INVALID_NOTIFICATION_CODE"/>, uma notificação por campo.
 /// </summary>
 public readonly struct SalesOrderFilterValueObject
 {
     public const string SALES_ORDER_FILTER_INVALID_NOTIFICATION_CODE = "SALES_ORDER_FILTER_INVALID";
 
-    public static readonly string[] CHANNELS = ["HUB", "STORE", "AFFILIATE"];
-
-    private static readonly int ORDER_CODE_MAX_LENGTH = OrderCodeValueObject.PREFIX.Length + OrderCodeValueObject.RANDOM_PART_LENGTH;
-
     public bool IsValid { get; }
 
-    /// <summary>Prefixo do código do pedido em maiúsculas; nulo quando não filtra por pedido.</summary>
-    public string? OrderCodePrefix { get; }
+    /// <summary>Prefixo do número do pedido; nulo quando a lista não filtra por pedido.</summary>
+    public OrderCodeValueObject? OrderCode { get; }
 
-    public Guid? EventId { get; }
+    /// <summary>Evento do filtro; nulo quando a lista traz todos.</summary>
+    public EventIdValueObject? EventId { get; }
 
-    /// <summary>Canal pedido, já validado; nulo quando a lista traz todos.</summary>
-    public string? Channel { get; }
+    /// <summary>Canal do filtro; nulo quando a lista traz todos.</summary>
+    public SalesChannelValueObject? Channel { get; }
+
+    /// <summary>Período do filtro pela data de pagamento; sem datas, não filtra.</summary>
+    public SalesOrderPeriodValueObject Period { get; }
 
     public MethodResult MethodResult { get; }
 
-    private SalesOrderFilterValueObject(bool isValid, string? orderCodePrefix, Guid? eventId, string? channel, MethodResult methodResult)
+    private SalesOrderFilterValueObject(bool isValid, MethodResult methodResult, OrderCodeValueObject? orderCode = null, EventIdValueObject? eventId = null, SalesChannelValueObject? channel = null, SalesOrderPeriodValueObject period = default)
     {
         IsValid = isValid;
-        OrderCodePrefix = orderCodePrefix;
+        MethodResult = methodResult;
+        OrderCode = orderCode;
         EventId = eventId;
         Channel = channel;
-        MethodResult = methodResult;
+        Period = period;
     }
 
-    public static SalesOrderFilterValueObject Build(string? orderCode, string? eventId, string? channel)
+    public static SalesOrderFilterValueObject Build(OrderCodeValueObject? orderCode, EventIdValueObject? eventId, SalesChannelValueObject? channel, SalesOrderPeriodValueObject period)
     {
         var notifications = new List<INotification>();
 
-        string? orderCodePrefix = null;
-        var normalizedCode = orderCode?.Trim().ToUpperInvariant();
+        if (orderCode is { IsValid: false })
+            notifications.Add(Notification.Error(SALES_ORDER_FILTER_INVALID_NOTIFICATION_CODE, "O número do pedido do filtro deve ter até 10 caracteres válidos de código de pedido."));
 
-        if (!string.IsNullOrEmpty(normalizedCode))
-        {
-            if (normalizedCode.Length > ORDER_CODE_MAX_LENGTH || normalizedCode.Any(character => !OrderCodeValueObject.ALPHABET.Contains(character)))
-                notifications.Add(Notification.Error(SALES_ORDER_FILTER_INVALID_NOTIFICATION_CODE, "O número do pedido do filtro deve ter até 10 caracteres válidos de código de pedido."));
-            else
-                orderCodePrefix = normalizedCode;
-        }
+        if (eventId is { IsValid: false })
+            notifications.Add(Notification.Error(SALES_ORDER_FILTER_INVALID_NOTIFICATION_CODE, "O evento do filtro deve ser um identificador válido."));
 
-        Guid? parsedEventId = null;
+        if (channel is { IsValid: false })
+            notifications.Add(Notification.Error(SALES_ORDER_FILTER_INVALID_NOTIFICATION_CODE, "O canal do filtro deve ser HUB ou STORE."));
 
-        if (!string.IsNullOrWhiteSpace(eventId))
-        {
-            if (Guid.TryParse(eventId, out var parsed))
-                parsedEventId = parsed;
-            else
-                notifications.Add(Notification.Error(SALES_ORDER_FILTER_INVALID_NOTIFICATION_CODE, "O evento do filtro deve ser um identificador válido."));
-        }
-
-        string? parsedChannel = null;
-
-        if (!string.IsNullOrEmpty(channel))
-        {
-            if (CHANNELS.Contains(channel))
-                parsedChannel = channel;
-            else
-                notifications.Add(Notification.Error(SALES_ORDER_FILTER_INVALID_NOTIFICATION_CODE, "O canal do filtro deve ser HUB, STORE ou AFFILIATE."));
-        }
+        if (!period.IsValid)
+            notifications.Add(Notification.Error(SALES_ORDER_FILTER_INVALID_NOTIFICATION_CODE, "O período do filtro deve ter datas válidas (AAAA-MM-DD), com o início até o fim."));
 
         if (notifications.Count > 0)
-            return new SalesOrderFilterValueObject(isValid: false, orderCodePrefix: null, eventId: null, channel: null, methodResult: MethodResult.Error(notifications.ToArray()));
+            return new SalesOrderFilterValueObject(isValid: false, methodResult: MethodResult.Error(notifications.ToArray()));
 
-        return new SalesOrderFilterValueObject(isValid: true, orderCodePrefix: orderCodePrefix, eventId: parsedEventId, channel: parsedChannel, methodResult: MethodResult.Success());
+        return new SalesOrderFilterValueObject(isValid: true, methodResult: MethodResult.Success(), orderCode: orderCode, eventId: eventId, channel: channel, period: period);
     }
 }

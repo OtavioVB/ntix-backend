@@ -8,13 +8,14 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using System.Globalization;
 using WebApi.Authentication;
+using WebApi.Pagination;
 
 namespace WebApi.Controllers;
 
 /// <summary>
 /// Vendas do painel do produtor (REQ17): lista paginada dos itens de pedidos pagos, com filtro por pedido, evento e canal.
 /// Só atende o usuário da própria produtora (RN1): 401 sem token válido e 403 com token de outra produtora.
-/// A paginação vem nos headers X-Current-Page, X-Page-Size, X-Current-Items, X-Total-Items e X-Total-Pages, também com página vazia.
+/// A paginação vem nos headers de PaginationHeaders (X-Current-Page, X-Page-Size, X-Current-Items), também com página vazia.
 /// </summary>
 [Route("api/v1/producers/{slug}/sales/orders")]
 [ApiController]
@@ -26,13 +27,7 @@ public sealed class ProducerSalesV1Controller : ControllerBase
     private const string CACHE_CONTROL_HEADER = "Cache-Control";
     private const string NO_STORE_CACHE_CONTROL = "no-store";
 
-    private const string CURRENT_PAGE_HEADER = "X-Current-Page";
-    private const string PAGE_SIZE_HEADER = "X-Page-Size";
-    private const string CURRENT_ITEMS_HEADER = "X-Current-Items";
-    private const string TOTAL_ITEMS_HEADER = "X-Total-Items";
-    private const string TOTAL_PAGES_HEADER = "X-Total-Pages";
-
-    /// <summary>Vendas da produtora por pagamento decrescente. Filtros opcionais: orderCode (prefixo), eventId e channel (HUB, STORE ou AFFILIATE).</summary>
+    /// <summary>Vendas da produtora por pagamento decrescente. Filtros opcionais: orderCode (prefixo), eventId, channel (HUB, STORE ou AFFILIATE), dataInicio e dataFim (AAAA-MM-DD, inclusivos, fuso de Brasília).</summary>
     [HttpGet]
     public async Task<IActionResult> GetProducerSalesOrdersAsync(
         [FromServices] IUseCase<GetProducerSalesOrdersUseCaseInput, ProducerSalesOrdersPageOutput> useCase,
@@ -40,6 +35,8 @@ public sealed class ProducerSalesV1Controller : ControllerBase
         [FromQuery] string? orderCode,
         [FromQuery] string? eventId,
         [FromQuery] string? channel,
+        [FromQuery] string? dataInicio,
+        [FromQuery] string? dataFim,
         [FromQuery] int? page,
         [FromQuery] int? pageSize,
         [FromHeader(Name = AuditableInfoValueObject.CORRELATION_ID_HEADER_KEY)] string? correlationId,
@@ -48,7 +45,7 @@ public sealed class ProducerSalesV1Controller : ControllerBase
         CancellationToken cancellationToken = default)
     {
         var result = await useCase.ExecuteAsync(
-            input: GetProducerSalesOrdersUseCaseInput.Create(slug, orderCode, eventId, channel, page, pageSize),
+            input: GetProducerSalesOrdersUseCaseInput.Create(slug, orderCode, eventId, channel, dataInicio, dataFim, page, pageSize),
             auditableInfo: BuildAuditableInfo(correlationId, originService, requestedAt),
             cancellationToken: cancellationToken);
 
@@ -64,11 +61,9 @@ public sealed class ProducerSalesV1Controller : ControllerBase
 
         // Traz nome e e-mail do comprador: nada pode ficar em cache intermediário ou do navegador.
         Response.Headers[CACHE_CONTROL_HEADER] = NO_STORE_CACHE_CONTROL;
-        Response.Headers[CURRENT_PAGE_HEADER] = output.Page.ToString(CultureInfo.InvariantCulture);
-        Response.Headers[PAGE_SIZE_HEADER] = output.PageSize.ToString(CultureInfo.InvariantCulture);
-        Response.Headers[CURRENT_ITEMS_HEADER] = output.Items.Count.ToString(CultureInfo.InvariantCulture);
-        Response.Headers[TOTAL_ITEMS_HEADER] = output.TotalItems.ToString(CultureInfo.InvariantCulture);
-        Response.Headers[TOTAL_PAGES_HEADER] = output.TotalPages.ToString(CultureInfo.InvariantCulture);
+        Response.Headers[PaginationHeaders.CURRENT_PAGE] = output.Page.Page.ToString(CultureInfo.InvariantCulture);
+        Response.Headers[PaginationHeaders.PAGE_SIZE] = output.Page.PageSize.ToString(CultureInfo.InvariantCulture);
+        Response.Headers[PaginationHeaders.CURRENT_ITEMS] = output.Items.Count.ToString(CultureInfo.InvariantCulture);
 
         return Ok(output.Items);
     }

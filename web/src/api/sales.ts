@@ -20,10 +20,18 @@ export type ProducerSalesOrder = {
   commissionCents: number;
 };
 
-export type SalesOrderFilter = { orderCode?: string; eventId?: string; channel?: SalesChannel; page: number };
+/** Filtros da consulta. `dataInicio` e `dataFim` são datas `AAAA-MM-DD` (RN8), dias inclusivos. */
+export type SalesOrderFilter = {
+  orderCode?: string;
+  eventId?: string;
+  channel?: SalesChannel;
+  dataInicio?: string;
+  dataFim?: string;
+  page: number;
+};
 
-/** Página montada a partir do body (itens) e dos headers `X-*` (metadados). */
-export type ProducerSalesOrdersPage = { items: ProducerSalesOrder[]; currentPage: number; totalPages: number; totalItems: number };
+/** Página montada a partir do body (itens) e dos headers `X-*` (metadados). Sem total de itens nem de páginas (RN9). */
+export type ProducerSalesOrdersPage = { items: ProducerSalesOrder[]; currentPage: number; pageSize: number; currentItems: number };
 
 /** Tamanho pedido pelo front. A API aceita de 1 a 50 (RN2). */
 export const SALES_ORDERS_PAGE_SIZE = 20;
@@ -36,8 +44,8 @@ function headerNumber(headers: Headers, name: string, fallback: number): number 
 }
 
 /**
- * Lista paginada de vendas do produtor (REQ17). A paginação vem nos headers `X-Current-Page`, `X-Total-Pages` e
- * `X-Total-Items` (CORS expõe os `X-*`); o body traz só os itens.
+ * Lista paginada de vendas do produtor (REQ17). Os metadados vêm nos headers `X-Current-Page`, `X-Page-Size` e
+ * `X-Current-Items` (CORS expõe os `X-*`); o body traz só os itens.
  */
 export async function getProducerSalesOrders(
   slug: string,
@@ -48,6 +56,8 @@ export async function getProducerSalesOrders(
   if (filter.orderCode) params.set("orderCode", filter.orderCode);
   if (filter.eventId) params.set("eventId", filter.eventId);
   if (filter.channel) params.set("channel", filter.channel);
+  if (filter.dataInicio) params.set("dataInicio", filter.dataInicio);
+  if (filter.dataFim) params.set("dataFim", filter.dataFim);
   params.set("page", String(filter.page));
   params.set("pageSize", String(SALES_ORDERS_PAGE_SIZE));
 
@@ -61,8 +71,8 @@ export async function getProducerSalesOrders(
     data: {
       items: result.data,
       currentPage: headerNumber(headers, "X-Current-Page", filter.page),
-      totalPages: headerNumber(headers, "X-Total-Pages", 1),
-      totalItems: headerNumber(headers, "X-Total-Items", result.data.length),
+      pageSize: headerNumber(headers, "X-Page-Size", SALES_ORDERS_PAGE_SIZE),
+      currentItems: headerNumber(headers, "X-Current-Items", result.data.length),
     },
   };
 }

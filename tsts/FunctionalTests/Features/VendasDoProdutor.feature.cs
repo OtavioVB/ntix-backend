@@ -26,7 +26,7 @@ namespace FunctionalTests.Features
         
         private static global::Reqnroll.FeatureInfo featureInfo = new global::Reqnroll.FeatureInfo(new global::System.Globalization.CultureInfo("pt"), "Features", "Consulta paginada de vendas do produtor", "  Para localizar uma venda e conferir o que cada comprador pagou\r\n  Como produtor" +
                 "a de eventos\r\n  Quero ver os pedidos pagos da minha produtora, filtrar pelo núme" +
-                "ro do pedido e paginar a lista", global::Reqnroll.ProgrammingLanguage.CSharp, featureTags, InitializeCucumberMessages());
+                "ro do pedido e pelo período, e paginar a lista", global::Reqnroll.ProgrammingLanguage.CSharp, featureTags, InitializeCucumberMessages());
         
         private global::Xunit.Abstractions.ITestOutputHelper _testOutputHelper;
         
@@ -122,7 +122,7 @@ namespace FunctionalTests.Features
         
         private static global::Reqnroll.Formatters.RuntimeSupport.FeatureLevelCucumberMessages InitializeCucumberMessages()
         {
-            return new global::Reqnroll.Formatters.RuntimeSupport.FeatureLevelCucumberMessages("Features/VendasDoProdutor.feature.ndjson", 9);
+            return new global::Reqnroll.Formatters.RuntimeSupport.FeatureLevelCucumberMessages("Features/VendasDoProdutor.feature.ndjson", 13);
         }
         
         async global::System.Threading.Tasks.Task global::Xunit.IAsyncLifetime.InitializeAsync()
@@ -181,7 +181,7 @@ namespace FunctionalTests.Features
     await testRunner.ThenAsync("vê \"NX7K2QH9MP\" com valor unitário R$ 130,00 e total R$ 390,00", ((string)(null)), ((global::Reqnroll.Table)(null)), "Então ");
 #line hidden
 #line 15
-    await testRunner.AndAsync("o cabeçalho \"X-Total-Items\" é 1", ((string)(null)), ((global::Reqnroll.Table)(null)), "E ");
+    await testRunner.AndAsync("o cabeçalho \"X-Current-Items\" é 1", ((string)(null)), ((global::Reqnroll.Table)(null)), "E ");
 #line hidden
 #line 16
     await testRunner.AndAsync("não vê \"NXJQAB7Z3M\"", ((string)(null)), ((global::Reqnroll.Table)(null)), "E ");
@@ -224,15 +224,15 @@ namespace FunctionalTests.Features
             await this.ScenarioCleanupAsync();
         }
         
-        [global::Xunit.SkippableFactAttribute(DisplayName="Paginação")]
+        [global::Xunit.SkippableFactAttribute(DisplayName="Vendas de hoje")]
         [global::Xunit.TraitAttribute("FeatureTitle", "Consulta paginada de vendas do produtor")]
-        [global::Xunit.TraitAttribute("Description", "Paginação")]
-        public async global::System.Threading.Tasks.Task Paginacao()
+        [global::Xunit.TraitAttribute("Description", "Vendas de hoje")]
+        public async global::System.Threading.Tasks.Task VendasDeHoje()
         {
             string[] tagsOfScenario = ((string[])(null));
             global::System.Collections.Specialized.OrderedDictionary argumentsOfScenario = new global::System.Collections.Specialized.OrderedDictionary();
             string pickleIndex = "2";
-            global::Reqnroll.ScenarioInfo scenarioInfo = new global::Reqnroll.ScenarioInfo("Paginação", null, tagsOfScenario, argumentsOfScenario, featureTags, pickleIndex);
+            global::Reqnroll.ScenarioInfo scenarioInfo = new global::Reqnroll.ScenarioInfo("Vendas de hoje", null, tagsOfScenario, argumentsOfScenario, featureTags, pickleIndex);
             string[] tagsOfRule = ((string[])(null));
             global::Reqnroll.RuleInfo ruleInfo = null;
 #line 22
@@ -249,30 +249,27 @@ namespace FunctionalTests.Features
   await this.FeatureBackgroundAsync();
 #line hidden
 #line 23
-    await testRunner.WhenAsync("o usuário lista as vendas com 1 venda por página", ((string)(null)), ((global::Reqnroll.Table)(null)), "Quando ");
+    await testRunner.WhenAsync("o usuário lista as vendas de hoje", ((string)(null)), ((global::Reqnroll.Table)(null)), "Quando ");
 #line hidden
 #line 24
-    await testRunner.ThenAsync("recebe 1 venda", ((string)(null)), ((global::Reqnroll.Table)(null)), "Então ");
-#line hidden
-#line 25
-    await testRunner.AndAsync("o cabeçalho \"X-Total-Pages\" é 1", ((string)(null)), ((global::Reqnroll.Table)(null)), "E ");
+    await testRunner.ThenAsync("vê só \"NX7K2QH9MP\"", ((string)(null)), ((global::Reqnroll.Table)(null)), "Então ");
 #line hidden
             }
             await this.ScenarioCleanupAsync();
         }
         
-        [global::Xunit.SkippableFactAttribute(DisplayName="Filtro inválido")]
+        [global::Xunit.SkippableFactAttribute(DisplayName="Período sem vendas")]
         [global::Xunit.TraitAttribute("FeatureTitle", "Consulta paginada de vendas do produtor")]
-        [global::Xunit.TraitAttribute("Description", "Filtro inválido")]
-        public async global::System.Threading.Tasks.Task FiltroInvalido()
+        [global::Xunit.TraitAttribute("Description", "Período sem vendas")]
+        public async global::System.Threading.Tasks.Task PeriodoSemVendas()
         {
             string[] tagsOfScenario = ((string[])(null));
             global::System.Collections.Specialized.OrderedDictionary argumentsOfScenario = new global::System.Collections.Specialized.OrderedDictionary();
             string pickleIndex = "3";
-            global::Reqnroll.ScenarioInfo scenarioInfo = new global::Reqnroll.ScenarioInfo("Filtro inválido", null, tagsOfScenario, argumentsOfScenario, featureTags, pickleIndex);
+            global::Reqnroll.ScenarioInfo scenarioInfo = new global::Reqnroll.ScenarioInfo("Período sem vendas", null, tagsOfScenario, argumentsOfScenario, featureTags, pickleIndex);
             string[] tagsOfRule = ((string[])(null));
             global::Reqnroll.RuleInfo ruleInfo = null;
-#line 27
+#line 26
   this.ScenarioInitialize(scenarioInfo, ruleInfo);
 #line hidden
             if ((global::Reqnroll.TagHelper.ContainsIgnoreTag(scenarioInfo.CombinedTags) || global::Reqnroll.TagHelper.ContainsIgnoreTag(featureTags)))
@@ -285,10 +282,149 @@ namespace FunctionalTests.Features
 #line 7
   await this.FeatureBackgroundAsync();
 #line hidden
+#line 27
+    await testRunner.WhenAsync("o usuário lista as vendas de \"2000-01-01\" até \"2000-01-31\"", ((string)(null)), ((global::Reqnroll.Table)(null)), "Quando ");
+#line hidden
 #line 28
+    await testRunner.ThenAsync("a lista de vendas vem vazia", ((string)(null)), ((global::Reqnroll.Table)(null)), "Então ");
+#line hidden
+            }
+            await this.ScenarioCleanupAsync();
+        }
+        
+        [global::Xunit.SkippableFactAttribute(DisplayName="Período invertido")]
+        [global::Xunit.TraitAttribute("FeatureTitle", "Consulta paginada de vendas do produtor")]
+        [global::Xunit.TraitAttribute("Description", "Período invertido")]
+        public async global::System.Threading.Tasks.Task PeriodoInvertido()
+        {
+            string[] tagsOfScenario = ((string[])(null));
+            global::System.Collections.Specialized.OrderedDictionary argumentsOfScenario = new global::System.Collections.Specialized.OrderedDictionary();
+            string pickleIndex = "4";
+            global::Reqnroll.ScenarioInfo scenarioInfo = new global::Reqnroll.ScenarioInfo("Período invertido", null, tagsOfScenario, argumentsOfScenario, featureTags, pickleIndex);
+            string[] tagsOfRule = ((string[])(null));
+            global::Reqnroll.RuleInfo ruleInfo = null;
+#line 30
+  this.ScenarioInitialize(scenarioInfo, ruleInfo);
+#line hidden
+            if ((global::Reqnroll.TagHelper.ContainsIgnoreTag(scenarioInfo.CombinedTags) || global::Reqnroll.TagHelper.ContainsIgnoreTag(featureTags)))
+            {
+                await testRunner.SkipScenarioAsync();
+            }
+            else
+            {
+                await this.ScenarioStartAsync();
+#line 7
+  await this.FeatureBackgroundAsync();
+#line hidden
+#line 31
+    await testRunner.WhenAsync("o usuário lista as vendas de \"2026-12-31\" até \"2026-01-01\"", ((string)(null)), ((global::Reqnroll.Table)(null)), "Quando ");
+#line hidden
+#line 32
+    await testRunner.ThenAsync("é avisado de que o filtro de vendas é inválido", ((string)(null)), ((global::Reqnroll.Table)(null)), "Então ");
+#line hidden
+            }
+            await this.ScenarioCleanupAsync();
+        }
+        
+        [global::Xunit.SkippableFactAttribute(DisplayName="Data fora do formato")]
+        [global::Xunit.TraitAttribute("FeatureTitle", "Consulta paginada de vendas do produtor")]
+        [global::Xunit.TraitAttribute("Description", "Data fora do formato")]
+        public async global::System.Threading.Tasks.Task DataForaDoFormato()
+        {
+            string[] tagsOfScenario = ((string[])(null));
+            global::System.Collections.Specialized.OrderedDictionary argumentsOfScenario = new global::System.Collections.Specialized.OrderedDictionary();
+            string pickleIndex = "5";
+            global::Reqnroll.ScenarioInfo scenarioInfo = new global::Reqnroll.ScenarioInfo("Data fora do formato", null, tagsOfScenario, argumentsOfScenario, featureTags, pickleIndex);
+            string[] tagsOfRule = ((string[])(null));
+            global::Reqnroll.RuleInfo ruleInfo = null;
+#line 34
+  this.ScenarioInitialize(scenarioInfo, ruleInfo);
+#line hidden
+            if ((global::Reqnroll.TagHelper.ContainsIgnoreTag(scenarioInfo.CombinedTags) || global::Reqnroll.TagHelper.ContainsIgnoreTag(featureTags)))
+            {
+                await testRunner.SkipScenarioAsync();
+            }
+            else
+            {
+                await this.ScenarioStartAsync();
+#line 7
+  await this.FeatureBackgroundAsync();
+#line hidden
+#line 35
+    await testRunner.WhenAsync("o usuário lista as vendas de \"31/12/2026\" até \"2026-12-31\"", ((string)(null)), ((global::Reqnroll.Table)(null)), "Quando ");
+#line hidden
+#line 36
+    await testRunner.ThenAsync("é avisado de que o filtro de vendas é inválido", ((string)(null)), ((global::Reqnroll.Table)(null)), "Então ");
+#line hidden
+            }
+            await this.ScenarioCleanupAsync();
+        }
+        
+        [global::Xunit.SkippableFactAttribute(DisplayName="Paginação")]
+        [global::Xunit.TraitAttribute("FeatureTitle", "Consulta paginada de vendas do produtor")]
+        [global::Xunit.TraitAttribute("Description", "Paginação")]
+        public async global::System.Threading.Tasks.Task Paginacao()
+        {
+            string[] tagsOfScenario = ((string[])(null));
+            global::System.Collections.Specialized.OrderedDictionary argumentsOfScenario = new global::System.Collections.Specialized.OrderedDictionary();
+            string pickleIndex = "6";
+            global::Reqnroll.ScenarioInfo scenarioInfo = new global::Reqnroll.ScenarioInfo("Paginação", null, tagsOfScenario, argumentsOfScenario, featureTags, pickleIndex);
+            string[] tagsOfRule = ((string[])(null));
+            global::Reqnroll.RuleInfo ruleInfo = null;
+#line 38
+  this.ScenarioInitialize(scenarioInfo, ruleInfo);
+#line hidden
+            if ((global::Reqnroll.TagHelper.ContainsIgnoreTag(scenarioInfo.CombinedTags) || global::Reqnroll.TagHelper.ContainsIgnoreTag(featureTags)))
+            {
+                await testRunner.SkipScenarioAsync();
+            }
+            else
+            {
+                await this.ScenarioStartAsync();
+#line 7
+  await this.FeatureBackgroundAsync();
+#line hidden
+#line 39
+    await testRunner.WhenAsync("o usuário lista as vendas com 1 venda por página", ((string)(null)), ((global::Reqnroll.Table)(null)), "Quando ");
+#line hidden
+#line 40
+    await testRunner.ThenAsync("recebe 1 venda", ((string)(null)), ((global::Reqnroll.Table)(null)), "Então ");
+#line hidden
+#line 41
+    await testRunner.AndAsync("o cabeçalho \"X-Current-Items\" é 1", ((string)(null)), ((global::Reqnroll.Table)(null)), "E ");
+#line hidden
+            }
+            await this.ScenarioCleanupAsync();
+        }
+        
+        [global::Xunit.SkippableFactAttribute(DisplayName="Filtro inválido")]
+        [global::Xunit.TraitAttribute("FeatureTitle", "Consulta paginada de vendas do produtor")]
+        [global::Xunit.TraitAttribute("Description", "Filtro inválido")]
+        public async global::System.Threading.Tasks.Task FiltroInvalido()
+        {
+            string[] tagsOfScenario = ((string[])(null));
+            global::System.Collections.Specialized.OrderedDictionary argumentsOfScenario = new global::System.Collections.Specialized.OrderedDictionary();
+            string pickleIndex = "7";
+            global::Reqnroll.ScenarioInfo scenarioInfo = new global::Reqnroll.ScenarioInfo("Filtro inválido", null, tagsOfScenario, argumentsOfScenario, featureTags, pickleIndex);
+            string[] tagsOfRule = ((string[])(null));
+            global::Reqnroll.RuleInfo ruleInfo = null;
+#line 43
+  this.ScenarioInitialize(scenarioInfo, ruleInfo);
+#line hidden
+            if ((global::Reqnroll.TagHelper.ContainsIgnoreTag(scenarioInfo.CombinedTags) || global::Reqnroll.TagHelper.ContainsIgnoreTag(featureTags)))
+            {
+                await testRunner.SkipScenarioAsync();
+            }
+            else
+            {
+                await this.ScenarioStartAsync();
+#line 7
+  await this.FeatureBackgroundAsync();
+#line hidden
+#line 44
     await testRunner.WhenAsync("o usuário lista as vendas com 100 vendas por página", ((string)(null)), ((global::Reqnroll.Table)(null)), "Quando ");
 #line hidden
-#line 29
+#line 45
     await testRunner.ThenAsync("é avisado de que o filtro de vendas é inválido", ((string)(null)), ((global::Reqnroll.Table)(null)), "Então ");
 #line hidden
             }
@@ -302,11 +438,11 @@ namespace FunctionalTests.Features
         {
             string[] tagsOfScenario = ((string[])(null));
             global::System.Collections.Specialized.OrderedDictionary argumentsOfScenario = new global::System.Collections.Specialized.OrderedDictionary();
-            string pickleIndex = "4";
+            string pickleIndex = "8";
             global::Reqnroll.ScenarioInfo scenarioInfo = new global::Reqnroll.ScenarioInfo("Venda de outra produtora", null, tagsOfScenario, argumentsOfScenario, featureTags, pickleIndex);
             string[] tagsOfRule = ((string[])(null));
             global::Reqnroll.RuleInfo ruleInfo = null;
-#line 31
+#line 47
   this.ScenarioInitialize(scenarioInfo, ruleInfo);
 #line hidden
             if ((global::Reqnroll.TagHelper.ContainsIgnoreTag(scenarioInfo.CombinedTags) || global::Reqnroll.TagHelper.ContainsIgnoreTag(featureTags)))
@@ -319,10 +455,10 @@ namespace FunctionalTests.Features
 #line 7
   await this.FeatureBackgroundAsync();
 #line hidden
-#line 32
+#line 48
     await testRunner.WhenAsync("um usuário da \"Outra Produtora\" lista as vendas da \"Maré Cultural\"", ((string)(null)), ((global::Reqnroll.Table)(null)), "Quando ");
 #line hidden
-#line 33
+#line 49
     await testRunner.ThenAsync("o acesso é negado", ((string)(null)), ((global::Reqnroll.Table)(null)), "Então ");
 #line hidden
             }
@@ -336,11 +472,11 @@ namespace FunctionalTests.Features
         {
             string[] tagsOfScenario = ((string[])(null));
             global::System.Collections.Specialized.OrderedDictionary argumentsOfScenario = new global::System.Collections.Specialized.OrderedDictionary();
-            string pickleIndex = "5";
+            string pickleIndex = "9";
             global::Reqnroll.ScenarioInfo scenarioInfo = new global::Reqnroll.ScenarioInfo("Pedido de outra produtora não aparece", null, tagsOfScenario, argumentsOfScenario, featureTags, pickleIndex);
             string[] tagsOfRule = ((string[])(null));
             global::Reqnroll.RuleInfo ruleInfo = null;
-#line 35
+#line 51
   this.ScenarioInitialize(scenarioInfo, ruleInfo);
 #line hidden
             if ((global::Reqnroll.TagHelper.ContainsIgnoreTag(scenarioInfo.CombinedTags) || global::Reqnroll.TagHelper.ContainsIgnoreTag(featureTags)))
@@ -353,14 +489,14 @@ namespace FunctionalTests.Features
 #line 7
   await this.FeatureBackgroundAsync();
 #line hidden
-#line 36
+#line 52
     await testRunner.WhenAsync("o usuário da \"Maré Cultural\" busca o pedido \"NXJQAB7Z3M\"", ((string)(null)), ((global::Reqnroll.Table)(null)), "Quando ");
 #line hidden
-#line 37
+#line 53
     await testRunner.ThenAsync("a lista de vendas vem vazia", ((string)(null)), ((global::Reqnroll.Table)(null)), "Então ");
 #line hidden
-#line 38
-    await testRunner.AndAsync("o cabeçalho \"X-Total-Items\" é 0", ((string)(null)), ((global::Reqnroll.Table)(null)), "E ");
+#line 54
+    await testRunner.AndAsync("o cabeçalho \"X-Current-Items\" é 0", ((string)(null)), ((global::Reqnroll.Table)(null)), "E ");
 #line hidden
             }
             await this.ScenarioCleanupAsync();
@@ -373,11 +509,11 @@ namespace FunctionalTests.Features
         {
             string[] tagsOfScenario = ((string[])(null));
             global::System.Collections.Specialized.OrderedDictionary argumentsOfScenario = new global::System.Collections.Specialized.OrderedDictionary();
-            string pickleIndex = "6";
+            string pickleIndex = "10";
             global::Reqnroll.ScenarioInfo scenarioInfo = new global::Reqnroll.ScenarioInfo("Sem login", null, tagsOfScenario, argumentsOfScenario, featureTags, pickleIndex);
             string[] tagsOfRule = ((string[])(null));
             global::Reqnroll.RuleInfo ruleInfo = null;
-#line 40
+#line 56
   this.ScenarioInitialize(scenarioInfo, ruleInfo);
 #line hidden
             if ((global::Reqnroll.TagHelper.ContainsIgnoreTag(scenarioInfo.CombinedTags) || global::Reqnroll.TagHelper.ContainsIgnoreTag(featureTags)))
@@ -390,10 +526,10 @@ namespace FunctionalTests.Features
 #line 7
   await this.FeatureBackgroundAsync();
 #line hidden
-#line 41
+#line 57
     await testRunner.WhenAsync("a lista de vendas é pedida sem login", ((string)(null)), ((global::Reqnroll.Table)(null)), "Quando ");
 #line hidden
-#line 42
+#line 58
     await testRunner.ThenAsync("é pedido o login", ((string)(null)), ((global::Reqnroll.Table)(null)), "Então ");
 #line hidden
             }

@@ -6,7 +6,6 @@ using Application.UseCases.GetProducerSalesOrders.Outputs;
 using Domain.CrossCutting.MethodResultContext;
 using Domain.CrossCutting.NotificationContext;
 using Domain.ValueObjects;
-using Infra.PostgreSql.Base.UnitOfWork.Interfaces;
 using Infra.PostgreSql.Repositories.Orders.Interfaces;
 using Infra.PostgreSql.Repositories.Orders.Models;
 using Infra.PostgreSql.Repositories.Producers.Interfaces;
@@ -16,7 +15,7 @@ namespace Application.UseCases.GetProducerSalesOrders;
 
 /// <summary>
 /// Vendas da produtora para o painel (REQ17): itens de pedidos pagos, do pagamento mais recente ao mais antigo, com filtro e paginação.
-/// Só leitura, sem funil de métricas (RN7).
+/// Só leitura, em conexão sem transação, sem funil de métricas (RN7).
 /// </summary>
 public sealed class GetProducerSalesOrdersUseCase : IUseCase<GetProducerSalesOrdersUseCaseInput, ProducerSalesOrdersPageOutput>
 {
@@ -30,18 +29,15 @@ public sealed class GetProducerSalesOrdersUseCase : IUseCase<GetProducerSalesOrd
 
     private readonly IProducerRepository _producerRepository;
     private readonly ISalesRepository _salesRepository;
-    private readonly IUnitOfWork _unitOfWork;
     private readonly ILogger<GetProducerSalesOrdersUseCase> _logger;
 
     public GetProducerSalesOrdersUseCase(
         IProducerRepository producerRepository,
         ISalesRepository salesRepository,
-        IUnitOfWork unitOfWork,
         ILogger<GetProducerSalesOrdersUseCase> logger)
     {
         _producerRepository = producerRepository;
         _salesRepository = salesRepository;
-        _unitOfWork = unitOfWork;
         _logger = logger;
     }
 
@@ -61,25 +57,14 @@ public sealed class GetProducerSalesOrdersUseCase : IUseCase<GetProducerSalesOrd
             }
 
             var producerSlug = input.ProducerSlug.Value;
-            var filter = new SalesOrderFilterModel(input.Filter.EventId, input.Filter.Channel, input.Filter.OrderCodePrefix);
+            var filter = new SalesOrderFilterModel(
+                EventId: input.Filter.EventId?.Value,
+                SalesChannel: input.Filter.Channel?.Value.ToString(),
+                OrderCodePrefix: input.Filter.OrderCode?.Value,
+                PaidFromUtc: input.Filter.Period.StartsAtUtc,
+                PaidBeforeUtc: input.Filter.Period.EndsBeforeUtc);
 
-            // Só leitura: a transação dá uma conexão aos repositórios e é desfeita no fim.
-            await _unitOfWork.BeginTransactionAsync(cancellationToken);
-
-            var producerId = await _producerRepository.GetIdBySlugAsync(producerSlug, cancellationToken);
-
-            var totalItems = 0;
-            IReadOnlyList<SalesOrderRowModel> rows = [];
-
-            if (producerId is not null)
-            {
-                totalItems = await _salesRepository.CountOrdersByProducerAsync(producerId.Value, filter, cancellationToken);
-
-                if (totalItems > 0)
-                    rows = await _salesRepository.ListOrdersByProducerAsync(producerId.Value, filter, input.Page.Offset, input.Page.PageSize, cancellationToken);
-            }
-
-            await _unitOfWork.RollbackAsync(CancellationToken.None);
+            var producerId = await _producerRepository.GetIdBySlugForReadAsync(producerSlug, cancellationToken);
 
             if (producerId is null)
             {
@@ -88,20 +73,18 @@ public sealed class GetProducerSalesOrdersUseCase : IUseCase<GetProducerSalesOrd
                 return MethodResult<ProducerSalesOrdersPageOutput>.Error([Notification.Error(PRODUCER_NOT_FOUND_NOTIFICATION_CODE, PRODUCER_NOT_FOUND_NOTIFICATION_MESSAGE)]);
             }
 
+            var rows = await _salesRepository.ListOrdersByProducerAsync(producerId.Value, filter, input.Page.Offset, input.Page.PageSize, cancellationToken);
+
             var output = new ProducerSalesOrdersPageOutput(
                 Items: rows.Select(ToItem).ToArray(),
-                Page: input.Page.Page,
-                PageSize: input.Page.PageSize,
-                TotalItems: totalItems);
+                Page: input.Page);
 
-            GetProducerSalesOrdersLog.Served(_logger, producerSlug, DescribeFilter(input.Filter), output.Page, output.Items.Count, output.TotalItems);
+            GetProducerSalesOrdersLog.Served(_logger, producerSlug, DescribeFilter(input.Filter), output.Page.Page, output.Items.Count);
 
             return MethodResult<ProducerSalesOrdersPageOutput>.Success(output);
         }
         catch (Exception ex)
         {
-            await RollbackAsync();
-
             if (ex is OperationCanceledException || cancellationToken.IsCancellationRequested)
                 return MethodResult<ProducerSalesOrdersPageOutput>.Error([Notification.Error(GET_PRODUCER_SALES_ORDERS_CANCELED_NOTIFICATION_CODE, GET_PRODUCER_SALES_ORDERS_CANCELED_NOTIFICATION_MESSAGE)]);
 
@@ -111,42 +94,40 @@ public sealed class GetProducerSalesOrdersUseCase : IUseCase<GetProducerSalesOrd
         }
     }
 
-    // RN6: o valor unitário é o da venda (sale_entry), não o preço atual do lote. Taxa e comissão ainda não têm origem no modelo (ver lacunas).
+    // RN6: o valor unitário é o da venda (sale_entry), não o preço atual do lote. Taxa e comissão ainda não têm origem no modelo: saem zeradas.
     private static ProducerSalesOrderItemOutput ToItem(SalesOrderRowModel row)
-        => new(
-            OrderCode: row.OrderCode,
-            PaidAt: DateTime.SpecifyKind(row.PaidAt, DateTimeKind.Utc),
-            Channel: row.SalesChannel,
-            AffiliateName: null,
-            Buyer: new ProducerSalesOrderBuyerOutput(row.BuyerName, row.BuyerEmail),
-            Event: new ProducerSalesOrderEventOutput(row.EventId, row.EventTitle),
-            BatchName: row.BatchName,
-            Quantity: row.Quantity,
-            UnitPriceCents: EventConversions.ToCents(row.UnitPrice),
-            TotalCents: EventConversions.ToCents(row.UnitPrice * row.Quantity),
-            FeeCents: 0,
-            CommissionCents: 0);
+    {
+        var unitPriceCents = EventConversions.ToCents(row.UnitPrice);
+        var totalCents = EventConversions.ToCents(row.UnitPrice * row.Quantity);
+
+        return new(
+            OrderCode: OrderCodeValueObject.Build(row.OrderCode),
+            PaidAt: DateTimeValueObject.Build(DateTime.SpecifyKind(row.PaidAt, DateTimeKind.Utc)),
+            Channel: SalesChannelValueObject.Build(row.SalesChannel),
+            Buyer: new ProducerSalesOrderBuyerOutput(
+                Name: FullNameValueObject.Build(row.BuyerName),
+                Email: EmailValueObject.Build(row.BuyerEmail)),
+            Event: new ProducerSalesOrderEventOutput(
+                Id: EventIdValueObject.Build(row.EventId.ToString()),
+                Name: EventTitleValueObject.Build(row.EventTitle)),
+            BatchName: BatchNameValueObject.Build(row.BatchName),
+            Quantity: OrderItemQuantityValueObject.Build(row.Quantity),
+            UnitPriceCents: CentsValueObject.Build(unitPriceCents),
+            TotalCents: CentsValueObject.Build(totalCents),
+            FeeCents: CentsValueObject.Build(0),
+            CommissionCents: CentsValueObject.Build(0));
+    }
 
     // Log sem dado pessoal: o código do pedido sai mascarado nos 4 últimos caracteres.
     private static string DescribeFilter(SalesOrderFilterValueObject filter)
     {
-        var orderCode = filter.OrderCodePrefix is null
+        var orderCode = filter.OrderCode?.Value;
+        var maskedOrderCode = orderCode is null
             ? "TODOS"
-            : filter.OrderCodePrefix[..Math.Max(0, filter.OrderCodePrefix.Length - MASKED_ORDER_CODE_CHARACTERS)]
-              + new string('*', Math.Min(MASKED_ORDER_CODE_CHARACTERS, filter.OrderCodePrefix.Length));
+            : orderCode[..Math.Max(0, orderCode.Length - MASKED_ORDER_CODE_CHARACTERS)] + new string('*', Math.Min(MASKED_ORDER_CODE_CHARACTERS, orderCode.Length));
 
-        return $"pedido {orderCode}, evento {filter.EventId?.ToString() ?? "TODOS"}, canal {filter.Channel ?? "TODOS"}";
-    }
+        var period = filter.Period.StartsAtUtc is null && filter.Period.EndsBeforeUtc is null ? "TODOS" : "informado";
 
-    private async Task RollbackAsync()
-    {
-        try
-        {
-            await _unitOfWork.RollbackAsync(CancellationToken.None);
-        }
-        catch (Exception ex)
-        {
-            GetProducerSalesOrdersLog.RollbackFailed(_logger, ex);
-        }
+        return $"pedido {maskedOrderCode}, evento {filter.EventId?.Value.ToString() ?? "TODOS"}, canal {filter.Channel?.Value.ToString() ?? "TODOS"}, período {period}";
     }
 }

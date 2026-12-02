@@ -21,11 +21,8 @@ public interface ISalesRepository
     Task<IReadOnlyList<DailySalesModel>> GetDailySalesAsync(Guid eventId, DateTime fromUtc, DateTime beforeUtc, string timeZone, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Itens dos pedidos pagos da produtora, do pagamento mais recente ao mais antigo, com o filtro aplicado (REQ17, RN1, RN3, RN5).
-    /// Uma linha por item do pedido.
+    /// Itens dos pedidos pagos da produtora, do pagamento mais recente ao mais antigo, com o filtro aplicado (REQ17, RN1, RN3, RN5, RN8).
+    /// Uma linha por item do pedido. Sem contagem total (RN9).
     /// </summary>
     Task<IReadOnlyList<SalesOrderRowModel>> ListOrdersByProducerAsync(Guid producerId, SalesOrderFilterModel filter, int offset, int pageSize, CancellationToken cancellationToken = default);
-
-    /// <summary>Total de itens que casam com o filtro, para a paginação da lista de vendas do produtor (REQ17).</summary>
-    Task<int> CountOrdersByProducerAsync(Guid producerId, SalesOrderFilterModel filter, CancellationToken cancellationToken = default);
 }

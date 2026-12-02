@@ -53,4 +53,24 @@ public readonly struct OrderCodeValueObject
 
         return new OrderCodeValueObject(isValid: true, code: normalized, methodResult: MethodResult.Success());
     }
+
+    /// <summary>
+    /// Prefixo do código para filtro (REQ17, RN4): de 1 a 10 caracteres do alfabeto, em qualquer caixa e sem espaços nas pontas.
+    /// O valor guardado é o prefixo em maiúsculas; não é um código completo.
+    /// </summary>
+    public static OrderCodeValueObject BuildPrefix(string? prefix)
+    {
+        var normalized = prefix?.Trim().ToUpperInvariant();
+
+        if (string.IsNullOrEmpty(normalized)
+            || normalized.Length > PREFIX.Length + RANDOM_PART_LENGTH
+            || normalized.Any(character => !ALPHABET.Contains(character)))
+        {
+            var notification = Notification.Error(ORDER_CODE_INVALID_NOTIFICATION_CODE, ORDER_CODE_INVALID_NOTIFICATION_MESSAGE);
+
+            return new OrderCodeValueObject(isValid: false, methodResult: MethodResult.Error([notification]));
+        }
+
+        return new OrderCodeValueObject(isValid: true, code: normalized, methodResult: MethodResult.Success());
+    }
 }

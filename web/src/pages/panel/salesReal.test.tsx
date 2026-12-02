@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -13,6 +13,7 @@ const LOGGED_IN: Partial<ProducerSession> = { name: "Maré Cultural", slug: "mar
 const SALES_PATH = /\/producers\/mare-cultural\/sales\/orders$/;
 const EVENTS_PATH = /\/producers\/mare-cultural\/events$/;
 const REFRESH_PATH = /\/api\/v1\/producers\/sessions\/refresh$/;
+const PAGE_SIZE = 20;
 
 function order(overrides: Partial<ProducerSalesOrder> = {}): ProducerSalesOrder {
   return {
@@ -23,29 +24,35 @@ function order(overrides: Partial<ProducerSalesOrder> = {}): ProducerSalesOrder 
   };
 }
 
+/** N pedidos com código `prefixo + índice`, para encher uma página cheia. */
+function orders(count: number, prefix: string): ProducerSalesOrder[] {
+  return Array.from({ length: count }, (_, index) => order({ orderCode: `${prefix}${index}` }));
+}
+
 function jsonResponse(status: number, body: unknown, headers: Record<string, string> = {}) {
   return new Response(body === undefined ? null : JSON.stringify(body), { status, headers: { "Content-Type": "application/json", ...headers } });
 }
 
-function pageHeaders(current: number, pages: number, total: number) {
-  return { "X-Current-Page": String(current), "X-Page-Size": "20", "X-Current-Items": "1", "X-Total-Items": String(total), "X-Total-Pages": String(pages) };
+/** Metadados de paginação só pelos headers `X-*` (sem total de itens nem de páginas, RN9). */
+function pageHeaders(currentItems: number, currentPage = 1) {
+  return { "X-Current-Page": String(currentPage), "X-Page-Size": String(PAGE_SIZE), "X-Current-Items": String(currentItems) };
 }
 
-type Handler = { method: string; path: RegExp; reply: () => Response | Promise<Response> };
+type Handler = { method: string; path: RegExp; reply: (url: URL) => Response | Promise<Response> };
 
 /** `fetch` simulado por método e rota (a tela carrega vendas e eventos em paralelo). */
 function routeFetch(handlers: Handler[]) {
   const fetchMock = vi.fn(async (url: string, init: RequestInit) => {
-    const { pathname, search } = new URL(url);
-    const handler = handlers.find((item) => item.method === (init.method ?? "GET") && item.path.test(pathname));
-    if (!handler) throw new Error(`Rota não simulada: ${init.method} ${pathname}${search}`);
-    return handler.reply();
+    const parsed = new URL(url);
+    const handler = handlers.find((item) => item.method === (init.method ?? "GET") && item.path.test(parsed.pathname));
+    if (!handler) throw new Error(`Rota não simulada: ${init.method} ${parsed.pathname}${parsed.search}`);
+    return handler.reply(parsed);
   });
   vi.stubGlobal("fetch", fetchMock);
   return fetchMock;
 }
 
-/** Chamadas de vendas (GET) com a URL já decodificada. */
+/** Chamadas de vendas (GET) com a URL já lida. */
 function salesCalls(fetchMock: ReturnType<typeof routeFetch>) {
   return fetchMock.mock.calls
     .map(([url, init]) => ({ url: new URL(url as string), init: init as RequestInit }))
@@ -89,37 +96,37 @@ afterEach(() => {
 });
 
 describe("vendas na API: filtros na URL", () => {
-  it("lê pedido, evento, canal e página da URL e os envia à API com paginação", async () => {
+  it("lê pedido, evento, canal e período da URL e os envia à API, sempre na página 1", async () => {
     const fetchMock = routeFetch([
       eventsHandler,
-      { method: "GET", path: SALES_PATH, reply: () => jsonResponse(200, [order()], pageHeaders(2, 3, 45)) },
+      { method: "GET", path: SALES_PATH, reply: () => jsonResponse(200, [order()], pageHeaders(1)) },
     ]);
 
-    renderAt("/painel/vendas?pedido=NX7K&evento=0b6e&canal=HUB&pagina=2");
+    renderAt("/painel/vendas?pedido=NX7K&evento=0b6e&canal=HUB&dataInicio=2027-01-01&dataFim=2027-01-31");
 
     await screen.findByText("NX7K2QH9MP");
     const [call] = salesCalls(fetchMock);
     expect(call.url.searchParams.get("orderCode")).toBe("NX7K");
     expect(call.url.searchParams.get("eventId")).toBe("0b6e");
     expect(call.url.searchParams.get("channel")).toBe("HUB");
-    expect(call.url.searchParams.get("page")).toBe("2");
-    expect(call.url.searchParams.get("pageSize")).toBe("20");
+    expect(call.url.searchParams.get("dataInicio")).toBe("2027-01-01");
+    expect(call.url.searchParams.get("dataFim")).toBe("2027-01-31");
+    expect(call.url.searchParams.get("page")).toBe("1");
+    expect(call.url.searchParams.get("pageSize")).toBe(String(PAGE_SIZE));
   });
 
-  it("ignora canal desconhecido e página inválida da URL", async () => {
-    const fetchMock = routeFetch([eventsHandler, { method: "GET", path: SALES_PATH, reply: () => jsonResponse(200, [order()], pageHeaders(1, 1, 1)) }]);
+  it("ignora canal desconhecido da URL", async () => {
+    const fetchMock = routeFetch([eventsHandler, { method: "GET", path: SALES_PATH, reply: () => jsonResponse(200, [order()], pageHeaders(1)) }]);
 
-    renderAt("/painel/vendas?canal=XPTO&pagina=-4");
+    renderAt("/painel/vendas?canal=XPTO");
 
     await screen.findByText("NX7K2QH9MP");
-    const [call] = salesCalls(fetchMock);
-    expect(call.url.searchParams.has("channel")).toBe(false);
-    expect(call.url.searchParams.get("page")).toBe("1");
+    expect(salesCalls(fetchMock)[0].url.searchParams.has("channel")).toBe(false);
   });
 
-  it("busca pelo número do pedido e reflete na URL, preservando o modo real", async () => {
+  it("busca pelo número do pedido e reflete na URL, sem parâmetro de página", async () => {
     const user = userEvent.setup();
-    routeFetch([eventsHandler, { method: "GET", path: SALES_PATH, reply: () => jsonResponse(200, [order()], pageHeaders(1, 1, 1)) }]);
+    routeFetch([eventsHandler, { method: "GET", path: SALES_PATH, reply: () => jsonResponse(200, [order()], pageHeaders(1)) }]);
 
     renderAt("/painel/vendas");
     await screen.findByText("NX7K2QH9MP");
@@ -130,21 +137,20 @@ describe("vendas na API: filtros na URL", () => {
     expect(location()).not.toContain("pagina=");
   });
 
-  it("filtro de canal reflete na URL e volta à página 1", async () => {
+  it("filtro de canal reflete na URL e limpa a lista", async () => {
     const user = userEvent.setup();
-    routeFetch([eventsHandler, { method: "GET", path: SALES_PATH, reply: () => jsonResponse(200, [order()], pageHeaders(2, 3, 45)) }]);
+    routeFetch([eventsHandler, { method: "GET", path: SALES_PATH, reply: () => jsonResponse(200, [order()], pageHeaders(1)) }]);
 
-    renderAt("/painel/vendas?pagina=2");
+    renderAt("/painel/vendas");
     await screen.findByText("NX7K2QH9MP");
     await user.selectOptions(screen.getByLabelText("Canal"), "AFFILIATE");
 
     await waitFor(() => expect(location()).toContain("canal=AFFILIATE"));
-    expect(location()).not.toContain("pagina=");
   });
 
   it("filtro de evento usa a lista de eventos da produtora", async () => {
     const user = userEvent.setup();
-    routeFetch([eventsHandler, { method: "GET", path: SALES_PATH, reply: () => jsonResponse(200, [order()], pageHeaders(1, 1, 1)) }]);
+    routeFetch([eventsHandler, { method: "GET", path: SALES_PATH, reply: () => jsonResponse(200, [order()], pageHeaders(1)) }]);
 
     renderAt("/painel/vendas");
     await screen.findByText("NX7K2QH9MP");
@@ -152,53 +158,147 @@ describe("vendas na API: filtros na URL", () => {
 
     await waitFor(() => expect(location()).toContain("evento=0b6e"));
   });
+
+  it("Data inicial e Data final gravam dataInicio e dataFim na URL", async () => {
+    routeFetch([eventsHandler, { method: "GET", path: SALES_PATH, reply: () => jsonResponse(200, [order()], pageHeaders(1)) }]);
+
+    renderAt("/painel/vendas");
+    await screen.findByText("NX7K2QH9MP");
+    fireEvent.change(screen.getByLabelText("Data inicial"), { target: { value: "2027-01-01" } });
+    fireEvent.change(screen.getByLabelText("Data final"), { target: { value: "2027-01-31" } });
+
+    await waitFor(() => expect(location()).toContain("dataInicio=2027-01-01"));
+    expect(location()).toContain("dataFim=2027-01-31");
+  });
+
+  it("mudar um filtro volta à primeira página e limpa a lista anterior", async () => {
+    const user = userEvent.setup();
+    const fetchMock = routeFetch([
+      eventsHandler,
+      {
+        method: "GET",
+        path: SALES_PATH,
+        reply: (url) => {
+          if (url.searchParams.get("channel") === "STORE") return jsonResponse(200, [order({ orderCode: "STORE01" })], pageHeaders(1));
+          if (url.searchParams.get("page") === "2") return jsonResponse(200, [order({ orderCode: "PAGINA2" })], pageHeaders(1, 2));
+          return jsonResponse(200, orders(PAGE_SIZE, "P"), pageHeaders(PAGE_SIZE));
+        },
+      },
+    ]);
+
+    renderAt("/painel/vendas");
+    await user.click(await screen.findByRole("button", { name: "Carregar mais" }));
+    await screen.findByText("PAGINA2");
+
+    await user.selectOptions(screen.getByLabelText("Canal"), "STORE");
+
+    expect(await screen.findByText("STORE01")).toBeInTheDocument();
+    expect(screen.queryByText("PAGINA2")).not.toBeInTheDocument();
+    expect(screen.queryByText("P0")).not.toBeInTheDocument();
+    const last = salesCalls(fetchMock).at(-1);
+    expect(last?.url.searchParams.get("page")).toBe("1");
+    expect(last?.url.searchParams.get("channel")).toBe("STORE");
+  });
 });
 
-describe("vendas na API: paginação pelos headers X-*", () => {
-  it("mostra página e total dos headers, não do body", async () => {
-    routeFetch([eventsHandler, { method: "GET", path: SALES_PATH, reply: () => jsonResponse(200, [order()], pageHeaders(2, 3, 45)) }]);
-
-    renderAt("/painel/vendas?pagina=2");
-
-    expect(await screen.findByText(/Página 2 de 3/)).toBeInTheDocument();
-    expect(screen.getByText(/45 pedidos/)).toBeInTheDocument();
-  });
-
-  it("Anterior fica desabilitado na primeira página e Próxima na última", async () => {
-    routeFetch([eventsHandler, { method: "GET", path: SALES_PATH, reply: () => jsonResponse(200, [order()], pageHeaders(1, 1, 1)) }]);
+describe("vendas na API: rolagem infinita", () => {
+  it("não mostra total de itens nem de páginas", async () => {
+    routeFetch([eventsHandler, { method: "GET", path: SALES_PATH, reply: () => jsonResponse(200, [order()], pageHeaders(1)) }]);
 
     renderAt("/painel/vendas");
 
     await screen.findByText("NX7K2QH9MP");
-    expect(screen.getByRole("button", { name: "Anterior" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Próxima" })).toBeDisabled();
+    expect(screen.queryByText(/Página/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/\d+ pedidos/)).not.toBeInTheDocument();
   });
 
-  it("Próxima leva à página seguinte; Anterior da página 2 tira o parâmetro da URL", async () => {
+  it("Carregar mais pede a próxima página e acrescenta os itens à lista", async () => {
     const user = userEvent.setup();
-    routeFetch([eventsHandler, { method: "GET", path: SALES_PATH, reply: () => jsonResponse(200, [order()], pageHeaders(1, 3, 45)) }]);
+    const fetchMock = routeFetch([
+      eventsHandler,
+      {
+        method: "GET",
+        path: SALES_PATH,
+        reply: (url) => (url.searchParams.get("page") === "2"
+          ? jsonResponse(200, orders(3, "Q"), pageHeaders(3, 2))
+          : jsonResponse(200, orders(PAGE_SIZE, "P"), pageHeaders(PAGE_SIZE))),
+      },
+    ]);
 
     renderAt("/painel/vendas");
-    await screen.findByText("NX7K2QH9MP");
-    await user.click(screen.getByRole("button", { name: "Próxima" }));
-    await waitFor(() => expect(location()).toContain("pagina=2"));
+    await user.click(await screen.findByRole("button", { name: "Carregar mais" }));
+
+    expect(await screen.findByText("Q0")).toBeInTheDocument();
+    expect(screen.getByText("P0")).toBeInTheDocument();
+    expect(screen.getAllByRole("row")).toHaveLength(1 + PAGE_SIZE + 3);
+    // X-Current-Items (3) menor que X-Page-Size (20): acabou, o botão some.
+    expect(screen.queryByRole("button", { name: "Carregar mais" })).not.toBeInTheDocument();
+    expect(salesCalls(fetchMock)).toHaveLength(2);
   });
 
-  it("Anterior volta à página 1 sem pagina na URL", async () => {
+  it("o fim da lista chega quando X-Current-Items é menor que X-Page-Size, sem pedir outra página", async () => {
+    const fetchMock = routeFetch([eventsHandler, { method: "GET", path: SALES_PATH, reply: () => jsonResponse(200, [order()], pageHeaders(1)) }]);
+
+    renderAt("/painel/vendas");
+
+    await screen.findByText("NX7K2QH9MP");
+    expect(screen.queryByRole("button", { name: "Carregar mais" })).not.toBeInTheDocument();
+    expect(salesCalls(fetchMock)).toHaveLength(1);
+  });
+
+  it("página cheia pede a próxima ao chegar perto do fim (IntersectionObserver)", async () => {
+    let onIntersect: IntersectionObserverCallback | undefined;
+    class FakeIntersectionObserver {
+      constructor(callback: IntersectionObserverCallback) { onIntersect = callback; }
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+      takeRecords() { return []; }
+    }
+    vi.stubGlobal("IntersectionObserver", FakeIntersectionObserver);
+    const fetchMock = routeFetch([
+      eventsHandler,
+      {
+        method: "GET",
+        path: SALES_PATH,
+        reply: (url) => (url.searchParams.get("page") === "2"
+          ? jsonResponse(200, orders(1, "Z"), pageHeaders(1, 2))
+          : jsonResponse(200, orders(PAGE_SIZE, "P"), pageHeaders(PAGE_SIZE))),
+      },
+    ]);
+
+    renderAt("/painel/vendas");
+    await screen.findByText("P0");
+    act(() => onIntersect?.([{ isIntersecting: true } as IntersectionObserverEntry], {} as IntersectionObserver));
+
+    expect(await screen.findByText("Z0")).toBeInTheDocument();
+    expect(salesCalls(fetchMock).map((call) => call.url.searchParams.get("page"))).toEqual(["1", "2"]);
+  });
+
+  it("falha ao carregar a próxima página mantém os itens e mostra o erro em role=alert", async () => {
     const user = userEvent.setup();
-    routeFetch([eventsHandler, { method: "GET", path: SALES_PATH, reply: () => jsonResponse(200, [order()], pageHeaders(2, 3, 45)) }]);
+    routeFetch([
+      eventsHandler,
+      {
+        method: "GET",
+        path: SALES_PATH,
+        reply: (url) => (url.searchParams.get("page") === "2"
+          ? jsonResponse(500, undefined)
+          : jsonResponse(200, orders(PAGE_SIZE, "P"), pageHeaders(PAGE_SIZE))),
+      },
+    ]);
 
-    renderAt("/painel/vendas?pagina=2");
-    await screen.findByText(/Página 2 de 3/);
-    await user.click(screen.getByRole("button", { name: "Anterior" }));
+    renderAt("/painel/vendas");
+    await user.click(await screen.findByRole("button", { name: "Carregar mais" }));
 
-    await waitFor(() => expect(location()).not.toContain("pagina="));
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    expect(screen.getByText("P0")).toBeInTheDocument();
   });
 });
 
 describe("vendas na API: valores e recusas", () => {
   it("mostra valor unitário, total, comprador e data do pedido", async () => {
-    routeFetch([eventsHandler, { method: "GET", path: SALES_PATH, reply: () => jsonResponse(200, [order()], pageHeaders(1, 1, 1)) }]);
+    routeFetch([eventsHandler, { method: "GET", path: SALES_PATH, reply: () => jsonResponse(200, [order()], pageHeaders(1)) }]);
 
     renderAt("/painel/vendas");
 
@@ -207,6 +307,27 @@ describe("vendas na API: valores e recusas", () => {
     expect(within(row).getByText("marina@exemplo.com")).toBeInTheDocument();
     expect(within(row).getByText("R$ 130,00")).toBeInTheDocument();
     expect(within(row).getByText("R$ 390,00")).toBeInTheDocument();
+  });
+
+  it("período invertido: a 400 da API (SALES_ORDER_FILTER_INVALID) aparece em role=alert", async () => {
+    const fetchMock = routeFetch([eventsHandler, {
+      method: "GET",
+      path: SALES_PATH,
+      reply: (url) => {
+        const inicio = url.searchParams.get("dataInicio") ?? "";
+        const fim = url.searchParams.get("dataFim") ?? "";
+        if (inicio && fim && inicio > fim) {
+          return jsonResponse(400, [{ code: "SALES_ORDER_FILTER_INVALID_NOTIFICATION_CODE", message: "A data inicial não pode ser depois da data final." }]);
+        }
+        return jsonResponse(200, [order()], pageHeaders(1));
+      },
+    }]);
+
+    renderAt("/painel/vendas?dataInicio=2027-02-01&dataFim=2027-01-01");
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("A data inicial não pode ser depois da data final.");
+    expect(salesCalls(fetchMock)[0].url.searchParams.get("dataInicio")).toBe("2027-02-01");
+    expect(screen.queryByText("NX7K2QH9MP")).not.toBeInTheDocument();
   });
 
   it("400 com o código de filtro inválido aparece em role=alert", async () => {
@@ -238,7 +359,7 @@ describe("vendas na API: valores e recusas", () => {
         path: SALES_PATH,
         reply: () => {
           salesAttempts += 1;
-          return salesAttempts === 1 ? new Response(null, { status: 401 }) : jsonResponse(200, [order()], pageHeaders(1, 2, 25));
+          return salesAttempts === 1 ? new Response(null, { status: 401 }) : jsonResponse(200, [order()], pageHeaders(1));
         },
       },
       {
@@ -254,7 +375,7 @@ describe("vendas na API: valores e recusas", () => {
 
     renderAt("/painel/vendas");
 
-    expect(await screen.findByText(/25 pedidos/)).toBeInTheDocument();
+    expect(await screen.findByText("NX7K2QH9MP")).toBeInTheDocument();
     expect(salesAttempts).toBe(2);
     const sales = salesCalls(fetchMock);
     expect(sales).toHaveLength(2);
@@ -264,7 +385,7 @@ describe("vendas na API: valores e recusas", () => {
 
 describe("vendas na API: estados", () => {
   it("sem pedidos e sem filtro, mostra o estado vazio inicial", async () => {
-    routeFetch([eventsHandler, { method: "GET", path: SALES_PATH, reply: () => jsonResponse(200, [], pageHeaders(1, 1, 0)) }]);
+    routeFetch([eventsHandler, { method: "GET", path: SALES_PATH, reply: () => jsonResponse(200, [], pageHeaders(0)) }]);
 
     renderAt("/painel/vendas");
 
@@ -272,7 +393,7 @@ describe("vendas na API: estados", () => {
   });
 
   it("com filtro e sem pedidos, mostra Nada encontrado", async () => {
-    routeFetch([eventsHandler, { method: "GET", path: SALES_PATH, reply: () => jsonResponse(200, [], pageHeaders(1, 1, 0)) }]);
+    routeFetch([eventsHandler, { method: "GET", path: SALES_PATH, reply: () => jsonResponse(200, [], pageHeaders(0)) }]);
 
     renderAt("/painel/vendas?pedido=ZZZZ");
 

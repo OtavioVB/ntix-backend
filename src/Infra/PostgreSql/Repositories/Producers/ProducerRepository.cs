@@ -1,3 +1,4 @@
+using Infra.PostgreSql.Base.Connection.Interfaces;
 using Infra.PostgreSql.Base.UnitOfWork;
 using Infra.PostgreSql.Repositories.Producers.Enums;
 using Infra.PostgreSql.Repositories.Producers.Interfaces;
@@ -56,10 +57,12 @@ public sealed class ProducerRepository : IProducerRepository
     private static readonly ActivitySource ACTIVITY_SOURCE = new("Ntix.PostgreSql");
 
     private readonly PostgreSqlUnitOfWork _unitOfWork;
+    private readonly IReadConnectionFactory _readConnections;
 
-    public ProducerRepository(PostgreSqlUnitOfWork unitOfWork)
+    public ProducerRepository(PostgreSqlUnitOfWork unitOfWork, IReadConnectionFactory readConnections)
     {
         _unitOfWork = unitOfWork;
+        _readConnections = readConnections;
     }
 
     // Span manual: nunca registra parâmetros nem a mensagem da PostgresException, que traz o valor duplicado.
@@ -96,6 +99,18 @@ public sealed class ProducerRepository : IProducerRepository
         using var activity = StartDatabaseActivity(nameof(GetIdBySlugAsync), "producers.producer");
 
         await using var command = _unitOfWork.CreateCommand(SELECT_ID_BY_SLUG_SQL);
+
+        command.Parameters.Add("@slug", NpgsqlDbType.Varchar, SLUG_MAX_LENGTH).Value = slug;
+
+        return await command.ExecuteScalarAsync(cancellationToken) as Guid?;
+    }
+
+    public async Task<Guid?> GetIdBySlugForReadAsync(string slug, CancellationToken cancellationToken = default)
+    {
+        using var activity = StartDatabaseActivity(nameof(GetIdBySlugForReadAsync), "producers.producer");
+
+        await using var connection = await _readConnections.OpenAsync(cancellationToken);
+        await using var command = new NpgsqlCommand(SELECT_ID_BY_SLUG_SQL, connection);
 
         command.Parameters.Add("@slug", NpgsqlDbType.Varchar, SLUG_MAX_LENGTH).Value = slug;
 

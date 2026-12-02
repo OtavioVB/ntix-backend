@@ -1,9 +1,11 @@
+using Infra.PostgreSql.Base.Connection.Interfaces;
 using Infra.PostgreSql.Base.UnitOfWork;
 using Infra.PostgreSql.Repositories.Orders.Interfaces;
 using Infra.PostgreSql.Repositories.Orders.Models;
 using Npgsql;
 using NpgsqlTypes;
 using System.Diagnostics;
+using System.Text;
 
 namespace Infra.PostgreSql.Repositories.Orders;
 
@@ -70,42 +72,15 @@ public sealed class SalesRepository : ISalesRepository
         ORDER BY day;
         """;
 
-    // REQ17: itens de pedido pago (RN3) do produtor (RN1). A junção com o pedido vem antes do WHERE; os fragmentos de filtro entram só se informados.
-    private const string SALES_ORDER_FROM_SQL = """
-        FROM orders.sale_entry AS se
-        JOIN orders.orders AS o ON o.id_order = se.id_order
-        """;
-
-    private const string SALES_ORDER_WHERE_SQL = """
-        WHERE se.id_producer = @id_producer AND o.status = 'PAID'
-        """;
-
-    private const string FILTER_EVENT_SQL = " AND se.id_event = @id_event";
-    private const string FILTER_CHANNEL_SQL = " AND o.sales_channel = @sales_channel";
-    private const string FILTER_ORDER_CODE_SQL = " AND o.code LIKE @order_code_prefix";
-
-    private const string SELECT_SALES_ORDERS_SQL = """
-        SELECT o.code, se.paid_at, o.sales_channel, c.full_name, c.email, e.id_event, e.title, oi.batch_name, se.quantity, se.unit_price
-        """;
-
-    private const string JOIN_SALES_ORDER_DETAILS_SQL = """
-        JOIN orders.order_item AS oi ON oi.id_order_item = se.id_order_item
-        JOIN customers.customer AS c ON c.id_customer = o.id_customer
-        JOIN events.event AS e ON e.id_event = se.id_event
-        """;
-
-    // RN5: paid_at decrescente, desempate pelo código e pelo item. Sem intervalo de datas no contrato, não há poda de partição: o índice (id_producer, paid_at desc) atende a ordenação.
-    private const string ORDER_BY_SALES_ORDERS_SQL = " ORDER BY se.paid_at DESC, o.code DESC, se.id_order_item DESC LIMIT @page_size OFFSET @offset;";
-
-    private const string COUNT_SALES_ORDERS_SQL = "SELECT COUNT(*)::int ";
-
     private static readonly ActivitySource ACTIVITY_SOURCE = new("Ntix.PostgreSql");
 
     private readonly PostgreSqlUnitOfWork _unitOfWork;
+    private readonly IReadConnectionFactory _readConnections;
 
-    public SalesRepository(PostgreSqlUnitOfWork unitOfWork)
+    public SalesRepository(PostgreSqlUnitOfWork unitOfWork, IReadConnectionFactory readConnections)
     {
         _unitOfWork = unitOfWork;
+        _readConnections = readConnections;
     }
 
     // Span manual, sem valores de parâmetros.
@@ -259,15 +234,58 @@ public sealed class SalesRepository : ISalesRepository
     {
         using var activity = StartDatabaseActivity(nameof(ListOrdersByProducerAsync), "orders.sale_entry");
 
-        // Os blocos de texto não terminam com espaço (a quebra antes do """ de fechamento não entra no literal): o espaço entra na montagem.
-        var sql = SELECT_SALES_ORDERS_SQL + " " + SALES_ORDER_FROM_SQL + " " + JOIN_SALES_ORDER_DETAILS_SQL + " " + SALES_ORDER_WHERE_SQL + BuildFilterSql(filter) + ORDER_BY_SALES_ORDERS_SQL;
+        // Itens de pedido pago (RN3) do produtor (RN1). Cada filtro entra no SQL e como parâmetro só se informado; o valor nunca vai no texto.
+        // A ordenação (RN5) segue o índice (id_producer, paid_at desc). O filtro de data em paid_at poda as partições (RN8).
+        var sql = new StringBuilder("""
+            SELECT o.code, se.paid_at, o.sales_channel, c.full_name, c.email, e.id_event, e.title, oi.batch_name, se.quantity, se.unit_price
+            FROM orders.sale_entry AS se
+            JOIN orders.orders AS o ON o.id_order = se.id_order
+            JOIN orders.order_item AS oi ON oi.id_order_item = se.id_order_item
+            JOIN customers.customer AS c ON c.id_customer = o.id_customer
+            JOIN events.event AS e ON e.id_event = se.id_event
+            WHERE se.id_producer = @id_producer AND o.status = 'PAID'
+            """);
 
-        await using var command = _unitOfWork.CreateCommand(sql);
+        if (filter.EventId is not null)
+            sql.Append(" AND se.id_event = @id_event");
+
+        if (filter.SalesChannel is not null)
+            sql.Append(" AND o.sales_channel = @sales_channel");
+
+        if (filter.OrderCodePrefix is not null)
+            sql.Append(" AND o.code LIKE @order_code_prefix");
+
+        if (filter.PaidFromUtc is not null)
+            sql.Append(" AND se.paid_at >= @paid_from");
+
+        if (filter.PaidBeforeUtc is not null)
+            sql.Append(" AND se.paid_at < @paid_before");
+
+        // RN5: paid_at decrescente, desempate pelo código do pedido e pelo item.
+        sql.Append(" ORDER BY se.paid_at DESC, o.code DESC, se.id_order_item DESC LIMIT @page_size OFFSET @offset;");
+
+        // Leitura sem transação: a conexão é própria desta consulta.
+        await using var connection = await _readConnections.OpenAsync(cancellationToken);
+        await using var command = new NpgsqlCommand(sql.ToString(), connection);
 
         command.Parameters.Add("@id_producer", NpgsqlDbType.Uuid).Value = producerId;
         command.Parameters.Add("@page_size", NpgsqlDbType.Integer).Value = pageSize;
         command.Parameters.Add("@offset", NpgsqlDbType.Integer).Value = offset;
-        AddFilterParameters(command, filter);
+
+        if (filter.EventId is not null)
+            command.Parameters.Add("@id_event", NpgsqlDbType.Uuid).Value = filter.EventId.Value;
+
+        if (filter.SalesChannel is not null)
+            command.Parameters.Add("@sales_channel", NpgsqlDbType.Varchar).Value = filter.SalesChannel;
+
+        if (filter.OrderCodePrefix is not null)
+            command.Parameters.Add("@order_code_prefix", NpgsqlDbType.Text).Value = filter.OrderCodePrefix + "%";
+
+        if (filter.PaidFromUtc is not null)
+            command.Parameters.Add("@paid_from", NpgsqlDbType.TimestampTz).Value = DateTime.SpecifyKind(filter.PaidFromUtc.Value, DateTimeKind.Utc);
+
+        if (filter.PaidBeforeUtc is not null)
+            command.Parameters.Add("@paid_before", NpgsqlDbType.TimestampTz).Value = DateTime.SpecifyKind(filter.PaidBeforeUtc.Value, DateTimeKind.Utc);
 
         var items = new List<SalesOrderRowModel>();
 
@@ -289,48 +307,5 @@ public sealed class SalesRepository : ISalesRepository
         }
 
         return items;
-    }
-
-    public async Task<int> CountOrdersByProducerAsync(Guid producerId, SalesOrderFilterModel filter, CancellationToken cancellationToken = default)
-    {
-        using var activity = StartDatabaseActivity(nameof(CountOrdersByProducerAsync), "orders.sale_entry");
-
-        var sql = COUNT_SALES_ORDERS_SQL + SALES_ORDER_FROM_SQL + " " + SALES_ORDER_WHERE_SQL + BuildFilterSql(filter) + ";";
-
-        await using var command = _unitOfWork.CreateCommand(sql);
-
-        command.Parameters.Add("@id_producer", NpgsqlDbType.Uuid).Value = producerId;
-        AddFilterParameters(command, filter);
-
-        return (int)(await command.ExecuteScalarAsync(cancellationToken) ?? 0);
-    }
-
-    // Só entra no SQL o fragmento do filtro informado; os valores vão sempre como parâmetro.
-    private static string BuildFilterSql(SalesOrderFilterModel filter)
-    {
-        var sql = string.Empty;
-
-        if (filter.EventId is not null)
-            sql += FILTER_EVENT_SQL;
-
-        if (filter.SalesChannel is not null)
-            sql += FILTER_CHANNEL_SQL;
-
-        if (filter.OrderCodePrefix is not null)
-            sql += FILTER_ORDER_CODE_SQL;
-
-        return sql;
-    }
-
-    private static void AddFilterParameters(NpgsqlCommand command, SalesOrderFilterModel filter)
-    {
-        if (filter.EventId is not null)
-            command.Parameters.Add("@id_event", NpgsqlDbType.Uuid).Value = filter.EventId.Value;
-
-        if (filter.SalesChannel is not null)
-            command.Parameters.Add("@sales_channel", NpgsqlDbType.Varchar).Value = filter.SalesChannel;
-
-        if (filter.OrderCodePrefix is not null)
-            command.Parameters.Add("@order_code_prefix", NpgsqlDbType.Text).Value = filter.OrderCodePrefix + "%";
     }
 }

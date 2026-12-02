@@ -9,6 +9,7 @@ using Domain.ValueObjects;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using NSubstitute;
+using System.Collections;
 using System.Security.Claims;
 using UnitTests.Support;
 using WebApi.Authentication;
@@ -16,7 +17,7 @@ using WebApi.Controllers;
 
 namespace UnitTests.Controllers;
 
-/// <summary>Tradução da listagem de vendas do produtor (REQ17) para o HTTP: status e os cinco headers X-* de paginação.</summary>
+/// <summary>Tradução da listagem de vendas do produtor (REQ17) para o HTTP: status, headers de paginação sem total e Cache-Control de dado pessoal.</summary>
 public sealed class ProducerSalesV1ControllerTests
 {
     private const int CLIENT_CLOSED_REQUEST = 499;
@@ -52,17 +53,17 @@ public sealed class ProducerSalesV1ControllerTests
             _ => null,
         };
 
-    private Task<IActionResult> ListAsync(string? orderCode = null, string? eventId = null, string? channel = null, int? page = null, int? pageSize = null)
+    private Task<IActionResult> ListAsync(string? orderCode = null, string? channel = null, string? dataInicio = null, string? dataFim = null, int? page = null, int? pageSize = null)
         => _controller.GetProducerSalesOrdersAsync(
-            _useCase, ProducerSessionTestData.PRODUCER_SLUG, orderCode, eventId, channel, page, pageSize,
+            _useCase, ProducerSessionTestData.PRODUCER_SLUG, orderCode, null, channel, dataInicio, dataFim, page, pageSize,
             ProducerSessionTestData.CORRELATION_ID, ProducerSessionTestData.ORIGIN_SERVICE, ProducerSessionTestData.REQUESTED_AT);
 
     [Fact]
-    public async Task Given_ServedPage_When_Listing_Should_RespondOkWithTheFiveHeaders()
+    public async Task Given_ServedPage_When_Listing_Should_RespondOkWithThePaginationHeaders()
     {
-        // Arrange: página 2 de 10, com 25 vendas no total (3 páginas).
+        // Arrange: página 2 de 10, sem total de itens nem de páginas.
         _useCase.ExecuteAsync(Arg.Any<GetProducerSalesOrdersUseCaseInput>(), Arg.Any<AuditableInfoValueObject>(), Arg.Any<CancellationToken>())
-            .Returns(MethodResult<ProducerSalesOrdersPageOutput>.Success(new ProducerSalesOrdersPageOutput([], 2, 10, 25)));
+            .Returns(MethodResult<ProducerSalesOrdersPageOutput>.Success(new ProducerSalesOrdersPageOutput([], PageValueObject.Build(2, 10))));
 
         // Act
         var result = await ListAsync(page: 2, pageSize: 10);
@@ -73,15 +74,42 @@ public sealed class ProducerSalesV1ControllerTests
         Assert.Equal("2", headers["X-Current-Page"].ToString());
         Assert.Equal("10", headers["X-Page-Size"].ToString());
         Assert.Equal("0", headers["X-Current-Items"].ToString());
-        Assert.Equal("25", headers["X-Total-Items"].ToString());
-        Assert.Equal("3", headers["X-Total-Pages"].ToString());
+    }
+
+    [Fact]
+    public async Task Given_ServedPage_When_Listing_Should_NotExposeTotals()
+    {
+        // Arrange
+        _useCase.ExecuteAsync(Arg.Any<GetProducerSalesOrdersUseCaseInput>(), Arg.Any<AuditableInfoValueObject>(), Arg.Any<CancellationToken>())
+            .Returns(MethodResult<ProducerSalesOrdersPageOutput>.Success(new ProducerSalesOrdersPageOutput([], PageValueObject.Build(null, null))));
+
+        // Act
+        await ListAsync();
+
+        // Assert (RN9): sem X-Total-Items nem X-Total-Pages
+        Assert.False(_httpContext.Response.Headers.ContainsKey("X-Total-Items"));
+        Assert.False(_httpContext.Response.Headers.ContainsKey("X-Total-Pages"));
+    }
+
+    [Fact]
+    public async Task Given_ServedPage_When_Listing_Should_SetNoStoreCacheControl()
+    {
+        // Arrange: traz nome e e-mail do comprador.
+        _useCase.ExecuteAsync(Arg.Any<GetProducerSalesOrdersUseCaseInput>(), Arg.Any<AuditableInfoValueObject>(), Arg.Any<CancellationToken>())
+            .Returns(MethodResult<ProducerSalesOrdersPageOutput>.Success(new ProducerSalesOrdersPageOutput([], PageValueObject.Build(null, null))));
+
+        // Act
+        await ListAsync();
+
+        // Assert
+        Assert.Equal("no-store", _httpContext.Response.Headers["Cache-Control"].ToString());
     }
 
     [Fact]
     public async Task Given_ServedPage_When_Listing_Should_ReturnOnlyTheItemsAsBody()
     {
         // Arrange
-        var output = new ProducerSalesOrdersPageOutput([], 1, 20, 0);
+        var output = new ProducerSalesOrdersPageOutput([], PageValueObject.Build(null, null));
         _useCase.ExecuteAsync(Arg.Any<GetProducerSalesOrdersUseCaseInput>(), Arg.Any<AuditableInfoValueObject>(), Arg.Any<CancellationToken>())
             .Returns(MethodResult<ProducerSalesOrdersPageOutput>.Success(output));
 
@@ -89,11 +117,11 @@ public sealed class ProducerSalesV1ControllerTests
         var result = Assert.IsType<OkObjectResult>(await ListAsync());
 
         // Assert (contrato: body é só o array de itens)
-        Assert.Empty(Assert.IsAssignableFrom<IEnumerable<object>>(result.Value));
+        Assert.Empty(Assert.IsAssignableFrom<IEnumerable>(result.Value));
     }
 
     [Fact]
-    public async Task Given_InvalidFilter_When_Listing_Should_RespondBadRequest()
+    public async Task Given_InvalidFilter_When_Listing_Should_RespondBadRequestWithoutPaginationHeaders()
     {
         // Arrange
         _useCase.ExecuteAsync(Arg.Any<GetProducerSalesOrdersUseCaseInput>(), Arg.Any<AuditableInfoValueObject>(), Arg.Any<CancellationToken>())
@@ -104,6 +132,7 @@ public sealed class ProducerSalesV1ControllerTests
 
         // Assert
         Assert.Equal(400, StatusOf(result));
+        Assert.False(_httpContext.Response.Headers.ContainsKey("X-Current-Page"));
     }
 
     [Fact]
@@ -118,19 +147,5 @@ public sealed class ProducerSalesV1ControllerTests
 
         // Assert
         Assert.Equal(CLIENT_CLOSED_REQUEST, StatusOf(result));
-    }
-
-    [Fact]
-    public async Task Given_InvalidFilter_When_Listing_Should_NotSetPaginationHeaders()
-    {
-        // Arrange
-        _useCase.ExecuteAsync(Arg.Any<GetProducerSalesOrdersUseCaseInput>(), Arg.Any<AuditableInfoValueObject>(), Arg.Any<CancellationToken>())
-            .Returns(Error<ProducerSalesOrdersPageOutput>(INVALID_FILTER_CODE));
-
-        // Act
-        await ListAsync(pageSize: 100);
-
-        // Assert
-        Assert.False(_httpContext.Response.Headers.ContainsKey("X-Total-Items"));
     }
 }
