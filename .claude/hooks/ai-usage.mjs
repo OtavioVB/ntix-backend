@@ -1,5 +1,6 @@
 // Hook de uso de IA do ntix-backend: mede sessões, modelos, subagentes, linhas e tokens e publica no PR.
-// Uso: node .claude/hooks/ai-usage.mjs <start|subagent|stop|pr|render>, com o JSON do hook no stdin.
+// Uso: node .claude/hooks/ai-usage.mjs <start|subagent|stop|pr|render|record <n>>, com o JSON do hook no stdin.
+// Histórico versionado e append-only em .claude/ai-usage/history.json: uma entrada por PR criado (ou por `record <n>`).
 // Estado em .claude/.state/ai-usage/<session_id>.json. Só contagens: nunca texto de prompt ou mensagem.
 // Falha silenciosa: qualquer erro sai 0 sem bloquear nada.
 import fs from "node:fs";
@@ -17,6 +18,7 @@ const PRICES = {
   "claude-sonnet-5-5": { input: 2, output: 10, cacheRead: 0.1, cacheCreate5m: 2.5, cacheCreate1h: 4 },
   "claude-haiku-5-5": { input: 0.1, output: 0.5, cacheRead: 0.01, cacheCreate5m: 0.125, cacheCreate1h: 0.2 },
 };
+const PRICES_AS_OF = "2026-11-03";
 const TOKEN_KEYS = ["input", "output", "cacheRead", "cacheCreate5m", "cacheCreate1h"];
 
 const mode = process.argv[2];
@@ -197,43 +199,95 @@ function sessionsOf(b) {
   return out.sort((a, c) => String(a.startedAt).localeCompare(String(c.startedAt)));
 }
 
-function render(sessions) {
-  const md = [MARK_START, "### Uso de IA", "_Custo estimado pelo preço de API por modelo, incluindo cache; não é a fatura._", "", "| Sessão | Nome | Início | Fim | Duração |", "|---|---|---|---|---|"];
-  let dur = 0;
+// Dados estruturados do uso de IA da branch: fonte única da seção do PR e do histórico.
+const sumInto = (dst, src) => { for (const k of [...TOKEN_KEYS, "cacheCreate"]) dst[k] = (dst[k] || 0) + (src[k] || 0); };
+const modelOut = (k, v) => ({ input: v.input || 0, output: v.output || 0, cacheRead: v.cacheRead || 0, cacheCreate5m: (v.cacheCreate5m || 0) + (v.cacheCreate || 0), cacheCreate1h: v.cacheCreate1h || 0, tokens: total(v), costUsd: round4(cost(k, v)) });
+const round4 = (v) => (v == null ? null : Number(v.toFixed(4)));
+const subOut = (x) => ({ type: x.type, model: x.model, runs: x.runs, files: x.files.size, tokens: x.tokens, costUsd: x.known ? round4(x.cost) : null });
+function usage(sessions) {
   const models = {};
   const subs = {};
-  const sum = (dst, src) => { for (const k of [...TOKEN_KEYS, "cacheCreate"]) dst[k] = (dst[k] || 0) + (src[k] || 0); };
-  for (const s of sessions) {
+  let dur = 0;
+  const addSub = (bag, a) => {
+    const x = (bag[`${a.type}|${a.model}`] ||= { type: a.type, model: a.model, runs: 0, files: new Set(), tokens: 0, cost: 0, known: false });
+    x.runs++;
+    (a.files || []).forEach((f) => x.files.add(f));
+    for (const [k, v] of Object.entries(a.models || {})) { x.tokens += total(v); const c = cost(k, v); if (c != null) { x.cost += c; x.known = true; } }
+  };
+  const list = sessions.map((s) => {
     const ms = s.startedAt && s.endedAt ? new Date(s.endedAt) - new Date(s.startedAt) : 0;
     dur += ms;
-    md.push(`| \`${String(s.session_id).slice(0, 8)}\` | ${s.name ? cell(s.name) : "—"} | ${s.startedAt ? fmtDate(s.startedAt) : "?"} | ${s.closed && s.endedAt ? fmtDate(s.endedAt) : "em andamento"} | ${fmtDur(ms)} |`);
-    for (const [k, v] of Object.entries(s.models || {})) sum((models[k] ||= {}), v);
+    const mine = {};
+    for (const [k, v] of Object.entries(s.models || {})) sumInto((models[k] ||= {}), v);
     for (const a of Object.values(s.subagents || {})) {
       if (!Object.keys(a.models || {}).length && !(a.files || []).length) continue;
-      const x = (subs[`${a.type}|${a.model}`] ||= { type: a.type, model: a.model, runs: 0, files: new Set(), tokens: 0, cost: 0, known: false });
-      x.runs++;
-      (a.files || []).forEach((f) => x.files.add(f));
-      for (const [k, v] of Object.entries(a.models || {})) { sum((models[k] ||= {}), v); x.tokens += total(v); const c = cost(k, v); if (c != null) { x.cost += c; x.known = true; } }
+      addSub(subs, a);
+      addSub(mine, a);
+      for (const [k, v] of Object.entries(a.models || {})) sumInto((models[k] ||= {}), v);
     }
-  }
-  md.push("", "| Modelo | Entrada | Saída | Total | Custo estimado (US$) |", "|---|---:|---:|---:|---:|");
+    return {
+      id: String(s.session_id), name: s.name || null, startedAt: s.startedAt || null, endedAt: s.endedAt || null, closed: !!s.closed,
+      durationMinutes: Math.max(0, Math.round(ms / 60000)),
+      models: Object.fromEntries(Object.entries(s.models || {}).map(([k, v]) => [k, modelOut(k, v)])),
+      subagents: Object.values(mine).map(subOut),
+    };
+  });
   let tok = 0, usdTotal = 0;
   const unpriced = [];
-  for (const [k, v] of Object.entries(models)) {
-    tok += total(v);
-    const c = cost(k, v);
-    if (c == null) unpriced.push(k); else usdTotal += c;
-    md.push(`| ${k} | ${n(v.input)} | ${n(v.output)} | ${n(total(v))} | ${usd(c)} |`);
-  }
-  if (unpriced.length) md.push("", `_Sem preço para ${unpriced.map(cell).join(", ")}._`);
-  if (Object.keys(subs).length) {
+  for (const [k, v] of Object.entries(models)) { tok += total(v); const c = cost(k, v); if (c == null) unpriced.push(k); else usdTotal += c; }
+  return {
+    sessions: list,
+    models: Object.fromEntries(Object.entries(models).map(([k, v]) => [k, modelOut(k, v)])),
+    subagents: Object.values(subs).map(subOut),
+    lines: lines(),
+    unpriced,
+    totals: { sessions: sessions.length, durationMinutes: Math.max(0, Math.round(dur / 60000)), tokens: tok, costUsd: round4(usdTotal), pricesAsOf: PRICES_AS_OF },
+  };
+}
+
+function render(sessions) {
+  const u = usage(sessions);
+  const md = [MARK_START, "### Uso de IA", "_Custo estimado pelo preço de API por modelo, incluindo cache; não é a fatura._", "", "| Sessão | Nome | Início | Fim | Duração |", "|---|---|---|---|---|"];
+  for (const s of u.sessions) md.push(`| \`${s.id.slice(0, 8)}\` | ${s.name ? cell(s.name) : "—"} | ${s.startedAt ? fmtDate(s.startedAt) : "?"} | ${s.closed && s.endedAt ? fmtDate(s.endedAt) : "em andamento"} | ${fmtDur(s.durationMinutes * 60000)} |`);
+  md.push("", "| Modelo | Entrada | Saída | Total | Custo estimado (US$) |", "|---|---:|---:|---:|---:|");
+  for (const [k, v] of Object.entries(u.models)) md.push(`| ${k} | ${n(v.input)} | ${n(v.output)} | ${n(v.tokens)} | ${usd(v.costUsd)} |`);
+  if (u.unpriced.length) md.push("", `_Sem preço para ${u.unpriced.map(cell).join(", ")}._`);
+  if (u.subagents.length) {
     md.push("", "| Subagente | Modelo | Execuções | Arquivos alterados | Tokens | Custo estimado (US$) |", "|---|---|---:|---:|---:|---:|");
-    for (const x of Object.values(subs)) md.push(`| ${x.type} | ${x.model} | ${x.runs} | ${x.files.size} | ${n(x.tokens)} | ${usd(x.known ? x.cost : null)} |`);
+    for (const x of u.subagents) md.push(`| ${x.type} | ${x.model} | ${x.runs} | ${x.files} | ${n(x.tokens)} | ${usd(x.costUsd)} |`);
   }
   md.push("", "| Área | Linhas alteradas |", "|---|---|");
-  for (const [k, v] of Object.entries(lines()).sort()) md.push(`| ${k} | +${n(v.add)} / −${n(v.del)} em ${v.files} ${v.files === 1 ? "arquivo" : "arquivos"} |`);
-  md.push("", `**Totais:** ${sessions.length} ${sessions.length === 1 ? "sessão" : "sessões"}, ${fmtDur(dur)} de duração, ${n(tok)} tokens, ${usd(usdTotal)} estimados.`, MARK_END);
+  for (const [k, v] of Object.entries(u.lines).sort()) md.push(`| ${k} | +${n(v.add)} / −${n(v.del)} em ${v.files} ${v.files === 1 ? "arquivo" : "arquivos"} |`);
+  const t = u.totals;
+  md.push("", `**Totais:** ${t.sessions} ${t.sessions === 1 ? "sessão" : "sessões"}, ${fmtDur(t.durationMinutes * 60000)} de duração, ${n(t.tokens)} tokens, ${usd(t.costUsd)} estimados.`, MARK_END);
   return md.join("\n");
+}
+
+// Histórico versionado, append-only: lê o array, valida, acrescenta e grava. Nunca reescreve entradas antigas.
+const HISTORY_REL = ".claude/ai-usage/history.json";
+const historyFile = path.join(repo, ...HISTORY_REL.split("/"));
+function prUrl(pr) {
+  try {
+    const m = /github\.com[:/]([^/]+\/[^/]+?)(?:\.git)?$/.exec(git(["remote", "get-url", "origin"]).trim());
+    if (m) return `https://github.com/${m[1]}/pull/${pr}`;
+  } catch {}
+  return null;
+}
+function appendHistory(pr, url, b, sessions) {
+  let list = [];
+  if (fs.existsSync(historyFile)) {
+    try { list = JSON.parse(fs.readFileSync(historyFile, "utf8")); } catch { return false; }
+    if (!Array.isArray(list)) return false;
+  }
+  let commit = null;
+  try { commit = git(["rev-parse", "--short", "HEAD"]).trim(); } catch {}
+  if (list.some((e) => e && e.pr === pr && e.commit === commit)) return false;
+  const u = usage(sessions);
+  list.push({ pr, url: url || prUrl(pr), branch: b, recordedAt: new Date().toISOString(), commit, sessions: u.sessions, lines: u.lines, totals: u.totals });
+  fs.mkdirSync(path.dirname(historyFile), { recursive: true });
+  fs.writeFileSync(`${historyFile}.tmp`, `${JSON.stringify(list, null, 2)}\n`);
+  fs.renameSync(`${historyFile}.tmp`, historyFile);
+  return true;
 }
 
 const current = () => stop(load(input.session_id), input.transcript_path);
@@ -259,6 +313,13 @@ try {
     // Só imprime a seção, sem gh.
     save(current());
     console.log(render(sessionsOf(branch())));
+  } else if (mode === "record") {
+    // Registro manual de um PR já aberto: só acrescenta ao histórico, sem commit nem push.
+    const pr = Number(process.argv[3]);
+    if (!Number.isInteger(pr) || pr <= 0) process.exit(0);
+    save(current());
+    const b = branch();
+    if (appendHistory(pr, null, b, sessionsOf(b))) console.log(`[ntix] Uso de IA do PR #${pr} registrado em ${HISTORY_REL}.`);
   } else if (mode === "pr") {
     const cmd = String(input.tool_input?.command || "");
     if (!new RegExp(AT_COMMAND + String.raw`(?:gh\s+pr\s+(?:create|edit)|git\s+push)\b`, "m").test(cmd)) process.exit(0);
@@ -269,9 +330,15 @@ try {
     const b = branch();
     let pr;
     try {
-      pr = JSON.parse(execFileSync("gh", ["pr", "view", b, "--json", "number,body,state"], { cwd: repo, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], timeout: 20000 }));
+      pr = JSON.parse(execFileSync("gh", ["pr", "view", b, "--json", "number,body,state,url"], { cwd: repo, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], timeout: 20000 }));
     } catch { process.exit(0); }
     if (!pr || pr.state !== "OPEN") process.exit(0);
+    // PR novo: acrescenta ao histórico e publica só esse arquivo, em commit próprio.
+    if (new RegExp(AT_COMMAND + String.raw`gh\s+pr\s+create\b`, "m").test(cmd) && appendHistory(pr.number, pr.url, b, sessionsOf(b))) {
+      const run = (args) => { try { execFileSync("git", args, { cwd: repo, stdio: "ignore", timeout: 30000 }); return true; } catch { return false; } };
+      const msg = `Registro de uso de IA do PR #${pr.number}\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`;
+      if (run(["add", "--", HISTORY_REL]) && run(["commit", "-m", msg, "--", HISTORY_REL])) run(["push", "origin", "HEAD"]);
+    }
     const section = render(sessionsOf(b));
     const body = pr.body || "";
     const i = body.indexOf(MARK_START);

@@ -473,6 +473,8 @@ sequenceDiagram
     AU->>GH: substitui a seção entre os marcadores ai-usage
 ```
 
+**Histórico versionado.** Além da descrição, cada PR novo (`gh pr create`) acrescenta uma entrada ao arquivo `.claude/ai-usage/history.json`, um array JSON **append-only**: entradas antigas nunca mudam. Cada entrada traz o PR, a branch, o commit, as sessões (nome, início, fim, duração, tokens e custo por modelo, subagentes), as linhas por área e os totais (tokens e custo em US$, com a data da tabela de preços). O hook grava a entrada, faz um commit só com esse arquivo ("Registro de uso de IA do PR #n") e o envia à branch do PR. É a série histórica para comparar o custo das implementações ao longo do tempo.
+
 A seção fica entre `<!-- ai-usage:start -->` e `<!-- ai-usage:end -->`; o resto da descrição não é tocado, e a IA não escreve nem apaga a seção à mão. Os arquivos temporários ficam fora do Git. Só contagens saem: nenhum prompt, conteúdo de mensagem ou segredo. Se algo falhar, o hook fica em silêncio e não bloqueia o trabalho.
 
 ## 9. Casos reais
@@ -687,6 +689,7 @@ O que esta estrutura tem além de "abrir o Claude Code e pedir":
 | **`PostToolUse`** | Evento depois de uma ferramenta rodar. Aqui o `ai-usage` atualiza a descrição do PR depois de `git push`, `gh pr create` ou `gh pr edit`. |
 | **Transcript** | O arquivo JSONL em que o Claude Code grava cada mensagem da sessão e dos subagentes, com o modelo e os tokens de cada resposta. |
 | **Tokens de cache** | Partes do contexto reaproveitadas entre chamadas: "cache lido" custa bem menos que entrada nova; "cache criado" é o que foi guardado para reuso. A seção de uso de IA do PR não os mostra em coluna, mas os inclui no custo estimado. |
+| **Append-only** | Arquivo ou registro em que só se acrescenta: nada do que já foi gravado muda. É a regra do histórico `.claude/ai-usage/history.json`. |
 | **Custo estimado** | Quanto a implementação custaria pelo preço de API de cada modelo, somando entrada, saída e cache. Aparece em US$ na seção de uso de IA de cada PR. |
 | **Catálogo do harness** | Uma página do ai-memory por hook e por skill, em `procedures/harness/`, consultada antes de criar peça nova. |
 | **Retro** | Revisão curta no fim de cada trabalho atrás de desvio, retrabalho ou verificação manual que possa virar hook. |
@@ -724,6 +727,7 @@ CLAUDE.md                          regras gerais do projeto
     ai-memory-check.mjs            ai-memory conectado e aviso de peça sem página no catálogo
     codegraph-sync.mjs             atualiza o grafo no SessionStart e no SessionEnd
     lib/local-tests-state.mjs      impressão digital do código e do último run-tests verde
+  ai-usage/history.json            histórico append-only do uso e do custo de IA, uma entrada por PR
   .state/                          estado local fora do Git (testes verdes, uso de IA, log do stop-tests)
   skills/
     business-requirement/          escrever REQ
