@@ -37,34 +37,38 @@ _Custo estimado pelo preço de API por modelo, incluindo cache; não é a fatura
 
 | Sessão | Nome | Início | Fim | Duração |
 |---|---|---|---|---|
-| `66c7309e` | Detalhes do pedido - Página produtor | 2026-12-05 11:50 | em andamento | 0h 51m |
-| `f56fc541` | Conversa paralela | 2026-12-05 12:15 | em andamento | 0h 0m |
-| `d012b5e7` | Codegraph para otimização de tokens | 2026-12-05 12:28 | em andamento | 0h 0m |
+| `d012b5e7` | Codegraph para otimização de tokens | 2026-11-28 12:57 | 2026-12-05 12:28 | 167h 32m |
+| `66c7309e` | Detalhes do pedido - Página produtor | 2026-12-05 11:50 | 2026-12-05 13:06 | 1h 16m |
+| `f56fc541` | Conversa paralela | 2026-12-05 11:50 | 2026-12-05 12:15 | 0h 25m |
 
 | Modelo | Entrada | Saída | Total | Custo estimado (US$) |
 |---|---:|---:|---:|---:|
-| claude-haiku-5-5 | 836 | 454.240 | 455.076 | US$ 0,93 |
+| claude-opus-5-5 | 158 | 56.959 | 57.117 | US$ 4,58 |
+| claude-haiku-5-5 | 1.508 | 857.149 | 858.657 | US$ 1,80 |
 
 | Subagente | Modelo | Execuções | Arquivos alterados | Tokens | Custo estimado (US$) |
 |---|---|---:|---:|---:|---:|
+| Explore | claude-opus-5-5 | 1 | 0 | 4.256 | US$ 0,36 |
+| web-fetch | claude-haiku-5-5 | 1 | 0 | 3.262 | < US$ 0,01 |
 | architect | claude-haiku-5-5 | 1 | 0 | 11.428 | US$ 0,01 |
 | gateway-developer | claude-haiku-5-5 | 1 | 2 | 24.000 | US$ 0,03 |
 | docs-writer | claude-haiku-5-5 | 1 | 3 | 21.360 | US$ 0,03 |
 | harness-optimizer | claude-haiku-5-5 | 1 | 0 | 52.256 | US$ 0,06 |
-| react-developer | claude-haiku-5-5 | 1 | 8 | 55.228 | US$ 0,09 |
-| test-engineer | claude-haiku-5-5 | 1 | 0 | 111.528 | US$ 0,25 |
+| react-developer | claude-haiku-5-5 | 1 | 8 | 58.019 | US$ 0,11 |
+| test-engineer | claude-haiku-5-5 | 1 | 0 | 126.606 | US$ 0,36 |
 | security-reviewer | claude-haiku-5-5 | 1 | 0 | 11.028 | US$ 0,01 |
-| dotnet-developer | claude-haiku-5-5 | 1 | 21 | 90.953 | US$ 0,15 |
-| pipeline-creator | claude-haiku-5-5 | 1 | 2 | 15.943 | US$ 0,02 |
+| dotnet-developer | claude-haiku-5-5 | 1 | 24 | 112.479 | US$ 0,22 |
+| pipeline-creator | claude-haiku-5-5 | 1 | 2 | 18.468 | US$ 0,03 |
+| desconhecido | claude-haiku-5-5 | 8 | 31 | 297.252 | US$ 0,39 |
 
 | Área | Linhas alteradas |
 |---|---|
-| .claude | +115 / −7 em 8 arquivos |
-| docs | +370 / −7 em 6 arquivos |
+| .claude | +276 / −7 em 9 arquivos |
+| docs | +374 / −7 em 6 arquivos |
 | outros | +103 / −3 em 4 arquivos |
-| src | +862 / −0 em 21 arquivos |
-| tsts | +1.317 / −1 em 9 arquivos |
-| web | +679 / −7 em 11 arquivos |
+| src | +908 / −19 em 24 arquivos |
+| tsts | +1.348 / −5 em 10 arquivos |
+| web | +680 / −7 em 11 arquivos |
 
-**Totais:** 3 sessões, 0h 51m de duração, 455.076 tokens, US$ 0,93 estimados.
+**Totais:** 3 sessões, 169h 13m de duração, 915.774 tokens, US$ 6,38 estimados.
 <!-- ai-usage:end -->

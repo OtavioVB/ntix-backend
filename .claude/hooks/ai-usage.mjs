@@ -189,11 +189,13 @@ function lines() {
   return areas;
 }
 
-function sessionsOf(b) {
+// Só a sessão corrente (sid): o PR e o plano mostram o uso desta sessão, não de outras que tocaram a branch.
+function sessionsOf(b, sid) {
   const out = [];
+  const own = sid ? path.basename(statePath(sid)) : null;
   try {
     for (const f of fs.readdirSync(stateDir)) {
-      if (!f.endsWith(".json")) continue;
+      if (!f.endsWith(".json") || (own && f !== own)) continue;
       try { const s = JSON.parse(fs.readFileSync(path.join(stateDir, f), "utf8")); if (s.branches?.includes(b)) out.push(s); } catch {}
     }
   } catch {}
@@ -304,7 +306,7 @@ function syncPlan(b) {
   if (!file) return;
   const full = path.join(PLAN_DIR, file);
   const body = fs.readFileSync(full, "utf8");
-  const section = render(sessionsOf(b));
+  const section = render(sessionsOf(b, input.session_id));
   const i = body.indexOf(MARK_START);
   const j = body.indexOf(MARK_END);
   const next = i >= 0 && j > i ? body.slice(0, i) + section + body.slice(j + MARK_END.length) : `${body.trimEnd()}\n\n${section}\n`;
@@ -335,14 +337,14 @@ try {
   } else if (mode === "render") {
     // Só imprime a seção, sem gh.
     save(current());
-    console.log(render(sessionsOf(branch())));
+    console.log(render(sessionsOf(branch(), input.session_id)));
   } else if (mode === "record") {
     // Registro manual de um PR já aberto: só acrescenta ao histórico, sem commit nem push.
     const pr = Number(process.argv[3]);
     if (!Number.isInteger(pr) || pr <= 0) process.exit(0);
     save(current());
     const b = branch();
-    if (appendHistory(pr, null, b, sessionsOf(b))) console.log(`[ntix] Uso de IA do PR #${pr} registrado em ${HISTORY_REL}.`);
+    if (appendHistory(pr, null, b, sessionsOf(b, input.session_id))) console.log(`[ntix] Uso de IA do PR #${pr} registrado em ${HISTORY_REL}.`);
   } else if (mode === "pr") {
     const cmd = String(input.tool_input?.command || "");
     if (!new RegExp(AT_COMMAND + String.raw`(?:gh\s+pr\s+(?:create|edit)|git\s+push)\b`, "m").test(cmd)) process.exit(0);
@@ -357,12 +359,12 @@ try {
     } catch { process.exit(0); }
     if (!pr || pr.state !== "OPEN") process.exit(0);
     // PR novo: acrescenta ao histórico e publica só esse arquivo, em commit próprio.
-    if (new RegExp(AT_COMMAND + String.raw`gh\s+pr\s+create\b`, "m").test(cmd) && appendHistory(pr.number, pr.url, b, sessionsOf(b))) {
+    if (new RegExp(AT_COMMAND + String.raw`gh\s+pr\s+create\b`, "m").test(cmd) && appendHistory(pr.number, pr.url, b, sessionsOf(b, input.session_id))) {
       const run = (args) => { try { execFileSync("git", args, { cwd: repo, stdio: "ignore", timeout: 30000 }); return true; } catch { return false; } };
       const msg = `Registro de uso de IA do PR #${pr.number}\n\nCo-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>`;
       if (run(["add", "--", HISTORY_REL]) && run(["commit", "-m", msg, "--", HISTORY_REL])) run(["push", "origin", "HEAD"]);
     }
-    const section = render(sessionsOf(b));
+    const section = render(sessionsOf(b, input.session_id));
     const body = pr.body || "";
     const i = body.indexOf(MARK_START);
     const j = body.indexOf(MARK_END);
