@@ -10,7 +10,7 @@ using UnitTests.Support;
 namespace UnitTests.UseCases.GetProducerSalesOrder;
 
 /// <summary>
-/// Detalhe do pedido do produtor (RQ#0002): rótulo e tom de pedido e pagamento, e rótulo do método, visto pela saída pública do caso de uso.
+/// Detalhe do pedido do produtor (contrato v3): rótulo e tom de pedido e de pagamento, e rótulo e código do método, visto pela saída pública do caso de uso.
 /// O mapa de rótulos é interno à Application; estes testes cobrem cada valor pelo que a API devolve.
 /// </summary>
 public sealed class SalesOrderPresentationUseCaseTests
@@ -29,21 +29,21 @@ public sealed class SalesOrderPresentationUseCaseTests
         _useCase = new GetProducerSalesOrderUseCase(_salesRepository, _logger);
     }
 
-    private SalesOrderDetailModel Detail(string orderStatus, SalesOrderPaymentModel? payment)
+    private static SalesOrderDetailModel Detail(string orderStatus, SalesOrderPaymentModel? payment)
         => new(
             OrderCode: ORDER_CODE,
             PaidAt: new DateTime(2026, 11, 2, 15, 0, 0, DateTimeKind.Utc),
             Status: orderStatus,
             SalesChannel: "HUB",
             TotalAmount: 120.00m,
-            EventId: Guid.Parse("5f0c1d2e-3a4b-4c5d-8e9f-0a1b2c3d4e5f"),
-            EventTitle: "Festival Horizonte",
+            Event: new SalesOrderDetailEventModel(Id: Guid.Parse("5f0c1d2e-3a4b-4c5d-8e9f-0a1b2c3d4e5f")),
             BuyerName: "Marina Souza",
             BuyerEmail: "marina@exemplo.com",
             BuyerDocument: OffuscatedValueObject.Build(OffuscatedDataType.CPF, "12345678945"),
             Payment: payment,
+            Integration: payment is null ? null : new SalesOrderIntegrationModel(ProviderCode: "ABACATEPAY", ProviderName: "AbacatePay", IntegrationName: "Conta principal"),
             Items: [new SalesOrderDetailItemModel("1º lote - Pista", 1, 120.00m)],
-            Tickets: ["3HK7Q2MP9TBD"]);
+            Tickets: [new SalesOrderTicketModel(Guid.Parse("c1d2e3f4-0a1b-4c2d-8e3f-4a5b6c7d8e9f"), "3HK7Q2MP9TBD")]);
 
     private async Task<ProducerSalesOrderOutput> ExecuteWithAsync(string orderStatus, SalesOrderPaymentModel? payment)
     {
@@ -79,7 +79,7 @@ public sealed class SalesOrderPresentationUseCaseTests
     public async Task Given_PaymentStatus_When_Executing_Should_ReturnLabelAndToneOfThePayment(string paymentStatus, string label, StatusTone tone)
     {
         // Act
-        var output = await ExecuteWithAsync("PAID", new SalesOrderPaymentModel("PIX", "Conta principal", paymentStatus));
+        var output = await ExecuteWithAsync("PAID", new SalesOrderPaymentModel("PIX", paymentStatus));
 
         // Assert
         var payment = output.Payment!;
@@ -94,7 +94,7 @@ public sealed class SalesOrderPresentationUseCaseTests
     public async Task Given_PaymentMethod_When_Executing_Should_ReturnCodeAndLabel(string method, string label)
     {
         // Act
-        var output = await ExecuteWithAsync("PAID", new SalesOrderPaymentModel(method, "Conta principal", "PAID"));
+        var output = await ExecuteWithAsync("PAID", new SalesOrderPaymentModel(method, "PAID"));
 
         // Assert
         var paymentMethod = output.Payment!.Method;
@@ -102,4 +102,3 @@ public sealed class SalesOrderPresentationUseCaseTests
         Assert.Equal(label, paymentMethod.Label.Value);
     }
 }
-

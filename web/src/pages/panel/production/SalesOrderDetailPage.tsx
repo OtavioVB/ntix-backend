@@ -1,19 +1,24 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router-dom";
-import { Badge, ButtonLink, Icon, InfoTooltip, type IconName } from "../../../design-system";
+import { Badge, ButtonLink, Icon, type IconName } from "../../../design-system";
 import type { ApiDataResult } from "../../../api/client";
 import {
   getProducerSalesOrder,
   type PaymentMethodCode,
   type ProducerSalesOrderDetail,
-  type ProducerSalesOrderIntermediation,
+  type ProducerSalesOrderDetailItem,
+  type ProducerSalesOrderFinancial,
+  type ProducerSalesOrderIntegration,
+  type ProducerSalesOrderTicket,
 } from "../../../api/sales";
 import { formatCents } from "../../../platform/money";
 import { ticketCodesOf } from "../../../platform/entry";
 import { CHANNEL_LABELS } from "../../../platform/selectors";
-import type { Order, PlatformData } from "../../../platform/types";
+import type { Order, PlatformData, ProducerEvent as PlatformEvent } from "../../../platform/types";
 import { panelPath } from "../../../producer/paths";
 import { useProducerSession } from "../../../producer/session";
+import { EventCard, EventCardView, type EventCardData } from "./EventCard";
+import { ProviderLogo } from "./ProviderLogo";
 import { usePlatform } from "./usePlatform";
 
 const DATE_FORMAT = new Intl.DateTimeFormat("pt-BR", { dateStyle: "medium", timeStyle: "short" });
@@ -22,14 +27,15 @@ const RATE_LIMIT_MESSAGE = "Muitas consultas em sequência. Aguarde alguns segun
 const NOT_FOUND_CODE_PREFIX = "SALES_ORDER_NOT_FOUND";
 const NOT_FOUND_MESSAGE = "Este pedido não existe na sua produtora.";
 const NO_PAYMENT_MESSAGE = "Pagamento não localizado para este pedido.";
-const AFFILIATE_NOTE = "Cálculo da comissão ainda não existe; por isso aparece R$ 0,00.";
-const NTIX_FEE_NOTE = "Cálculo ainda não existe; por isso aparece R$ 0,00.";
+const NO_ITEMS_MESSAGE = "Nenhum item neste pedido.";
 
 /** Ícone por método de pagamento (`code` da API). */
 const PAYMENT_ICONS: Record<PaymentMethodCode, IconName> = { PIX: "pix", BOLETO: "barcode", CREDIT_CARD: "card" };
 
-/** Forma que a visão de pedido consome: a da API, com o CPF opcional (a demonstração não tem CPF por cliente). */
-type SalesOrderView = Omit<ProducerSalesOrderDetail, "buyer"> & { buyer: { name: string; email: string; cpf?: string } };
+/** Dados locais da demonstração que o pedido local não tem (CPF e integração). */
+export const DEMO_CPF = "123.***.***-45";
+const DEMO_EVENT = { city: "São Paulo", state: "SP", summary: "Noite de estreia com lotação de pista e camarote." };
+const DEMO_INTEGRATION: ProducerSalesOrderIntegration = { providerCode: "ABACATEPAY", providerName: "AbacatePay", integrationName: "Conta principal" };
 
 type DetailLoad =
   | { state: "loading" }
@@ -71,128 +77,124 @@ function useSalesOrderDetail(slug: string, orderCode: string): DetailLoad {
   return load;
 }
 
-function Fact({ label, children, info }: Readonly<{ label: string; children: ReactNode; info?: ReactNode }>) {
+function Fact({ label, children }: Readonly<{ label: string; children: ReactNode }>) {
   return (
     <div>
-      <dt>
-        {label}
-        {info}
-      </dt>
+      <dt>{label}</dt>
       <dd>{children}</dd>
     </div>
   );
 }
 
-function IntermediationBlock({ intermediation }: Readonly<{ intermediation: ProducerSalesOrderIntermediation }>) {
-  const { affiliate, ntixFee, status } = intermediation;
+/** Comanda do pedido: itens, subtotal, saídas (taxas) e totais, como a conta de um restaurante. */
+function FinancialBlock({ items, financial }: Readonly<{ items: ProducerSalesOrderDetailItem[]; financial: ProducerSalesOrderFinancial }>) {
   return (
-    <section className="tile sales-detail__wide" aria-labelledby="sales-intermediation">
-      <div className="sales-title-row">
-        <h2 className="tile__title" id="sales-intermediation">Intermediação</h2>
-        <Badge tone={status.tone}>{status.label}</Badge>
+    <section className="tile sales-tab" aria-labelledby="sales-money">
+      <h2 className="tile__title" id="sales-money">Financeiro</h2>
+
+      {items.length === 0 ? (
+        <p className="tile__note">{NO_ITEMS_MESSAGE}</p>
+      ) : (
+        <ul className="sales-tab__items">
+          {items.map((item, index) => (
+            <li key={`${index}-${item.batchName}`} className="sales-tab__line">
+              <span>{item.batchName} <span className="n-figure">x{item.quantity}</span></span>
+              <span className="n-figure">{formatCents(item.totalCents)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <div className="sales-tab__line sales-tab__subtotal">
+        <span>Subtotal</span>
+        <strong className="n-figure">{formatCents(financial.subtotalCents)}</strong>
       </div>
-      <dl className="sales-facts">
-        <Fact
-          label="Afiliado"
-          info={affiliate.available ? undefined : <InfoTooltip label="Sobre a comissão de afiliado">{AFFILIATE_NOTE}</InfoTooltip>}
-        >
-          {formatCents(affiliate.amountCents)}
-        </Fact>
-        <Fact
-          label="Taxa de intermediação"
-          info={ntixFee.available ? undefined : <InfoTooltip label="Sobre a taxa de intermediação">{NTIX_FEE_NOTE}</InfoTooltip>}
-        >
-          {formatCents(ntixFee.amountCents)}
-        </Fact>
-      </dl>
+
+      <div className="sales-tab__group">
+        <p className="sales-tab__caption sales-tab__caption--row">
+          <span>Saídas</span>
+          <span className="sales-tab__status">{financial.status.label}</span>
+        </p>
+        <div className="sales-tab__line sales-tab__out">
+          <span>Taxa de intermediação da plataforma</span>
+          <span className="n-figure">{formatCents(financial.platformFeeCents)}</span>
+        </div>
+        <div className="sales-tab__line sales-tab__out">
+          <span>Taxa de intermediação da afiliação</span>
+          <span className="n-figure">{formatCents(financial.affiliateFeeCents)}</span>
+        </div>
+      </div>
+
+      <div className="sales-tab__group">
+        <p className="sales-tab__caption sales-tab__caption--total">Totais</p>
+        <div className="sales-tab__line sales-tab__net">
+          <span>Total líquido</span>
+          <strong className="n-figure">{formatCents(financial.netCents)}</strong>
+        </div>
+      </div>
     </section>
   );
 }
 
-/** Visão do pedido, a mesma para a API real e para a demonstração. */
-function SalesOrderDetailView({ order }: Readonly<{ order: SalesOrderView }>) {
-  const { buyer, items, payment, intermediation, tickets } = order;
+/** Integração: a marca do provedor, o nome e a integração como observação menor. */
+function IntegrationBlock({ integration }: Readonly<{ integration: ProducerSalesOrderIntegration }>) {
+  return (
+    <section className="tile sales-integration" aria-labelledby="sales-integration">
+      <h2 className="tile__title" id="sales-integration">Integração</h2>
+      <div className="sales-integration__row">
+        <ProviderLogo providerCode={integration.providerCode} providerName={integration.providerName} />
+        <div className="sales-integration__name">
+          <p>{integration.providerName}</p>
+          <p className="sales-facts__note">{integration.integrationName}</p>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/** Visão do pedido, a mesma para a API real e para a demonstração. `eventCard` é o cartão do evento (consulta apartada). */
+function SalesOrderDetailView({ order, eventCard }: Readonly<{ order: ProducerSalesOrderDetail; eventCard: ReactNode }>) {
+  const { buyer, items, payment, integration, tickets, financial, channel } = order;
   const PaymentIcon = payment ? PAYMENT_ICONS[payment.method.code] : undefined;
 
   return (
     <>
       <header className="page-head">
         <div className="sales-title-row">
-          <h1 className="n-display n-display--md n-figure">{order.orderCode}</h1>
+          <h1 className="n-display n-display--md">Compra de {buyer.name}</h1>
           <Badge tone={order.status.tone}>{order.status.label}</Badge>
         </div>
+        <p className="sales-facts__note">Pedido <span className="n-figure">{order.orderCode}</span></p>
       </header>
 
-      <section className="tile">
-        <dl className="detail-list">
-          <div>
-            <dt>Evento</dt>
-            <dd><Link to={panelPath(`eventos/${order.event.id}`)}>{order.event.name}</Link></dd>
-          </div>
-          <div>
-            <dt>Comprador</dt>
-            <dd>
-              {buyer.name}
-              <br />
-              {buyer.email}
-              {buyer.cpf && (
-                <>
-                  <br />
-                  <span className="n-figure">{buyer.cpf}</span>
-                </>
-              )}
-            </dd>
-          </div>
-          <div>
-            <dt>Canal</dt>
-            <dd>{CHANNEL_LABELS[order.channel]}</dd>
-          </div>
-          <div>
-            <dt>Data</dt>
-            <dd>{DATE_FORMAT.format(new Date(order.paidAt))}</dd>
-          </div>
-        </dl>
-      </section>
+      {eventCard}
 
       <div className="sales-detail">
-        <section className="tile sales-detail__wide" aria-labelledby="sales-origin">
-          <h2 className="tile__title" id="sales-origin">De onde vem o valor</h2>
-          {items.length === 0 ? (
-            <p className="tile__note">Nenhum item neste pedido.</p>
-          ) : (
-            <div className="n-ledger-scroll" role="region" aria-label="Lançamentos do pedido">
-              <table className="n-ledger">
-                <tbody>
-                  {items.map((item, index) => (
-                    <tr key={`${index}-${item.batchName}`}>
-                      <td>
-                        {item.quantity} × {formatCents(item.unitPriceCents)}
-                        <small>{item.batchName}</small>
-                      </td>
-                      <td className="is-number">{formatCents(item.totalCents)}</td>
-                    </tr>
-                  ))}
-                  <tr>
-                    <td><strong>Total do pedido</strong></td>
-                    <td className="is-number"><strong>{formatCents(order.totalCents)}</strong></td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          )}
+        <section className="tile" aria-labelledby="sales-buyer">
+          <h2 className="tile__title" id="sales-buyer">Comprador</h2>
+          <dl className="sales-facts">
+            <Fact label="Nome">{buyer.name}</Fact>
+            <Fact label="E-mail">{buyer.email}</Fact>
+            <Fact label="CPF"><span className="n-figure">{buyer.cpf}</span></Fact>
+            <Fact label="Canal">{channel.label}</Fact>
+            <Fact label="Data">{DATE_FORMAT.format(new Date(order.paidAt))}</Fact>
+          </dl>
         </section>
+
+        <FinancialBlock items={items} financial={financial} />
+
+        {integration && <IntegrationBlock integration={integration} />}
 
         <section className="tile" aria-labelledby="sales-payment">
           <h2 className="tile__title" id="sales-payment">Pagamento</h2>
           {payment ? (
-            <dl className="sales-facts">
+            <dl className="sales-facts sales-facts--columns">
               <Fact label="Método">
                 <span className="sales-method">
                   {PaymentIcon && <Icon name={PaymentIcon} />}
                   {payment.method.label}
                 </span>
               </Fact>
-              <Fact label="Integração">{payment.integrationName}</Fact>
               <Fact label="Status">
                 <Badge tone={payment.status.tone}>{payment.status.label}</Badge>
               </Fact>
@@ -202,21 +204,28 @@ function SalesOrderDetailView({ order }: Readonly<{ order: SalesOrderView }>) {
           )}
         </section>
 
-        <section className="tile" aria-labelledby="sales-tickets">
+        <section className="tile sales-detail__wide" aria-labelledby="sales-tickets">
           <h2 className="tile__title" id="sales-tickets">Ingressos emitidos</h2>
           {tickets.length === 0 ? (
             <p className="tile__note">Nenhum ingresso emitido ainda.</p>
           ) : (
-            <ul className="ticket-codes n-figure">
-              {tickets.map((code) => <li key={code}>{code}</li>)}
+            <ul className="ticket-codes">
+              {tickets.map((ticket) => (
+                <li key={ticket.id}>
+                  <Link className="n-figure" to={ticketPath(order.orderCode, ticket.id)}>{ticket.code}</Link>
+                </li>
+              ))}
             </ul>
           )}
         </section>
-
-        <IntermediationBlock intermediation={intermediation} />
       </div>
     </>
   );
+}
+
+/** Rota do ingresso no painel: `vendas/:orderCode/ingressos/:ticketId`. */
+export function ticketPath(orderCode: string, ticketId: string): string {
+  return panelPath(`vendas/${orderCode}/ingressos/${ticketId}`);
 }
 
 function NotFoundState({ salesPath }: Readonly<{ salesPath: string }>) {
@@ -281,13 +290,31 @@ export function SalesOrderDetailPage() {
     <>
       <title>{`Pedido ${load.order.orderCode} · Ntix`}</title>
       {backLink}
-      <SalesOrderDetailView order={load.order} />
+      <SalesOrderDetailView order={load.order} eventCard={<EventCard slug={session.slug} eventId={load.order.event.id} />} />
     </>
   );
 }
 
-/** Espelha o pedido local da demonstração no formato da API: mesmo layout, dados da simulação. */
-function demoDetail(order: Order, data: PlatformData): SalesOrderView {
+/** Ingressos do pedido local da demonstração: id local (pedido + número), código o mesmo que o cliente recebeu. */
+export function demoTicketsOf(order: Order): ProducerSalesOrderTicket[] {
+  return ticketCodesOf(order).map((code, index) => ({ code, id: `${order.id}-${index + 1}` }));
+}
+
+/** Recorte do cartão do evento na demonstração: o evento local, com cidade e resumo da simulação (o evento local não tem). */
+export function demoEventCardOf(event: PlatformEvent): EventCardData {
+  return {
+    id: event.id,
+    title: event.name,
+    description: DEMO_EVENT.summary,
+    startsAt: new Date(event.date).toISOString(),
+    venueName: event.venue,
+    city: DEMO_EVENT.city,
+    state: DEMO_EVENT.state,
+  };
+}
+
+/** Espelha o pedido local da demonstração no formato da API v4: mesmo layout, dados da simulação. */
+function demoDetail(order: Order, data: PlatformData): ProducerSalesOrderDetail {
   const event = data.events.find((candidate) => candidate.id === order.eventId);
   const batch = event?.batches.find((candidate) => candidate.id === order.batchId);
   const customer = data.customers.find((candidate) => candidate.id === order.customerId);
@@ -295,24 +322,26 @@ function demoDetail(order: Order, data: PlatformData): SalesOrderView {
     orderCode: order.code,
     paidAt: new Date(order.createdAt).toISOString(),
     status: { label: "Pago", tone: "success" },
-    channel: order.channel,
-    event: { id: order.eventId, name: event?.name ?? "" },
-    totalCents: order.totalCents,
-    quantity: order.quantity,
-    buyer: { name: customer?.name ?? "", email: customer?.email ?? "" },
-    items: [{ batchName: batch?.name ?? "", quantity: order.quantity, unitPriceCents: order.unitPriceCents, totalCents: order.totalCents }],
-    tickets: ticketCodesOf(order),
-    payment: null,
-    // Igual à API: o cálculo da intermediação ainda não existe, então o selo é "Não disponível" e os valores são R$ 0,00.
-    intermediation: {
+    channel: { code: order.channel, label: CHANNEL_LABELS[order.channel] },
+    event: { id: order.eventId },
+    // Igual à API: o cálculo das taxas ainda não existe, então as saídas são R$ 0,00 com selo "Não disponível" e o líquido é o subtotal.
+    financial: {
+      subtotalCents: order.totalCents,
+      platformFeeCents: 0,
+      affiliateFeeCents: 0,
+      netCents: order.totalCents,
       status: { label: "Não disponível", tone: "danger" },
-      affiliate: { available: false, amountCents: 0 },
-      ntixFee: { available: false, amountCents: 0 },
     },
+    quantity: order.quantity,
+    buyer: { name: customer?.name ?? "", email: customer?.email ?? "", cpf: DEMO_CPF },
+    items: [{ batchName: batch?.name ?? "", quantity: order.quantity, unitPriceCents: order.unitPriceCents, totalCents: order.totalCents }],
+    tickets: demoTicketsOf(order),
+    payment: null,
+    integration: DEMO_INTEGRATION,
   };
 }
 
-/** Detalhe do pedido na demonstração (sem API): a mesma visão, com os pedidos locais. */
+/** Detalhe do pedido na demonstração (sem API): a mesma visão, com os pedidos locais e o evento local (sem chamada). */
 export function SalesOrderDetailDemoPage() {
   const { orderCode = "" } = useParams();
   const { data } = usePlatform();
@@ -321,11 +350,13 @@ export function SalesOrderDetailDemoPage() {
 
   if (!order) return <NotFoundState salesPath={salesPath} />;
 
+  const event = data.events.find((candidate) => candidate.id === order.eventId);
+
   return (
     <>
       <title>{`Pedido ${order.code} · Ntix`}</title>
       <Link className="back-link" to={salesPath}>Vendas e ingressos</Link>
-      <SalesOrderDetailView order={demoDetail(order, data)} />
+      <SalesOrderDetailView order={demoDetail(order, data)} eventCard={event && <EventCardView event={demoEventCardOf(event)} />} />
     </>
   );
 }

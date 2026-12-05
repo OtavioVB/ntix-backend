@@ -40,31 +40,32 @@ _Custo estimado pelo preço de API por modelo, incluindo cache; não é a fatura
 
 | Sessão | Nome | Início | Fim | Duração |
 |---|---|---|---|---|
-| `66c7309e` | Detalhes do pedido - Página produtor | 2026-12-05 11:50 | 2026-12-05 13:57 | 2h 6m |
+| `66c7309e` | Detalhes do pedido - Página produtor | 2026-12-05 11:50 | 2026-12-05 16:04 | 4h 14m |
 
 | Modelo | Entrada | Saída | Total | Custo estimado (US$) |
 |---|---:|---:|---:|---:|
-| claude-haiku-5-5 | 1.472 | 781.489 | 782.961 | US$ 1,76 |
+| claude-haiku-5-5 | 2.498 | 1.399.072 | 1.401.570 | US$ 3,05 |
+| claude-opus-5-5 | 186 | 42.404 | 42.590 | US$ 6,42 |
 
 | Subagente | Modelo | Execuções | Arquivos alterados | Tokens | Custo estimado (US$) |
 |---|---|---:|---:|---:|---:|
-| architect | claude-haiku-5-5 | 2 | 0 | 25.001 | US$ 0,03 |
+| architect | claude-haiku-5-5 | 4 | 0 | 71.793 | US$ 0,08 |
 | gateway-developer | claude-haiku-5-5 | 1 | 2 | 24.000 | US$ 0,03 |
-| docs-writer | claude-haiku-5-5 | 2 | 3 | 45.674 | US$ 0,06 |
-| harness-optimizer | claude-haiku-5-5 | 3 | 7 | 106.115 | US$ 0,14 |
-| react-developer | claude-haiku-5-5 | 2 | 8 | 108.245 | US$ 0,17 |
-| test-engineer | claude-haiku-5-5 | 2 | 0 | 178.989 | US$ 0,44 |
+| docs-writer | claude-haiku-5-5 | 3 | 3 | 69.143 | US$ 0,08 |
+| harness-optimizer | claude-haiku-5-5 | 4 | 15 | 174.319 | US$ 0,23 |
+| react-developer | claude-haiku-5-5 | 4 | 14 | 251.111 | US$ 0,40 |
+| test-engineer | claude-haiku-5-5 | 4 | 10 | 299.640 | US$ 0,62 |
 | security-reviewer | claude-haiku-5-5 | 1 | 0 | 11.028 | US$ 0,01 |
-| dotnet-developer | claude-haiku-5-5 | 2 | 24 | 148.072 | US$ 0,27 |
+| dotnet-developer | claude-haiku-5-5 | 4 | 29 | 257.469 | US$ 0,44 |
 | pipeline-creator | claude-haiku-5-5 | 1 | 2 | 18.468 | US$ 0,03 |
 
 | Área | Linhas alteradas |
 |---|---|
-| .claude | +0 / −0 em 1 arquivo |
-| docs | +103 / −30 em 2 arquivos |
-| src | +267 / −17 em 11 arquivos |
-| tsts | +438 / −10 em 7 arquivos |
-| web | +445 / −127 em 10 arquivos |
+| .claude | +6.004 / −1 em 29 arquivos |
+| docs | +165 / −76 em 3 arquivos |
+| src | +680 / −147 em 21 arquivos |
+| tsts | +1.617 / −162 em 12 arquivos |
+| web | +1.312 / −200 em 13 arquivos |
 
-**Totais:** 1 sessão, 2h 6m de duração, 782.961 tokens, US$ 1,76 estimados.
+**Totais:** 1 sessão, 4h 14m de duração, 1.444.160 tokens, US$ 9,47 estimados.
 <!-- ai-usage:end -->
