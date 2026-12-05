@@ -47,6 +47,10 @@ public sealed class ProducerSalesOrdersSteps
     private sealed record IdResponse(Guid Id);
     private sealed record OrderResponse(string Code);
     private sealed record NotificationResponse(string Code, string Message, string Type);
+    private sealed record Buyer(string Name, string Email, string Cpf);
+
+    /// <summary>Comprador de cada pedido criado pelos cenários, para conferir o detalhe (RQ#0001) sem depender do banco.</summary>
+    private readonly Dictionary<string, Buyer> _buyers = new();
 
     #region Apoio
 
@@ -186,8 +190,11 @@ public sealed class ProducerSalesOrdersSteps
     {
         var email = $"comprador.{Guid.NewGuid():N}@exemplo.com";
         var buyerName = $"{buyerFirstName} da Silva";
+        var cpf = NewCpf();
 
-        await SendAsync(HttpMethod.Post, "/api/v1/customers", body: new { fullName = buyerName, email, document = NewCpf(), password = PASSWORD, phoneNumber = "81999990000" });
+        _buyers[code] = new Buyer(buyerName, email, cpf);
+
+        await SendAsync(HttpMethod.Post, "/api/v1/customers", body: new { fullName = buyerName, email, document = cpf, password = PASSWORD, phoneNumber = "81999990000" });
 
         Assert.True(_response!.IsSuccessStatusCode, _body);
 
@@ -343,4 +350,50 @@ public sealed class ProducerSalesOrdersSteps
     [Then("é pedido o login")]
     public void ThenLoginIsRequired()
         => Assert.Equal(HttpStatusCode.Unauthorized, _response!.StatusCode);
+
+    [When(@"^o usuário da ""([^""]*)"" abre o pedido ""([^""]*)""$")]
+    public Task WhenOpenOrder(string name, string orderCode)
+        => SendAsync(HttpMethod.Get, $"/api/v1/producers/{_producers[name].Slug}/sales/orders/{orderCode}", _producers[name].Token);
+
+    [When(@"^um usuário da ""([^""]*)"" abre o pedido ""([^""]*)"" da ""([^""]*)""$")]
+    public Task WhenOtherProducerOpensOrder(string actor, string orderCode, string owner)
+        => SendAsync(HttpMethod.Get, $"/api/v1/producers/{_producers[owner].Slug}/sales/orders/{orderCode}", _producers[actor].Token);
+
+    [Then(@"^vê o detalhe do pedido ""([^""]*)"" com (\d+) ingressos e total R\$ ([\d.]+,\d{2})$")]
+    public void ThenSeesOrderDetail(string orderCode, int quantity, string total)
+    {
+        Assert.Equal(HttpStatusCode.OK, _response!.StatusCode);
+
+        var detail = JsonDocument.Parse(_body).RootElement;
+
+        Assert.Equal(orderCode, detail.GetProperty("orderCode").GetString());
+        Assert.Equal(quantity, detail.GetProperty("quantity").GetInt32());
+        Assert.Equal(ParseReaisToCents(total), detail.GetProperty("totalCents").GetInt32());
+    }
+
+    [Then(@"^vê os dados do comprador do pedido ""([^""]*)""$")]
+    public void ThenSeesBuyerOfOrder(string orderCode)
+    {
+        Assert.Equal(HttpStatusCode.OK, _response!.StatusCode);
+
+        var buyer = _buyers[orderCode];
+        var json = JsonDocument.Parse(_body).RootElement.GetProperty("buyer");
+
+        Assert.Equal(buyer.Name, json.GetProperty("name").GetString());
+        Assert.Equal(buyer.Email, json.GetProperty("email").GetString());
+        Assert.Equal($"{buyer.Cpf[..3]}.***.***-{buyer.Cpf[^2..]}", json.GetProperty("cpf").GetString());
+    }
+
+    [Then(@"^o CPF completo do comprador do pedido ""([^""]*)"" não aparece na resposta$")]
+    public void ThenFullCpfIsNotInResponse(string orderCode)
+    {
+        var cpf = _buyers[orderCode].Cpf;
+
+        Assert.DoesNotContain(cpf, _body);
+        Assert.DoesNotContain($"{cpf[..3]}.{cpf[3..6]}.{cpf[6..9]}-{cpf[9..]}", _body);
+    }
+
+    [Then("o pedido não é encontrado")]
+    public void ThenOrderIsNotFound()
+        => Assert.Equal(HttpStatusCode.NotFound, _response!.StatusCode);
 }

@@ -20,6 +20,39 @@ export type ProducerSalesOrder = {
   commissionCents: number;
 };
 
+/** Comprador do detalhe: e-mail completo; o CPF já vem ofuscado pela API (só 3 primeiros e 2 últimos dígitos). */
+export type ProducerSalesOrderBuyer = { name: string; email: string; cpf: string };
+
+/** Item do detalhe: uma linha por lote comprado no pedido. Preços em centavos. */
+export type ProducerSalesOrderDetailItem = { batchName: string; quantity: number; unitPriceCents: number; totalCents: number };
+
+/** Pagamento do pedido (PIX). Sem pagamento localizado, o detalhe traz `payment: null`. */
+export type ProducerSalesOrderPayment = { method: string; integrationName: string; status: string };
+
+/** Valor de intermediação. Enquanto `available` for `false`, `amountCents` é o default 0 (sem cálculo ainda). */
+export type ProducerSalesOrderAmount = { available: boolean; amountCents: number };
+
+/** Intermediação (afiliado e taxa Ntix): `NOT_AVAILABLE` até o plano de intermediação existir. */
+export type ProducerSalesOrderIntermediation = {
+  status: "NOT_AVAILABLE";
+  affiliate: ProducerSalesOrderAmount;
+  ntixFee: ProducerSalesOrderAmount;
+};
+
+/** Resposta de `GET /api/v1/producers/{slug}/sales/orders/{orderCode}` (contrato v2, RQ#0001). */
+export type ProducerSalesOrderDetail = {
+  orderCode: string;
+  paidAt: string;
+  channel: SalesChannel;
+  event: { id: string; name: string };
+  totalCents: number;
+  quantity: number;
+  buyer: ProducerSalesOrderBuyer;
+  items: ProducerSalesOrderDetailItem[];
+  payment: ProducerSalesOrderPayment | null;
+  intermediation: ProducerSalesOrderIntermediation;
+};
+
 /** Filtros da consulta. `dataInicio` e `dataFim` são datas `AAAA-MM-DD` (RN8), dias inclusivos. */
 export type SalesOrderFilter = {
   orderCode?: string;
@@ -75,4 +108,16 @@ export async function getProducerSalesOrders(
       currentItems: headerNumber(headers, "X-Current-Items", result.data.length),
     },
   };
+}
+
+/**
+ * Detalhe de um pedido pago da produtora (RQ#0001). Só sob demanda, ao abrir o pedido. Mesmos headers da lista
+ * (authorizedRequest). Erros: 404 SALES_ORDER_NOT_FOUND, 400 SALES_ORDER_CODE_INVALID, 499 cancelada.
+ */
+export async function getProducerSalesOrder(
+  slug: string,
+  orderCode: string,
+  signal?: AbortSignal,
+): Promise<ApiDataResult<ProducerSalesOrderDetail>> {
+  return authorizedRequest<ProducerSalesOrderDetail>("GET", `${salesRoute(slug)}/${encodeURIComponent(orderCode)}`, { signal });
 }

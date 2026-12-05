@@ -198,5 +198,166 @@
       "costUsd": 2.1662,
       "pricesAsOf": "2026-11-03"
     }
+  },
+  {
+    "pr": 39,
+    "url": "https://github.com/OtavioVB/ntix-backend/pull/39",
+    "branch": "feat/rq0001-detalhes-pedido-produtor",
+    "recordedAt": "2026-12-05T15:43:43.242Z",
+    "commit": "d9df5d2",
+    "sessions": [
+      {
+        "id": "66c7309e-d000-44be-85f3-f6ad6513c033",
+        "name": "Detalhes do pedido - Página produtor",
+        "startedAt": "2026-12-05T14:50:42.081Z",
+        "endedAt": "2026-12-05T15:43:42.419Z",
+        "closed": false,
+        "durationMinutes": 53,
+        "models": {
+          "claude-haiku-5-5": {
+            "input": 246,
+            "output": 62540,
+            "cacheRead": 19803764,
+            "cacheCreate5m": 0,
+            "cacheCreate1h": 275294,
+            "tokens": 62786,
+            "costUsd": 0.2844
+          }
+        },
+        "subagents": [
+          {
+            "type": "architect",
+            "model": "claude-haiku-5-5",
+            "runs": 1,
+            "files": 0,
+            "tokens": 11428,
+            "costUsd": 0.0141
+          },
+          {
+            "type": "gateway-developer",
+            "model": "claude-haiku-5-5",
+            "runs": 1,
+            "files": 2,
+            "tokens": 24000,
+            "costUsd": 0.0294
+          },
+          {
+            "type": "docs-writer",
+            "model": "claude-haiku-5-5",
+            "runs": 1,
+            "files": 3,
+            "tokens": 21360,
+            "costUsd": 0.0279
+          },
+          {
+            "type": "harness-optimizer",
+            "model": "claude-haiku-5-5",
+            "runs": 1,
+            "files": 0,
+            "tokens": 52256,
+            "costUsd": 0.0638
+          },
+          {
+            "type": "react-developer",
+            "model": "claude-haiku-5-5",
+            "runs": 1,
+            "files": 8,
+            "tokens": 55228,
+            "costUsd": 0.0923
+          },
+          {
+            "type": "test-engineer",
+            "model": "claude-haiku-5-5",
+            "runs": 1,
+            "files": 0,
+            "tokens": 111528,
+            "costUsd": 0.2484
+          },
+          {
+            "type": "security-reviewer",
+            "model": "claude-haiku-5-5",
+            "runs": 1,
+            "files": 0,
+            "tokens": 11028,
+            "costUsd": 0.0108
+          },
+          {
+            "type": "dotnet-developer",
+            "model": "claude-haiku-5-5",
+            "runs": 1,
+            "files": 21,
+            "tokens": 90953,
+            "costUsd": 0.1532
+          },
+          {
+            "type": "pipeline-creator",
+            "model": "claude-haiku-5-5",
+            "runs": 1,
+            "files": 2,
+            "tokens": 15943,
+            "costUsd": 0.0167
+          }
+        ]
+      },
+      {
+        "id": "f56fc541-5708-46fa-b555-53b261ab69b1",
+        "name": "Conversa paralela",
+        "startedAt": "2026-12-05T15:15:37.747Z",
+        "endedAt": null,
+        "closed": false,
+        "durationMinutes": 0,
+        "models": {},
+        "subagents": []
+      },
+      {
+        "id": "d012b5e7-1b12-4ace-b439-31a9d0cf9819",
+        "name": "Codegraph para otimização de tokens",
+        "startedAt": "2026-12-05T15:28:51.861Z",
+        "endedAt": null,
+        "closed": false,
+        "durationMinutes": 0,
+        "models": {},
+        "subagents": []
+      }
+    ],
+    "lines": {
+      ".claude": {
+        "add": 115,
+        "del": 7,
+        "files": 8
+      },
+      "outros": {
+        "add": 103,
+        "del": 3,
+        "files": 4
+      },
+      "docs": {
+        "add": 370,
+        "del": 7,
+        "files": 6
+      },
+      "src": {
+        "add": 862,
+        "del": 0,
+        "files": 21
+      },
+      "tsts": {
+        "add": 1317,
+        "del": 1,
+        "files": 9
+      },
+      "web": {
+        "add": 679,
+        "del": 7,
+        "files": 11
+      }
+    },
+    "totals": {
+      "sessions": 3,
+      "durationMinutes": 53,
+      "tokens": 456510,
+      "costUsd": 0.9409,
+      "pricesAsOf": "2026-11-03"
+    }
   }
 ]

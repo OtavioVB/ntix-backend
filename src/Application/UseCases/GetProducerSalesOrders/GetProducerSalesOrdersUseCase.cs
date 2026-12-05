@@ -25,8 +25,6 @@ public sealed class GetProducerSalesOrdersUseCase : IUseCase<GetProducerSalesOrd
     public const string GET_PRODUCER_SALES_ORDERS_CANCELED_NOTIFICATION_CODE = "GET_PRODUCER_SALES_ORDERS_CANCELED";
     private const string GET_PRODUCER_SALES_ORDERS_CANCELED_NOTIFICATION_MESSAGE = "A consulta das vendas foi cancelada.";
 
-    private const int MASKED_ORDER_CODE_CHARACTERS = 4;
-
     private readonly IProducerRepository _producerRepository;
     private readonly ISalesRepository _salesRepository;
     private readonly ILogger<GetProducerSalesOrdersUseCase> _logger;
@@ -68,7 +66,7 @@ public sealed class GetProducerSalesOrdersUseCase : IUseCase<GetProducerSalesOrd
 
             if (producerId is null)
             {
-                GetProducerSalesOrdersLog.ProducerNotFound(_logger, producerSlug);
+                GetProducerSalesOrdersLog.ProducerNotFound(_logger, producerSlug, auditableInfo.ExecutionUser);
 
                 return MethodResult<ProducerSalesOrdersPageOutput>.Error([Notification.Error(PRODUCER_NOT_FOUND_NOTIFICATION_CODE, PRODUCER_NOT_FOUND_NOTIFICATION_MESSAGE)]);
             }
@@ -79,7 +77,7 @@ public sealed class GetProducerSalesOrdersUseCase : IUseCase<GetProducerSalesOrd
                 Items: rows.Select(ToItem).ToArray(),
                 Page: input.Page);
 
-            GetProducerSalesOrdersLog.Served(_logger, producerSlug, DescribeFilter(input.Filter), output.Page.Page, output.Items.Count);
+            GetProducerSalesOrdersLog.Served(_logger, producerSlug, producerId.Value, auditableInfo.ExecutionUser, DescribeFilter(input.Filter), output.Page.Page, output.Items.Count);
 
             return MethodResult<ProducerSalesOrdersPageOutput>.Success(output);
         }
@@ -88,7 +86,8 @@ public sealed class GetProducerSalesOrdersUseCase : IUseCase<GetProducerSalesOrd
             if (ex is OperationCanceledException || cancellationToken.IsCancellationRequested)
                 return MethodResult<ProducerSalesOrdersPageOutput>.Error([Notification.Error(GET_PRODUCER_SALES_ORDERS_CANCELED_NOTIFICATION_CODE, GET_PRODUCER_SALES_ORDERS_CANCELED_NOTIFICATION_MESSAGE)]);
 
-            GetProducerSalesOrdersLog.Failed(_logger, ex);
+            // Só o tipo da exceção: a mensagem crua pode trazer parâmetros.
+            GetProducerSalesOrdersLog.Failed(_logger, ex.GetType().Name, auditableInfo.IsValid ? auditableInfo.ExecutionUser : null);
 
             throw;
         }
@@ -118,16 +117,13 @@ public sealed class GetProducerSalesOrdersUseCase : IUseCase<GetProducerSalesOrd
             CommissionCents: CentsValueObject.Build(0));
     }
 
-    // Log sem dado pessoal: o código do pedido sai mascarado nos 4 últimos caracteres.
+    // Log sem dado pessoal: o código do pedido (ou prefixo do filtro) vai completo, como identificador.
     private static string DescribeFilter(SalesOrderFilterValueObject filter)
     {
-        var orderCode = filter.OrderCode?.Value;
-        var maskedOrderCode = orderCode is null
-            ? "TODOS"
-            : orderCode[..Math.Max(0, orderCode.Length - MASKED_ORDER_CODE_CHARACTERS)] + new string('*', Math.Min(MASKED_ORDER_CODE_CHARACTERS, orderCode.Length));
+        var orderCode = filter.OrderCode?.Value ?? "TODOS";
 
         var period = filter.Period.StartsAtUtc is null && filter.Period.EndsBeforeUtc is null ? "TODOS" : "informado";
 
-        return $"pedido {maskedOrderCode}, evento {filter.EventId?.Value.ToString() ?? "TODOS"}, canal {filter.Channel?.Value.ToString() ?? "TODOS"}, período {period}";
+        return $"pedido {orderCode}, evento {filter.EventId?.Value.ToString() ?? "TODOS"}, canal {filter.Channel?.Value.ToString() ?? "TODOS"}, período {period}";
     }
 }

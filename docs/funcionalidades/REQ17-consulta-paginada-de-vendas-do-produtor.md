@@ -57,6 +57,30 @@ Os filtros ficam no endereço da página, então o link pode ser enviado ou guar
 
 Valor desconhecido de canal ou de página é ignorado, e a tela mostra a página 1. O botão Voltar e o Avançar do navegador trocam os filtros da tela e o campo de pedido acompanha a mudança.
 
+## Detalhe do pedido
+
+Ao clicar no número do pedido na lista, o produtor abre o detalhe daquela venda, sem sair da aba **Vendas e ingressos**. É onde ele confere tudo o que foi pago e a quem.
+
+> Estado: este detalhe está no contrato desta entrega (branch `feat/rq0001-detalhes-pedido-produtor`), ainda não publicado no código. Pontos em aberto estão marcados como **a definir**.
+
+### O que o produtor vê
+
+- **Cabeçalho**: número do pedido, data e hora do pagamento e canal de venda.
+- **Comprador**: nome, e-mail e CPF **ofuscado**. Só uma parte do CPF aparece; o número completo nunca é mostrado (RN10). Formato exato da máscara: **a definir**.
+- **Itens**: evento, lote, quantidade, valor unitário e total.
+- **Pagamento**: data e situação (pago). Demais dados de pagamento: **a definir**.
+- **Intermediação**: aparece como **Não disponível**, com **R$ 0,00** (RN8). Ainda não há cobrança de taxa exibida ao produtor.
+- **Afiliado**: aparece como **Não disponível** (RN9), mesmo quando o canal for de afiliados.
+
+### Passo a passo
+
+1. Na lista de **Vendas e ingressos**, a pessoa encontra o pedido pelo filtro de número, de evento ou de canal.
+2. Clica no número do pedido, na linha da lista.
+3. O detalhe abre no topo da aba, com os blocos acima. Nenhum dado de outra venda aparece junto.
+4. Se o pedido não é da produtora, ou não existe, a tela não mostra dados. Mensagem exata: **a definir**.
+5. Se a sessão deixou de valer, o painel encerra a sessão e a pessoa volta ao login.
+6. Se a pessoa consulta com frequência demais em pouco tempo, recebe um aviso para aguardar um instante e tentar de novo. Texto exato: **a definir**.
+
 ## Regras de negócio
 
 | Regra | Comportamento | Mensagem que a pessoa recebe |
@@ -68,6 +92,10 @@ Valor desconhecido de canal ou de página é ignorado, e a tela mostra a página
 | RN5. Ordem | Do pagamento mais recente ao mais antigo. Em caso de empate de horário, pelo código do pedido. | A lista aparece nessa ordem. |
 | RN6. Valor unitário | É o valor que o comprador pagou no lote da venda, não o preço atual do lote. Total = valor unitário × quantidade. | Valores da venda, em reais. |
 | RN7. Sem métrica de funil | A consulta é só leitura. Não gera métrica de negócio nem painel. Os registros técnicos guardam o filtro e a quantidade devolvida, sem nome nem e-mail. | Sem mensagem visível. |
+| RN8. Intermediação ainda não disponível | No detalhe, a taxa de intermediação aparece como não disponível, com valor R$ 0,00. Nenhum valor de taxa é calculado para a tela. | "Não disponível" e "R$ 0,00" |
+| RN9. Afiliado ainda não disponível | No detalhe, o afiliado aparece como não disponível, mesmo em venda de canal de afiliados. | "Não disponível" |
+| RN10. CPF nunca completo | O CPF do comprador só aparece ofuscado, em qualquer tela, resposta ou registro. O número completo não sai do servidor. | Só a parte ofuscada do CPF |
+| RN11. Limite de consultas por dispositivo | Consultas são limitadas a 10 por segundo por dispositivo. Passou do limite, a consulta é recusada e pode ser repetida em instantes. Hoje o limite do gateway conta por IP (ver seção de implementação). | Aviso para aguardar e tentar de novo: **a definir** |
 
 ## Como funciona por dentro
 
@@ -120,6 +148,56 @@ flowchart LR
     U --> R --> DB[(PostgreSQL: orders.sale_entry, orders.order, customers, events)]
 ```
 
+### Detalhe do pedido: sequência
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor P as Produtor
+    participant W as Tela Vendas e ingressos (web)
+    participant G as Gateway (Nginx)
+    participant A as API
+    participant DB as Banco (PostgreSQL)
+    P->>W: clica no número do pedido
+    W->>G: pede o detalhe do pedido com o token do produtor
+    G->>G: confere o limite de consultas por dispositivo
+    G->>A: repassa a consulta
+    A->>A: confere o token e se o pedido é da produtora
+    A->>DB: lê o pedido, o comprador e os itens
+    DB-->>A: dados
+    A->>A: ofusca o CPF e monta a resposta sem cache
+    A-->>G: 200 com o detalhe, ou recusa
+    G-->>W: resposta
+    W-->>P: detalhe na tela
+    Note over A,W: Recusas e códigos: a definir na consonância
+```
+
+### Detalhe do pedido: visão de arquitetura
+
+```mermaid
+flowchart LR
+    subgraph Front["web/ (React)"]
+        D[Detalhe do pedido na aba Vendas]
+    end
+    subgraph GW["gateway/ (Nginx)"]
+        L[Limite de consultas por dispositivo]
+    end
+    subgraph API["src/WebApi"]
+        C[Controller de detalhe, a definir]
+    end
+    subgraph App["src/Application"]
+        U[Caso de uso de detalhe, a definir]
+    end
+    subgraph Dom["src/Domain"]
+        V[Objeto de valor de CPF ofuscado]
+    end
+    subgraph Inf["src/Infra"]
+        R[Consulta do pedido]
+    end
+    D --> L --> C --> U --> V
+    U --> R --> DB[(PostgreSQL: orders, customers, events)]
+```
+
 ## Na implementação
 
 | Peça | Onde |
@@ -135,6 +213,8 @@ flowchart LR
 | Tela | `web/src/pages/panel/production/SalesRealPage.tsx`, cliente em `web/src/api/sales.ts`, rota em `PanelRoutes.tsx` (com `?api=real`; a demonstração continua com a página fictícia). |
 | Códigos de recusa | 400 `SALES_ORDER_FILTER_INVALID` (filtro ou paginação inválidos); 404 `PRODUCER_NOT_FOUND` (produtora inexistente); 499 `GET_PRODUCER_SALES_ORDERS_CANCELED` (consulta cancelada pelo cliente); 401 e 403 pela política de acesso. |
 | Logs | Filtro com o código do pedido mascarado nos 4 últimos caracteres, página e quantidades. Sem nome nem e-mail. Eventos 9151 a 9155. |
+| Detalhe do pedido (previsto) | Rota de detalhe por código de pedido: **a definir**. Ainda não existe no código. A tela do detalhe e o clique na linha também estão pendentes: `SalesRealPage.tsx` mostra o número do pedido como texto, sem clique. |
+| Limite de consultas (divergência) | Contrato: 10 por segundo por dispositivo (identificado pelo `X-Device-Id`, somado ao `jti` do token). Código atual: `gateway/ntix.conf` aplica `ntix_per_ip` (10 por segundo por IP) e burst 5 na rota de vendas. O `X-Device-Id` vem do cliente: serve para conter abuso, não para autorizar. Ver `docs/seguranca/RQ0001-seguranca.md`. |
 | Testes | Unitários (valores de filtro e paginação, caso de uso, controller), integrados (PostgreSQL real: isolamento entre produtoras, prefixo, ordenação, contagem, canal, só pagos), funcionais (critérios de aceite), front (filtros na URL e cabeçalhos), carga k6 em `tsts/LoadTests/producer-sales-orders-tests.js` (escrito, não executado). |
 
 ### Critérios de aceite resumidos

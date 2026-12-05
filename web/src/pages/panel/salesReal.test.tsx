@@ -269,6 +269,8 @@ describe("vendas na API: rolagem infinita", () => {
 
     renderAt("/painel/vendas");
     await screen.findByText("P0");
+    // O observer nasce num useEffect, que pode rodar depois do texto aparecer: espera o registro antes de disparar.
+    await waitFor(() => expect(onIntersect).toBeDefined());
     act(() => onIntersect?.([{ isIntersecting: true } as IntersectionObserverEntry], {} as IntersectionObserver));
 
     expect(await screen.findByText("Z0")).toBeInTheDocument();
@@ -460,5 +462,53 @@ describe("demonstração intacta", () => {
     expect(screen.getByRole("heading", { name: "Vendas e ingressos" })).toBeInTheDocument();
     expect(screen.queryByLabelText("Número do pedido")).not.toBeInTheDocument();
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("vendas na API: detalhe do pedido", () => {
+  it("o código do pedido é link para o detalhe, e clicar na linha também leva até lá", async () => {
+    const user = userEvent.setup();
+    routeFetch([
+      eventsHandler,
+      { method: "GET", path: SALES_PATH, reply: () => jsonResponse(200, [order()], pageHeaders(1)) },
+      { method: "GET", path: /\/sales\/orders\/NX7K2QH9MP$/, reply: () => jsonResponse(404, [{ code: "SALES_ORDER_NOT_FOUND", message: "Pedido não encontrado." }]) },
+    ]);
+
+    renderAt("/painel/vendas");
+
+    const link = await screen.findByRole("link", { name: "NX7K2QH9MP" });
+    expect(link).toHaveAttribute("href", "/painel/vendas/NX7K2QH9MP/detalhes");
+
+    const row = link.closest("tr") as HTMLElement;
+    await user.click(within(row).getByText("Marina Souza"));
+    await waitFor(() => expect(location()).toBe("/painel/vendas/NX7K2QH9MP/detalhes"));
+  });
+
+  it("o link do pedido recebe o foco e abre o detalhe com Enter (teclado)", async () => {
+    const user = userEvent.setup();
+    routeFetch([
+      eventsHandler,
+      { method: "GET", path: SALES_PATH, reply: () => jsonResponse(200, [order()], pageHeaders(1)) },
+      { method: "GET", path: /\/sales\/orders\/NX7K2QH9MP$/, reply: () => jsonResponse(404, [{ code: "SALES_ORDER_NOT_FOUND", message: "Pedido não encontrado." }]) },
+    ]);
+
+    renderAt("/painel/vendas");
+
+    const link = await screen.findByRole("link", { name: "NX7K2QH9MP" });
+    link.focus();
+    await user.keyboard("{Enter}");
+    await waitFor(() => expect(location()).toBe("/painel/vendas/NX7K2QH9MP/detalhes"));
+  });
+});
+
+describe("modo real sem a faixa de demonstração", () => {
+  it("a faixa com o texto de vendas fictícias não aparece com ?api=real", async () => {
+    routeFetch([eventsHandler, { method: "GET", path: SALES_PATH, reply: () => jsonResponse(200, [], pageHeaders(0)) }]);
+
+    renderAt("/painel/vendas");
+
+    await screen.findByRole("heading", { name: "Suas primeiras vendas começam por aqui" });
+    expect(screen.queryByText(/vendas fictícias, sem API conectada/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Ambiente de demonstração" })).not.toBeInTheDocument();
   });
 });

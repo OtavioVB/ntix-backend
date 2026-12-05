@@ -7,6 +7,8 @@ export default defineConfig({
   plugins: [react(), basicSsl({ name: "ntix-dev" })],
   // host: aberto na rede local, para testar no celular pelo IP deste computador.
   server: { port: 5173, strictPort: true, host: true },
+  // Sem sourcemap no build publicado: o código-fonte não sai junto com o bundle (RQ#0001, item 5 de segurança).
+  build: { sourcemap: false },
   test: {
     environment: "jsdom",
     setupFiles: "./src/test-setup.ts",

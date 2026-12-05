@@ -9,8 +9,9 @@ export const LANES = {
   "test-engineer": ["tsts/"],
   "react-developer": ["web/"],
   "gateway-developer": ["gateway/"],
-  "docs-writer": ["docs/funcionalidades/", "docs/README.md"],
-  "harness-optimizer": [".claude/", "CLAUDE.md", "docs/arquitetura-de-ia.md", "docs/rfcs/"],
+  "pipeline-creator": [".github/workflows/", "docs/pipeline/"],
+  "docs-writer": ["docs/funcionalidades/", "docs/seguranca/", "docs/README.md"],
+  "harness-optimizer": [".claude/", "CLAUDE.md", "docs/arquitetura-de-ia.md", "docs/rfcs/", "docs/planos/"],
 };
 
 // Caminho relativo à raiz com barras normais; null quando fica fora do repositório.

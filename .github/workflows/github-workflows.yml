@@ -13,6 +13,7 @@ permissions:
 env:
   DOTNET_VERSION: 10.0.x
   BUILD_CONFIGURATION: Release
+  NODE_VERSION: "24"
 
 jobs:
   build:
@@ -105,6 +106,27 @@ jobs:
           dotnet-version: ${{ env.DOTNET_VERSION }}
       - name: Rodar testes funcionais
         run: dotnet test tsts/FunctionalTests/FunctionalTests.csproj --configuration ${{ env.BUILD_CONFIGURATION }}
+
+  verificar-sourcemap-producao:
+    name: Verificar sourcemap do frontend
+    # Bloqueia o deploy-web: sourcemap publicado expõe o código-fonte (RQ#0001).
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Instalar as dependências do frontend
+        run: npm ci --no-audit --no-fund
+        working-directory: web
+      - name: Compilar o frontend de produção e verificar sourcemap
+        run: node node_modules/vite/bin/vite.js build && node scripts/check-no-sourcemap.mjs dist
+        working-directory: web
+      - name: Compilar a demonstração e verificar sourcemap
+        run: node node_modules/vite/bin/vite.js build --mode demo --outDir dist-demo --emptyOutDir && node scripts/check-no-sourcemap.mjs dist-demo
+        working-directory: web
 
   deploy:
     name: Implantar na VPS
@@ -211,7 +233,7 @@ jobs:
   deploy-web:
     name: Implantar o frontend na VPS
     # Roda em paralelo com o deploy da API: os scripts da VPS se serializam onde disputam recursos.
-    needs: functional-tests
+    needs: [functional-tests, verificar-sourcemap-producao]
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     environment: Production
@@ -250,3 +272,30 @@ jobs:
           for host in ntix.com.br produtores.ntix.com.br demo.ntix.com.br; do
             ssh vps "curl --fail --silent --output /dev/null --connect-to '$host:443:127.0.0.1:443' 'https://$host/'"
           done
+
+      - name: Verificar sourcemap publicado
+        # Confere os JS e CSS servidos por cada host: sem sourceMappingURL e sem arquivo .map (RQ#0001).
+        run: |
+          ssh vps 'bash -s' <<'EOF'
+          set -euo pipefail
+          falhas=0
+          for host in ntix.com.br produtores.ntix.com.br demo.ntix.com.br; do
+            base="https://$host"
+            resolve="$host:443:127.0.0.1:443"
+            pagina="$(curl --fail --silent --connect-to "$resolve" "$base/")"
+            ativos="$(grep -oE '/assets/[^"[:space:]]+\.(js|css)' <<<"$pagina" | sort -u || true)"
+            [ -n "$ativos" ] || { echo "::error::$host: nenhum JS ou CSS encontrado na página"; exit 1; }
+            while IFS= read -r ativo; do
+              conteudo="$(curl --fail --silent --connect-to "$resolve" "$base$ativo")"
+              if grep -q 'sourceMappingURL' <<<"$conteudo"; then
+                echo "::error::$host$ativo: sourceMappingURL publicado"; falhas=1
+              fi
+              codigo="$(curl --silent --output /dev/null --write-out '%{http_code}' --connect-to "$resolve" "$base$ativo.map")"
+              if [ "$codigo" = "200" ]; then
+                echo "::error::$host$ativo.map publicado"; falhas=1
+              fi
+            done <<<"$ativos"
+          done
+          [ "$falhas" -eq 0 ] && echo "Nenhum sourcemap publicado nos hosts do frontend."
+          exit "$falhas"
+          EOF

@@ -1,3 +1,4 @@
+using Domain.ValueObjects;
 using Infra.PostgreSql.Base.Connection.Interfaces;
 using Infra.PostgreSql.Base.UnitOfWork;
 using Infra.PostgreSql.Repositories.Orders.Interfaces;
@@ -307,5 +308,91 @@ public sealed class SalesRepository : ISalesRepository
         }
 
         return items;
+    }
+
+    // RQ#0001: o pedido é achado pelo código e pelo produtor do token. Pagamento em LEFT JOIN, só o PAID; pedido antigo sem cobrança paga vem com pagamento nulo.
+    private const string SELECT_ORDER_DETAIL_SQL = """
+        SELECT o.id_order, o.code, o.paid_at, o.sales_channel, o.total_amount, e.id_event, e.title, c.full_name, c.email, c.document,
+               p.payment_method, pi.name, p.status
+        FROM orders.orders AS o
+        JOIN events.event AS e ON e.id_event = o.id_event
+        JOIN customers.customer AS c ON c.id_customer = o.id_customer
+        LEFT JOIN payments.payment AS p ON p.id_order = o.id_order AND p.status = 'PAID'
+        LEFT JOIN payments.producer_integration AS pi ON pi.id_producer_integration = p.id_producer_integration
+        WHERE o.code = @code AND o.id_producer = @id_producer AND o.status = 'PAID'
+        LIMIT 1;
+        """;
+
+    private const string SELECT_ORDER_DETAIL_ITEMS_SQL = """
+        SELECT oi.batch_name, oi.quantity, oi.unit_price
+        FROM orders.order_item AS oi
+        WHERE oi.id_order = @id_order
+        ORDER BY oi.batch_name, oi.id_order_item;
+        """;
+
+    public async Task<SalesOrderDetailModel?> GetOrderByProducerAsync(Guid producerId, string orderCode, CancellationToken cancellationToken = default)
+    {
+        using var activity = StartDatabaseActivity(nameof(GetOrderByProducerAsync), "orders.orders");
+
+        // Leitura sem transação: a conexão é própria desta consulta.
+        await using var connection = await _readConnections.OpenAsync(cancellationToken);
+
+        Guid orderId;
+        SalesOrderDetailModel? order = null;
+
+        await using (var command = new NpgsqlCommand(SELECT_ORDER_DETAIL_SQL, connection))
+        {
+            command.Parameters.Add("@code", NpgsqlDbType.Varchar).Value = orderCode;
+            command.Parameters.Add("@id_producer", NpgsqlDbType.Uuid).Value = producerId;
+
+            await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+
+            if (!await reader.ReadAsync(cancellationToken))
+                return null;
+
+            orderId = reader.GetGuid(0);
+
+            // O CPF é ofuscado aqui, no mapeamento: o documento completo não vai para o model nem para fora da Infra.
+            var buyerDocument = OffuscatedValueObject.Build(OffuscatedDataType.CPF, reader.GetString(9));
+
+            SalesOrderPaymentModel? payment = reader.IsDBNull(10)
+                ? null
+                : new SalesOrderPaymentModel(
+                    PaymentMethod: reader.GetString(10),
+                    IntegrationName: reader.GetString(11),
+                    Status: reader.GetString(12));
+
+            order = new SalesOrderDetailModel(
+                OrderCode: reader.GetString(1),
+                PaidAt: reader.GetDateTime(2),
+                SalesChannel: reader.GetString(3),
+                TotalAmount: reader.GetDecimal(4),
+                EventId: reader.GetGuid(5),
+                EventTitle: reader.GetString(6),
+                BuyerName: reader.GetString(7),
+                BuyerEmail: reader.GetString(8),
+                BuyerDocument: buyerDocument,
+                Payment: payment,
+                Items: []);
+        }
+
+        var items = new List<SalesOrderDetailItemModel>();
+
+        await using (var command = new NpgsqlCommand(SELECT_ORDER_DETAIL_ITEMS_SQL, connection))
+        {
+            command.Parameters.Add("@id_order", NpgsqlDbType.Uuid).Value = orderId;
+
+            await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+
+            while (await reader.ReadAsync(cancellationToken))
+            {
+                items.Add(new SalesOrderDetailItemModel(
+                    BatchName: reader.GetString(0),
+                    Quantity: reader.GetInt32(1),
+                    UnitPrice: reader.GetDecimal(2)));
+            }
+        }
+
+        return order is null ? null : order with { Items = items };
     }
 }

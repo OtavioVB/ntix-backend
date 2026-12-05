@@ -2,7 +2,7 @@
 
 > **Documento vivo.** Toda mudança na estrutura de IA (agentes, skills, hooks, memória, grafo, permissões) atualiza este guia no mesmo PR: o diagrama afetado, o glossário e a [linha do tempo](#10-linha-do-tempo-da-evolução). O hook `bash-guard` barra o push que mexe na estrutura de IA sem mexer aqui.
 >
-> Última atualização: 2026-12-01, regra "sem tipo primitivo sem objeto de valor" e consulta sem `IUnitOfWork` nem contagem total no padrão de `full-cycle` e nos agentes `dotnet-developer`, `test-engineer` e `architect`; squad inteira em Haiku 5.5 com esforço baixo (pedido do usuário; antes Opus em architect, orchestrator, harness-optimizer, security-reviewer e gateway-developer), agente gateway-developer (raia gateway/ garantida pelo lane-guard) funil de métricas só com motivação de negócio (consulta de leitura sem funil nem painel) e `bash-guard` devolvendo o comando exato da esteira local (log em arquivo, só veredito e resumos).
+> Última atualização: 2026-12-05, agente `pipeline-creator` (única mão na esteira do GitHub Actions, raia `.github/workflows/` e `docs/pipeline/`), skill `rest-routes` (convenção de rotas REST, aplicada por `architect` e `gateway-developer`), planos de trabalho em `docs/planos/` com numeração `RQ` de quatro dígitos, e o hook `ai-usage` (modo `stop`) atualizando a seção de uso de IA do plano da branch a cada fim de turno. Antes, 2026-12-01, regra "sem tipo primitivo sem objeto de valor" e consulta sem `IUnitOfWork` nem contagem total no padrão de `full-cycle` e nos agentes `dotnet-developer`, `test-engineer` e `architect`; squad inteira em Haiku 5.5 com esforço baixo (pedido do usuário; antes Opus em architect, orchestrator, harness-optimizer, security-reviewer e gateway-developer), agente gateway-developer (raia gateway/ garantida pelo lane-guard) funil de métricas só com motivação de negócio (consulta de leitura sem funil nem painel) e `bash-guard` devolvendo o comando exato da esteira local (log em arquivo, só veredito e resumos).
 
 Este guia explica como a inteligência artificial trabalha neste repositório. Ele começa pelo básico, para quem nunca usou um agente de IA, e vai se aprofundando. Se um termo não fizer sentido, ele está no [glossário](#12-glossário).
 
@@ -74,6 +74,7 @@ flowchart TB
         HO[harness-optimizer<br/>Haiku 5.5 · melhora a squad]
         SR[security-reviewer<br/>Haiku 5.5 · segurança e grayware]
         GW[gateway-developer<br/>Haiku 5.5 · gateway/ Nginx]
+        PC[pipeline-creator<br/>Haiku 5.5 · esteira em .github/workflows/]
     end
 
     subgraph Contexto["Contexto: o que a IA sabe"]
@@ -130,6 +131,7 @@ Cada agente é um arquivo em `.claude/agents/` com papel, ferramentas e modelo. 
 | `harness-optimizer` | Haiku 5.5 | Leitura, escrita, edição, shell | Mexer no próprio processo segue o catálogo e a avaliação antes e depois; só o que se verifica entra |
 | `security-reviewer` | Haiku 5.5 | Leitura, shell | Só ler e verificar mantém o revisor independente de quem corrige; a checagem vem do Grep e dos scans |
 | `gateway-developer` | Haiku 5.5 | Leitura, escrita, edição, shell | A borda segue o OpenAPI e a política publicada; o que for crítico volta como pergunta ao supervisor |
+| `pipeline-creator` | Haiku 5.5 | Leitura, escrita, edição, shell | A esteira é um lugar só: um dono evita que dois agentes mexam no mesmo workflow; cada mudança leva o documento em `docs/pipeline/` |
 
 Todos rodam com Claude Haiku 5.5 e esforço baixo (`effort: low`). Mudança em 2026-12-01, por pedido do usuário: a squad inteira ficou no mesmo modelo, com a regra de escalar o que é crítico ao supervisor em vez de ao Opus.
 
@@ -156,8 +158,9 @@ flowchart TB
         DEV[dotnet-developer<br/>src/ · data/]
         TE[test-engineer<br/>tsts/]
         RE[react-developer<br/>web/]
-        DW[docs-writer<br/>docs/funcionalidades/]
+        DW[docs-writer<br/>docs/funcionalidades/ · docs/seguranca/]
         GW[gateway-developer<br/>gateway/]
+        PC[pipeline-creator<br/>.github/workflows/ · docs/pipeline/]
     end
 
     subgraph Processo["Processo (em paralelo, quando há desvio ou atrito)"]
@@ -171,6 +174,7 @@ flowchart TB
     RE -- lacunas de contrato --> SUP
     SUP -- 3. Contrato v2 --> DEV & TE & DW
     SUP -- 4. revisão sensível --> SR
+    SUP -. esteira .-> PC
     SUP -. desvio .-> HO
 ```
 
@@ -181,10 +185,11 @@ flowchart TB
 | `dotnet-developer` | Código de produção .NET seguindo o caso mais parecido | `src/`, `data/` | Fan-out |
 | `test-engineer` | Unitários, integrados, funcionais e k6 escritos contra o contrato; roda as suítes quando o supervisor avisa | `tsts/` | Fan-out, junto com o código |
 | `react-developer` | Telas e integração com a API pelo Design System; aponta o que falta no contrato | `web/` | Fan-out, quando há tela |
-| `docs-writer` | Documento da funcionalidade em linguagem de negócio, com diagramas; passada de consonância no fim | `docs/funcionalidades/`, `docs/README.md` | Fan-out e fechamento |
+| `docs-writer` | Documento da funcionalidade em linguagem de negócio, com diagramas; passada de consonância no fim | `docs/funcionalidades/`, `docs/seguranca/`, `docs/README.md` | Fan-out e fechamento |
 | `security-reviewer` | Revisão de segurança, conformidade e reputação; CRÍTICA bloqueia | Só lê | Mudança sensível, antes do PR |
 | `gateway-developer` | Mapeia rotas do OpenAPI para `location` do Nginx, rate limit, cabeçalhos e Retry-After; devolve situação crítica ao supervisor | `gateway/` | Fan-out, quando um endpoint é exposto ou a política de borda muda |
-| `harness-optimizer` | Transforma desvio e atrito em skill, hook ou regra; consulta o catálogo antes de criar | `.claude/`, `CLAUDE.md`, `docs/arquitetura-de-ia.md`, `docs/rfcs/` | Desvio, retro do fim do trabalho |
+| `harness-optimizer` | Transforma desvio e atrito em skill, hook ou regra; consulta o catálogo antes de criar; cria o plano do trabalho em `docs/planos/` | `.claude/`, `CLAUDE.md`, `docs/arquitetura-de-ia.md`, `docs/rfcs/`, `docs/planos/` | Desvio, retro do fim do trabalho, plano aprovado |
+| `pipeline-creator` | Jobs, steps, ambientes e segredos da esteira com nomes semânticos; documenta cada job (objetivo, gatilho, entradas, o que falha e como reproduzir); segredo ou permissão nova volta BLOQUEADO | `.github/workflows/`, `docs/pipeline/` | Esteira nova ou alterada |
 
 **A experiência manda.** O contrato nasce da tela de demonstração. Se a tela mostra algo que a API não devolve, o `react-developer` não contorna no front: devolve a lacuna, o supervisor publica o **Contrato v2** e o backend passa a entregar. Regra de negócio nova vira pergunta para você.
 
@@ -203,7 +208,7 @@ flowchart TB
   | `lane-guard` | Antes de Edit/Write | Nega a escrita de um subagente fora da raia dele |
   | `agent-verify` | Fim do `dotnet-developer` e do `react-developer` | Compila `src/` ou roda os testes do front; vermelho devolve o erro ao próprio subagente |
   | `stop-tests` | Fim do turno do supervisor | Roda `run-tests.sh all` sozinho se o código mudou desde o último verde; vermelho impede encerrar sem tratar |
-  | `ai-usage` | Início e fim de sessão e de subagente, e depois de push e PR | Registra o uso de IA e publica a seção na descrição do PR ([seção 8.2](#82-observabilidade-do-uso-de-ia)) |
+  | `ai-usage` | Início e fim de sessão e de subagente, fim de turno, e depois de push e PR | Registra o uso de IA, publica a seção na descrição do PR e no plano da branch em `docs/planos/` ([seção 8.2](#82-observabilidade-do-uso-de-ia)) |
   | `codegraph-sync` | Início e fim da sessão | Atualiza o grafo de código ao abrir (ou cria, em máquina nova) e de novo ao fechar, em segundo plano, para a próxima sessão já começar com o que esta mudou |
   | `ai-memory-check` | Início da sessão | Garante o ai-memory conectado e avisa peça do harness sem página no catálogo |
 
@@ -483,6 +488,8 @@ sequenceDiagram
 
 A seção fica entre `<!-- ai-usage:start -->` e `<!-- ai-usage:end -->`; o resto da descrição não é tocado, e a IA não escreve nem apaga a seção à mão. Os arquivos temporários ficam fora do Git. Só contagens saem: nenhum prompt, conteúdo de mensagem ou segredo. Se algo falhar, o hook fica em silêncio e não bloqueia o trabalho.
 
+No fim de cada turno (`Stop`), o mesmo bloco é atualizado no plano da branch: a branch `feat/rq0001-...` atualiza `docs/planos/RQ0001-*.md`, se o plano já existir. Sem plano, o hook não cria arquivo. O plano é criado à mão pelo `harness-optimizer`, com a numeração `RQ` de quatro dígitos descrita em `docs/planos/README.md`.
+
 ## 9. Casos reais
 
 ### Caso 1: requisito de ponta a ponta (REQ5, login do produtor)
@@ -579,6 +586,7 @@ timeline
         Supervisor Pattern : frentes em paralelo, react-developer, docs-writer, raias (lane-guard)
         Supervisor Pattern : testes sozinhos (agent-verify, stop-tests), uso de IA no PR (ai-usage), catálogo do harness
         REQ17 : agente gateway-developer (raia gateway/)
+        2026-12-05 : agente pipeline-creator (esteira), skill rest-routes, planos RQ em docs/planos/ com uso de IA a cada turno
         2026-12-01 : squad inteira em Haiku 5.5 com esforço baixo (pedido do usuário)
         2026-12-01 : regra "sem tipo primitivo sem objeto de valor" nos padrões de full-cycle e nos agentes (dotnet-developer, test-engineer, architect)
 ```
@@ -595,6 +603,7 @@ timeline
 | Supervisor Pattern | `react-developer`, `docs-writer`, `lane-guard`, `agent-verify`, `stop-tests`, `ai-usage`, catálogo do harness, `docs/funcionalidades/` | Trabalho em fila, front e documentação de negócio sem dono, testes dependentes de lembrar e nenhuma medida do uso de IA por PR |
 | REQ17 | `gateway-developer` | O gateway Nginx não tinha dono: rotas, rate limit e cabeçalhos ficavam com o supervisor |
 | REQ17 | `bash-guard` (comando da esteira local) | A IA narrava a rodada da esteira e lia o log inteiro; agora recebe uma linha com o comando que grava o log e devolve só `exit=` e os resumos |
+| RQ#0001 | `pipeline-creator`, skill `rest-routes`, `docs/planos/`, uso de IA no plano (`ai-usage`) | A esteira não tinha dono nem documento por job, rotas saíam com verbo da tela, e o custo do trabalho ficava só no PR |
 
 ## 11. Diferenciais
 
@@ -705,6 +714,9 @@ O que esta estrutura tem além de "abrir o Claude Code e pedir":
 | **Custo estimado** | Quanto a implementação custaria pelo preço de API de cada modelo, somando entrada, saída e cache. Aparece em US$ na seção de uso de IA de cada PR. |
 | **Catálogo do harness** | Uma página do ai-memory por hook e por skill, em `procedures/harness/`, consultada antes de criar peça nova. |
 | **Retro** | Revisão curta no fim de cada trabalho atrás de desvio, retrabalho ou verificação manual que possa virar hook. |
+| **Esteira** | O pipeline de integração e entrega do GitHub Actions (`.github/workflows/`): build, testes e análise a cada push. Só o `pipeline-creator` altera; cada job é documentado em `docs/pipeline/`. |
+| **Plano (RQ#NNNN)** | O documento de um trabalho aprovado, em `docs/planos/RQNNNN-*.md`, com número `RQ` de quatro dígitos incremental. Recebe a seção de uso de IA a cada fim de turno. |
+| **Convenção REST** | Regra de nomear rota pelo recurso: plural, identificador no caminho e sem verbo. Vive na skill `rest-routes` e é conferida pelo `architect` e pelo `gateway-developer`. |
 
 ## 13. Como manter este documento vivo
 
@@ -729,13 +741,14 @@ CLAUDE.md                          regras gerais do projeto
 .claude/
   settings.json                    agente principal, hooks, permissões
   agents/                          orchestrator, architect, dotnet-developer, test-engineer, react-developer,
-                                   docs-writer, harness-optimizer, security-reviewer, gateway-developer
+                                   docs-writer, harness-optimizer, security-reviewer, gateway-developer,
+                                   pipeline-creator
   hooks/
     bash-guard.mjs                 testes, cobertura e documentação antes do push; log da esteira bloqueado
     lane-guard.mjs                 escrita só na raia de cada subagente
     agent-verify.mjs               compila src/ ou testa o front no fim do subagente
     stop-tests.mjs                 run-tests.sh all no fim do turno quando o código mudou
-    ai-usage.mjs                   uso de IA (sessões, modelos, subagentes, linhas, tokens) na descrição do PR
+    ai-usage.mjs                   uso de IA (sessões, modelos, subagentes, linhas, tokens) na descrição do PR e no plano docs/planos/
     ai-memory-check.mjs            ai-memory conectado e aviso de peça sem página no catálogo
     codegraph-sync.mjs             atualiza o grafo no SessionStart e no SessionEnd
     lib/local-tests-state.mjs      impressão digital do código e do último run-tests verde
@@ -750,9 +763,12 @@ CLAUDE.md                          regras gerais do projeto
     codegraph/                     grafo de código
     project-memory/                memória (scripts/setup.ps1)
     self-improvement/              guardrails
+    rest-routes/                   convenção de rotas REST (architect, gateway-developer)
 docs/
   arquitetura-de-ia.md             este guia
   funcionalidades/                 documentos de funcionalidade (modelo no README.md)
+  planos/                          planos RQ#NNNN com uso de IA (README.md explica a numeração)
+  pipeline/                        documentação da esteira, uma página por workflow (pipeline-creator)
   rfcs/0012, 0013                  CodeGraph e ai-memory
 
 Fora do repositório (por máquina):
