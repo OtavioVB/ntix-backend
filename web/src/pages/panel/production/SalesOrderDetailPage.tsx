@@ -133,7 +133,7 @@ function OrderDetail({ order }: Readonly<{ order: ProducerSalesOrderDetail }>) {
           {items.length === 0 ? (
             <p className="tile__note">Nenhum item neste pedido.</p>
           ) : (
-            <div className="n-ledger-scroll" tabIndex={0} role="region" aria-label="Itens do pedido">
+            <div className="n-ledger-scroll" role="region" aria-label="Itens do pedido">
               <table className="n-ledger">
                 <thead>
                   <tr>
@@ -211,7 +211,7 @@ export function SalesOrderDetailPage() {
       <>
         <title>Pedido · Ntix</title>
         {backLink}
-        <p className="tile__note" role="status">Carregando o pedido…</p>
+        <output className="tile__note">Carregando o pedido…</output>
       </>
     );
   }

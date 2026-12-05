@@ -393,6 +393,6 @@ public sealed class SalesRepository : ISalesRepository
             }
         }
 
-        return order! with { Items = items };
+        return order is null ? null : order with { Items = items };
     }
 }

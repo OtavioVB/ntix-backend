@@ -265,7 +265,7 @@ export function SalesRealPage() {
                   return (
                   // A linha inteira leva ao detalhe (clique); o teclado chega pelo link do pedido, que é a ação nativa.
                   <tr key={`${index}-${order.orderCode}`} className="sales-row" onClick={(event) => {
-                    if (!(event.target as HTMLElement).closest("a")) navigate(detailHref);
+                    if (!(event.target as HTMLElement).closest("a")) void navigate(detailHref);
                   }}>
                     <td className="n-figure"><Link className="table-link" to={detailHref}>{order.orderCode}</Link></td>
                     <td>{order.buyer.name}<small>{order.buyer.email}</small></td>

@@ -120,7 +120,8 @@ public sealed class ProducerSalesOrderDetailV1ControllerTests
         Assert.Equal(TOO_MANY_REQUESTS, StatusOf(eleventh));
         Assert.False(string.IsNullOrWhiteSpace(_httpContext.Response.Headers[RETRY_AFTER].ToString()));
         Assert.Equal(NO_STORE, _httpContext.Response.Headers[CACHE_CONTROL].ToString());
-        var notification = Assert.Single(Assert.IsAssignableFrom<IEnumerable<Notification>>(Assert.IsType<ObjectResult>(eleventh).Value));
+        var notifications = Assert.IsType<Notification[]>(Assert.IsType<ObjectResult>(eleventh).Value, exactMatch: false);
+        var notification = Assert.Single(notifications);
         Assert.Equal(RATE_LIMIT_EXCEEDED, notification.Code);
     }
 

@@ -60,15 +60,15 @@ Permissão do workflow: `contents: read`. Versões: .NET `10.0.x`, Node `24` (`N
 - **Entradas:** Node `24` (`NODE_VERSION`), `web/package-lock.json`. Nenhum segredo.
 - **Passos:**
   - `Instalar as dependências do frontend`: `npm ci` em `web/`.
-  - `Compilar o frontend de produção e verificar sourcemap`: `npx vite build && npm run check:sourcemap`. Falha se houver arquivo `.map` ou `sourceMappingURL` em `web/dist`.
-  - `Compilar a demonstração e verificar sourcemap`: `npx vite build --mode demo --outDir dist-demo --emptyOutDir && node scripts/check-no-sourcemap.mjs dist-demo`.
+  - `Compilar o frontend de produção e verificar sourcemap`: `node node_modules/vite/bin/vite.js build && node scripts/check-no-sourcemap.mjs dist`. Falha se houver arquivo `.map` ou `sourceMappingURL` em `web/dist`. O binário do Vite (8.3.5) vem do `web/package-lock.json` pelo `npm ci`; sem `npx`.
+  - `Compilar a demonstração e verificar sourcemap`: `node node_modules/vite/bin/vite.js build --mode demo --outDir dist-demo --emptyOutDir && node scripts/check-no-sourcemap.mjs dist-demo`.
 - **Falha quando:** o build gera `.map` ou `sourceMappingURL` em JS ou CSS, ou quando `vite build` falha.
 - **Reproduzir:**
   ```
   cd web
   npm ci
-  npx vite build && npm run check:sourcemap
-  npx vite build --mode demo --outDir dist-demo --emptyOutDir && node scripts/check-no-sourcemap.mjs dist-demo
+  node node_modules/vite/bin/vite.js build && node scripts/check-no-sourcemap.mjs dist
+  node node_modules/vite/bin/vite.js build --mode demo --outDir dist-demo --emptyOutDir && node scripts/check-no-sourcemap.mjs dist-demo
   ```
 - **Observação:** esse job roda `vite build` direto, sem o `tsc --noEmit` do `npm run build`. A checagem de tipos continua no `npm run build` feito na VPS e no `npm run typecheck` local.
 

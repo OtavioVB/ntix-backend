@@ -26,7 +26,7 @@ public sealed class SalesOrderDetailRateLimiter
     private long _lastSweepUtcTicks;
 
     // Admissões sem rastreio (teto cheio e tudo protegido): janela fixa global de 1 s, protegida por trava.
-    private readonly object _untrackedLock = new();
+    private readonly System.Threading.Lock _untrackedLock = new();
     private long _untrackedWindowStartUtcTicks;
     private int _untrackedCount;
 
@@ -149,7 +149,7 @@ public sealed class SalesOrderDetailRateLimiter
     /// <summary>Janela fixa de uma sessão. Estado protegido por trava própria, sem afetar as outras sessões.</summary>
     private sealed class SessionWindow
     {
-        private readonly object _lock = new();
+        private readonly System.Threading.Lock _lock = new();
 
         private long _windowStartUtcTicks;
         private int _count;

@@ -122,10 +122,10 @@ jobs:
         run: npm ci --no-audit --no-fund
         working-directory: web
       - name: Compilar o frontend de produção e verificar sourcemap
-        run: npx vite build && npm run check:sourcemap
+        run: node node_modules/vite/bin/vite.js build && node scripts/check-no-sourcemap.mjs dist
         working-directory: web
       - name: Compilar a demonstração e verificar sourcemap
-        run: npx vite build --mode demo --outDir dist-demo --emptyOutDir && node scripts/check-no-sourcemap.mjs dist-demo
+        run: node node_modules/vite/bin/vite.js build --mode demo --outDir dist-demo --emptyOutDir && node scripts/check-no-sourcemap.mjs dist-demo
         working-directory: web
 
   deploy:
