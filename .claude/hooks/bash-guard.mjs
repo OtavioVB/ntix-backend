@@ -7,11 +7,13 @@
 // 5. `git push` e `gh pr create` de branch com remoto apagado (já mergeada) são negados.
 // 6. `git push` e `gh pr create` que acrescentam pacote NuGet ou npm só passam com RFC nova em docs/rfcs/.
 // 7. `git push` e `gh pr create` com `npx` em .github/workflows (fora de comentário) são negados.
+// 8. `npm ci|install` em web/ e `run-tests.sh` (suítes .NET ou web) não rodam com Vite em web/ ou WebApi local ativos (lib/locks.mjs).
 import { readFileSync } from "node:fs";
 import {
   addedLines, AI_HARNESS_DOC, AI_HARNESS_PATHS, branchRemoteGone, changedCodeFiles, changedFiles, fingerprint, MIN_NEW_COVERAGE,
   newPackages, newRfcs, newUseCaseFolders, readState,
 } from "./lib/local-tests-state.mjs";
+import { conflicts, listProcesses, preflight } from "./lib/locks.mjs";
 
 const input = JSON.parse(readFileSync(0, "utf8"));
 const command = input.tool_input?.command ?? "";
@@ -35,6 +37,20 @@ const runs = (pattern) => new RegExp(AT_COMMAND + pattern, "m").test(command);
 
 if (runs(String.raw`gh\s+run\s+view\b[^|;&\n]*--log`))
   deny(`[ntix] Log completo da esteira gasta token demais. Use ${REPORT}: estado dos checks, só as linhas de erro e o quality gate do Sonar.`);
+
+// 5. Processo que trava arquivos: Vite em web/ segura web/node_modules (npm ci dá EPERM e deixa o install pela metade);
+//    WebApi local segura src/WebApi/bin (build dá MSB3021). Vale também para subagentes.
+// Texto citado (corpo de PR, mensagem de commit, JSON de teste) não é comando: é tirado antes de casar.
+const unquoted = command.replace(/'[^']*'|"[^"]*"/g, " ");
+const runsUnquoted = (pattern) => new RegExp(AT_COMMAND + pattern, "m").test(unquoted);
+const isWebInstall = runsUnquoted(String.raw`npm\s+(ci|install|i)\b`) && (/\bweb\b/.test(command) ||String(input.cwd ?? "").replace(/\\/g, "/").endsWith("/web"));
+const suiteMatch = unquoted.match(new RegExp(AT_COMMAND + String.raw`(?:bash\s+)?(?:\S*[\\/])?run-tests\.sh(?:\s+(\w+))?`, "m"));
+if (isWebInstall || suiteMatch) {
+  const problems = isWebInstall
+    ? conflicts(listProcesses(), { webInstall: true })
+    : preflight(suiteMatch[1] ?? "all");
+  if (problems.length) deny(`${problems.join("\n")}\nDepois tente de novo.`);
+}
 
 const isPush = runs(String.raw`git\s+push\b(?![^;&|\n]*(--delete|\s-d\b))`);
 const isPrCreate = runs(String.raw`gh\s+pr\s+create\b`);

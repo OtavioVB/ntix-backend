@@ -19,6 +19,10 @@ FILTER="${2:-}"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)"
 ENV_FILE="$ROOT/devops/.env"
 CONFIGURATION="${BUILD_CONFIGURATION:-Debug}"
+LOCKS="$ROOT/.claude/hooks/lib/locks.mjs"
+
+# Vite em web/ ou WebApi local travam os arquivos: para cedo, com a causa, em vez de deixar node_modules pela metade.
+if ! node "$LOCKS" preflight "$ROOT" "$SUITE"; then exit 3; fi
 
 read_env() {
     [ -f "$ENV_FILE" ] && grep -E "^$1=" "$ENV_FILE" | tail -1 | cut -d= -f2- | tr -d "'\"\r" || true
@@ -68,7 +72,13 @@ run_dotnet() {
 }
 
 run_web() {
-    (cd "$ROOT/web" && npm ci --no-audit --no-fund >/dev/null && npx tsc --noEmit && npx vitest run --reporter=dot)
+    # npm ci só quando web/node_modules não bate com o package-lock.json (stamp em .claude/.state/web-deps.sha).
+    (cd "$ROOT/web" && {
+        if node "$LOCKS" web-needs-install "$ROOT"; then
+            npm ci --no-audit --no-fund >/dev/null && node "$LOCKS" web-installed "$ROOT"
+        fi
+        npx tsc --noEmit && npx vitest run --reporter=dot
+    })
 }
 
 case "$SUITE" in

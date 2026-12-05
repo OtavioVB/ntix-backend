@@ -75,7 +75,7 @@ public sealed class ProducerSalesV1Controller : RateLimitedApiController
         return Ok(output.Items);
     }
 
-    /// <summary>Detalhe de um pedido pago da produtora (RQ#0001): comprador com CPF ofuscado, itens, pagamento e intermediação. Pedido de outra produtora ou inexistente responde 404.</summary>
+    /// <summary>Detalhe de um pedido pago da produtora (RQ#0001): comprador com CPF ofuscado, evento, bloco financeiro, itens, ingressos, pagamento e integração (contrato v3). Pedido de outra produtora ou inexistente responde 404.</summary>
     [HttpGet("{orderCode}")]
     public async Task<IActionResult> GetProducerSalesOrderAsync(
         [FromServices] IUseCase<GetProducerSalesOrderUseCaseInput, ProducerSalesOrderOutput> useCase,

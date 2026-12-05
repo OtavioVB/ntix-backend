@@ -58,24 +58,33 @@ public sealed class ProducerSalesOrderDetailV1ControllerTests
             OrderCode: OrderCodeValueObject.Build(ORDER_CODE),
             PaidAt: DateTimeValueObject.Build(new DateTime(2026, 11, 2, 15, 0, 0, DateTimeKind.Utc)),
             Status: new ProducerSalesOrderStatusOutput(StatusLabelValueObject.Build("Pago"), StatusToneValueObject.Build(StatusTone.SUCCESS)),
-            Channel: SalesChannelValueObject.Build("HUB"),
-            Event: new ProducerSalesOrderEventOutput(EventIdValueObject.Build(Guid.NewGuid().ToString()), EventTitleValueObject.Build("Festival Horizonte")),
-            TotalCents: CentsValueObject.Build(39000),
+            Channel: new ProducerSalesOrderChannelOutput(SalesChannelValueObject.Build("HUB"), StatusLabelValueObject.Build("Hub da Plataforma")),
+            Event: new GetProducerSalesOrderEventOutput(
+                Id: EventIdValueObject.Build(Guid.NewGuid().ToString())),
+            Financial: new ProducerSalesOrderFinancialOutput(
+                SubtotalCents: CentsValueObject.Build(39000),
+                PlatformFeeCents: CentsValueObject.Build(0),
+                AffiliateFeeCents: CentsValueObject.Build(0),
+                NetCents: CentsValueObject.Build(39000),
+                Status: new ProducerSalesOrderStatusOutput(StatusLabelValueObject.Build("Não disponível"), StatusToneValueObject.Build(StatusTone.DANGER))),
             Quantity: OrderItemQuantityValueObject.Build(3),
             Buyer: new GetProducerSalesOrderBuyerOutput(
-                FullNameValueObject.Build("Marina Souza"),
-                EmailValueObject.Build("marina@exemplo.com"),
-                OffuscatedValueObject.Build(OffuscatedDataType.CPF, "12345678945")),
+                Name: FullNameValueObject.Build("Marina Souza"),
+                Email: EmailValueObject.Build("marina@exemplo.com"),
+                Cpf: OffuscatedValueObject.Build(OffuscatedDataType.CPF, "12345678945")),
             Items: [new GetProducerSalesOrderItemOutput(BatchNameValueObject.Build("Pista"), OrderItemQuantityValueObject.Build(3), CentsValueObject.Build(13000), CentsValueObject.Build(39000))],
-            Tickets: [TicketCodeValueObject.Build("3HK7Q2MP9TBD"), TicketCodeValueObject.Build("8WZ4RVN6XC2F"), TicketCodeValueObject.Build("N6XC2F3HK7Q2")],
+            Tickets: [
+                new ProducerSalesOrderTicketOutput(TicketCodeValueObject.Build("3HK7Q2MP9TBD"), TicketIdValueObject.Build(Guid.NewGuid().ToString())),
+                new ProducerSalesOrderTicketOutput(TicketCodeValueObject.Build("8WZ4RVN6XC2F"), TicketIdValueObject.Build(Guid.NewGuid().ToString())),
+                new ProducerSalesOrderTicketOutput(TicketCodeValueObject.Build("N6XC2F3HK7Q2"), TicketIdValueObject.Build(Guid.NewGuid().ToString())),
+            ],
             Payment: new GetProducerSalesOrderPaymentOutput(
-                new ProducerSalesOrderPaymentMethodOutput(PaymentMethodValueObject.Build("PIX"), StatusLabelValueObject.Build("Pix")),
-                IntegrationNameValueObject.Build("Conta principal"),
-                new ProducerSalesOrderStatusOutput(StatusLabelValueObject.Build("Pago"), StatusToneValueObject.Build(StatusTone.SUCCESS))),
-            Intermediation: new GetProducerSalesOrderIntermediationOutput(
-                new ProducerSalesOrderStatusOutput(StatusLabelValueObject.Build("Não disponível"), StatusToneValueObject.Build(StatusTone.DANGER)),
-                new GetProducerSalesOrderFeeOutput(IntermediationAvailabilityValueObject.Build(false), CentsValueObject.Build(0)),
-                new GetProducerSalesOrderFeeOutput(IntermediationAvailabilityValueObject.Build(false), CentsValueObject.Build(0))));
+                Method: new ProducerSalesOrderPaymentMethodOutput(PaymentMethodValueObject.Build("PIX"), StatusLabelValueObject.Build("Pix")),
+                Status: new ProducerSalesOrderStatusOutput(StatusLabelValueObject.Build("Pago"), StatusToneValueObject.Build(StatusTone.SUCCESS))),
+            Integration: new ProducerSalesOrderIntegrationOutput(
+                ProviderCode: ProviderCodeValueObject.Build("ABACATEPAY"),
+                ProviderName: ProviderNameValueObject.Build("AbacatePay"),
+                IntegrationName: IntegrationNameValueObject.Build("Conta principal")));
 
     private static MethodResult<ProducerSalesOrderOutput> Error(string code)
         => MethodResult<ProducerSalesOrderOutput>.Error([Notification.Error(code, "mensagem")]);

@@ -15,6 +15,8 @@ using Application.UseCases.GetProducerSalesOrder.Inputs;
 using Application.UseCases.GetProducerSalesOrder.Outputs;
 using Application.UseCases.GetProducerSalesOrders.Inputs;
 using Application.UseCases.GetProducerSalesOrders.Outputs;
+using Application.UseCases.GetProducerTicket.Inputs;
+using Application.UseCases.GetProducerTicket.Outputs;
 using Application.UseCases.ReplacePaymentRoute.Inputs;
 using Application.UseCases.ReplacePaymentRoute.Outputs;
 using Domain.BoundedContexts.OrderContext.Enums;
@@ -428,7 +430,7 @@ public sealed class ProducerSalesOrdersUseCasesTests
         Assert.Equal(2, item.Quantity.Value);
         Assert.Equal(PRICE_CENTS, item.UnitPriceCents.Value);
         Assert.Equal(PRICE_CENTS * 2, item.TotalCents.Value);
-        Assert.Equal(PRICE_CENTS * 2, output.TotalCents.Value);
+        Assert.Equal(PRICE_CENTS * 2, output.Financial.SubtotalCents.Value);
         Assert.Equal(sale.BuyerName, output.Buyer.Name.Value);
         Assert.Equal(email, output.Buyer.Email.Value);
         Assert.Equal($"{document[..3]}.***.***-{document[^2..]}", output.Buyer.Cpf.Value);
@@ -451,8 +453,8 @@ public sealed class ProducerSalesOrdersUseCasesTests
         Assert.Equal("Pago", output.Status.Label.Value);
         Assert.Equal(StatusTone.SUCCESS, output.Status.Tone.Value);
         Assert.Equal(2, output.Tickets.Count);
-        Assert.All(output.Tickets, ticket => Assert.False(string.IsNullOrWhiteSpace(ticket.Value)));
-        Assert.Equal(output.Tickets.Count, output.Tickets.Select(ticket => ticket.Value).Distinct().Count());
+        Assert.All(output.Tickets, ticket => Assert.False(string.IsNullOrWhiteSpace(ticket.Code.Value)));
+        Assert.Equal(output.Tickets.Count, output.Tickets.Select(ticket => ticket.Code.Value).Distinct().Count());
     }
 
     [Fact]
@@ -488,6 +490,184 @@ public sealed class ProducerSalesOrdersUseCasesTests
 
         // Assert (RN1: o pedido de outra produtora não aparece para a minha)
         Assert.Null(detail);
+    }
+
+    private const string TICKET_ID_OF_SALE_SQL = """
+        SELECT t.id_ticket FROM orders.ticket AS t JOIN orders.orders AS o ON o.id_order = t.id_order
+        WHERE o.code = @code ORDER BY t.code LIMIT 1;
+        """;
+
+    private const string TICKET_IDS_OF_SALE_SQL = """
+        SELECT string_agg(t.id_ticket::text, ',' ORDER BY t.code) FROM orders.ticket AS t JOIN orders.orders AS o ON o.id_order = t.id_order
+        WHERE o.code = @code;
+        """;
+
+    private const string PROVIDER_OF_PAID_PAYMENT_SQL = """
+        SELECT pr.name FROM payments.payment AS p
+        JOIN orders.orders AS o ON o.id_order = p.id_order
+        JOIN payments.producer_integration AS pi ON pi.id_producer_integration = p.id_producer_integration
+        JOIN payments.provider AS pr ON pr.id_provider = pi.id_provider
+        WHERE o.code = @code AND p.status = 'PAID';
+        """;
+
+    private const string INTEGRATION_NAME_OF_PAID_PAYMENT_SQL = """
+        SELECT pi.name FROM payments.payment AS p
+        JOIN orders.orders AS o ON o.id_order = p.id_order
+        JOIN payments.producer_integration AS pi ON pi.id_producer_integration = p.id_producer_integration
+        WHERE o.code = @code AND p.status = 'PAID';
+        """;
+
+    private const string PROVIDER_CODE_OF_PAID_PAYMENT_SQL = """
+        SELECT pr.code FROM payments.payment AS p
+        JOIN orders.orders AS o ON o.id_order = p.id_order
+        JOIN payments.producer_integration AS pi ON pi.id_producer_integration = p.id_producer_integration
+        JOIN payments.provider AS pr ON pr.id_provider = pi.id_provider
+        WHERE o.code = @code AND p.status = 'PAID';
+        """;
+
+    private const string EVENT_ID_OF_SALE_SQL = "SELECT o.id_event::text FROM orders.orders AS o WHERE o.code = @code;";
+
+    private const string SET_TICKET_USED_SQL = "UPDATE orders.ticket SET status = 'USED' WHERE id_ticket = @id;";
+
+    [Fact]
+    public async Task Given_PaidSaleWithIntegration_When_GettingDetail_Should_TakeTheProviderNameFromTheCatalogAndTheIntegrationName()
+    {
+        // Arrange: o fornecedor vem do JOIN com payments.provider pela integração que processou a cobrança (RQ#0002).
+        var shop = await GivenShopAsync();
+        var sale = await GivenPaidSaleAsync(shop, 1);
+
+        // Act
+        var result = await GetDetailAsync(shop, sale.Code);
+
+        // Assert (contrato v4: código, nome do fornecedor e nome dado pelo produtor; sem observação)
+        Assert.True(result.IsSuccess, string.Join("; ", result.Notifications.Select(notification => notification.Code)));
+        var integration = result.Output!.Integration!;
+        var providerCode = await _fixture.ScalarAsync<string>(PROVIDER_CODE_OF_PAID_PAYMENT_SQL, Text("@code", sale.Code));
+        var providerName = await _fixture.ScalarAsync<string>(PROVIDER_OF_PAID_PAYMENT_SQL, Text("@code", sale.Code));
+        var integrationName = await _fixture.ScalarAsync<string>(INTEGRATION_NAME_OF_PAID_PAYMENT_SQL, Text("@code", sale.Code));
+        Assert.Equal("ABACATEPAY", providerCode);
+        Assert.Equal(providerCode, integration.ProviderCode.Value);
+        Assert.Equal("AbacatePay", providerName);
+        Assert.Equal(providerName, integration.ProviderName.Value);
+        Assert.Equal(integrationName, integration.IntegrationName.Value);
+    }
+
+    [Fact]
+    public async Task Given_PaidSale_When_GettingDetail_Should_ReturnOnlyTheEventIdentifierOfTheSale()
+    {
+        // Arrange: o evento do pedido é o id_event gravado no pedido; o detalhe não traz título, imagem nem local (contrato v4).
+        var shop = await GivenShopAsync();
+        var sale = await GivenPaidSaleAsync(shop, 1);
+
+        // Act
+        var result = await GetDetailAsync(shop, sale.Code);
+
+        // Assert
+        Assert.True(result.IsSuccess, string.Join("; ", result.Notifications.Select(notification => notification.Code)));
+        var storedEventId = await _fixture.ScalarAsync<string>(EVENT_ID_OF_SALE_SQL, Text("@code", sale.Code));
+        Assert.Equal(storedEventId, result.Output!.Event.Id.Value.ToString());
+    }
+
+    [Fact]
+    public async Task Given_PaidSaleWithTwoTickets_When_GettingDetail_Should_ReturnTheIdOfEachTicketFromTheDatabase()
+    {
+        // Arrange
+        var shop = await GivenShopAsync();
+        var sale = await GivenPaidSaleAsync(shop, 2);
+
+        // Act
+        var result = await GetDetailAsync(shop, sale.Code);
+
+        // Assert (id_ticket gravado, na ordem do código, a mesma do banco)
+        Assert.True(result.IsSuccess, string.Join("; ", result.Notifications.Select(notification => notification.Code)));
+        var storedIds = await _fixture.ScalarAsync<string>(TICKET_IDS_OF_SALE_SQL, Text("@code", sale.Code));
+        Assert.Equal(storedIds, string.Join(",", result.Output!.Tickets.Select(ticket => ticket.Id.Value.ToString())));
+    }
+
+    [Fact]
+    public async Task Given_TicketOfMyProducer_When_ReadingTheTicket_Should_ReturnCodeStatusBuyerAndIssueDate()
+    {
+        // Arrange
+        var shop = await GivenShopAsync();
+        var sale = await GivenPaidSaleAsync(shop, 1);
+        var producerId = await _fixture.ScalarAsync<Guid>(PRODUCER_ID_SQL, Text("@slug", shop.ProducerSlug));
+        var ticketId = await _fixture.ScalarAsync<Guid>(TICKET_ID_OF_SALE_SQL, Text("@code", sale.Code));
+        var document = await _fixture.ScalarAsync<string>(CUSTOMER_SQL, new NpgsqlParameter("@id", NpgsqlDbType.Uuid) { Value = sale.CustomerId });
+        var email = await _fixture.ScalarAsync<string>(CUSTOMER_EMAIL_SQL, new NpgsqlParameter("@id", NpgsqlDbType.Uuid) { Value = sale.CustomerId });
+
+        // Act
+        using var scope = _fixture.Services.CreateScope();
+        var ticket = await scope.ServiceProvider.GetRequiredService<ISalesRepository>().GetTicketByProducerAsync(producerId, ticketId);
+
+        // Assert (RQ#0002: VALID, pedido, lote e comprador; CPF ofuscado no mapeamento da Infra; e-mail completo)
+        Assert.NotNull(ticket);
+        Assert.Equal(ticketId, ticket.TicketId);
+        Assert.Equal("VALID", ticket.Status);
+        Assert.Equal(sale.Code, ticket.OrderCode);
+        Assert.Equal("Pista", ticket.BatchName);
+        Assert.Equal(sale.BuyerName, ticket.BuyerName);
+        Assert.Equal(email, ticket.BuyerEmail);
+        Assert.Equal($"{document[..3]}.***.***-{document[^2..]}", ticket.BuyerDocument.Value);
+        Assert.DoesNotContain(document, ticket.BuyerDocument.Value);
+    }
+
+    [Fact]
+    public async Task Given_TicketUsedAtTheDoor_When_ReadingTheTicket_Should_ReturnTheUsedStatus()
+    {
+        // Arrange (a situação USED é gravada pelo check-in; aqui é gravada direto no banco)
+        var shop = await GivenShopAsync();
+        var sale = await GivenPaidSaleAsync(shop, 1);
+        var producerId = await _fixture.ScalarAsync<Guid>(PRODUCER_ID_SQL, Text("@slug", shop.ProducerSlug));
+        var ticketId = await _fixture.ScalarAsync<Guid>(TICKET_ID_OF_SALE_SQL, Text("@code", sale.Code));
+        await _fixture.ExecuteAsync(SET_TICKET_USED_SQL, new NpgsqlParameter("@id", NpgsqlDbType.Uuid) { Value = ticketId });
+
+        // Act
+        using var scope = _fixture.Services.CreateScope();
+        var ticket = await scope.ServiceProvider.GetRequiredService<ISalesRepository>().GetTicketByProducerAsync(producerId, ticketId);
+
+        // Assert
+        Assert.NotNull(ticket);
+        Assert.Equal("USED", ticket.Status);
+    }
+
+    [Fact]
+    public async Task Given_TicketOfAnotherProducer_When_ReadingWithMyProducerId_Should_NotReturnTheTicket()
+    {
+        // Arrange
+        var mine = await GivenShopAsync();
+        var other = await GivenShopAsync();
+        var otherSale = await GivenPaidSaleAsync(other, 1);
+        var myProducerId = await _fixture.ScalarAsync<Guid>(PRODUCER_ID_SQL, Text("@slug", mine.ProducerSlug));
+        var otherTicketId = await _fixture.ScalarAsync<Guid>(TICKET_ID_OF_SALE_SQL, Text("@code", otherSale.Code));
+
+        // Act
+        using var scope = _fixture.Services.CreateScope();
+        var ticket = await scope.ServiceProvider.GetRequiredService<ISalesRepository>().GetTicketByProducerAsync(myProducerId, otherTicketId);
+
+        // Assert (RQ#0002: ingresso de outra produtora não aparece para a minha)
+        Assert.Null(ticket);
+    }
+
+    [Fact]
+    public async Task Given_TicketOfAnotherProducer_When_GettingTheTicketWithMyProducer_Should_ReturnTicketNotFoundLikeNonexistent()
+    {
+        // Arrange
+        var mine = await GivenShopAsync();
+        var other = await GivenShopAsync();
+        var otherSale = await GivenPaidSaleAsync(other, 1);
+        var producerId = await _fixture.ScalarAsync<Guid>(PRODUCER_ID_SQL, Text("@slug", mine.ProducerSlug));
+        var otherTicketId = await _fixture.ScalarAsync<Guid>(TICKET_ID_OF_SALE_SQL, Text("@code", otherSale.Code));
+
+        // Act
+        var ofAnother = await ExecuteAsync<GetProducerTicketUseCaseInput, ProducerTicketOutput>(
+            GetProducerTicketUseCaseInput.Create(producerId.ToString(), mine.ProducerSlug, otherTicketId.ToString()));
+        var nonexistent = await ExecuteAsync<GetProducerTicketUseCaseInput, ProducerTicketOutput>(
+            GetProducerTicketUseCaseInput.Create(producerId.ToString(), mine.ProducerSlug, Guid.NewGuid().ToString()));
+
+        // Assert (mesmo 404 para ingresso de outra produtora e para ingresso inexistente)
+        Assert.True(ofAnother.IsError);
+        Assert.Equal("TICKET_NOT_FOUND", Assert.Single(ofAnother.Notifications).Code);
+        Assert.Equal(Assert.Single(nonexistent.Notifications).Code, Assert.Single(ofAnother.Notifications).Code);
     }
 
     #endregion

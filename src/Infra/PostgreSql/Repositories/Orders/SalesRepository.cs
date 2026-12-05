@@ -311,15 +311,28 @@ public sealed class SalesRepository : ISalesRepository
     }
 
     // RQ#0001: o pedido é achado pelo código e pelo produtor do token. Pagamento em LEFT JOIN, só o PAID; pedido antigo sem cobrança paga vem com pagamento nulo.
+    // RQ#0002: o fornecedor vem da integração que processou a cobrança (producer_integration -> provider), não do pagamento. Tudo em LEFT JOIN a partir do pagamento paga.
     private const string SELECT_ORDER_DETAIL_SQL = """
-        SELECT o.id_order, o.code, o.paid_at, o.sales_channel, o.total_amount, e.id_event, e.title, c.full_name, c.email, c.document,
-               p.payment_method, pi.name, p.status, o.status
+        SELECT o.id_order, o.code, o.paid_at, o.sales_channel, o.total_amount, o.status, o.id_event,
+               c.full_name, c.email, c.document,
+               p.payment_method, p.status, pr.code, pr.name, pi.name
         FROM orders.orders AS o
-        JOIN events.event AS e ON e.id_event = o.id_event
         JOIN customers.customer AS c ON c.id_customer = o.id_customer
         LEFT JOIN payments.payment AS p ON p.id_order = o.id_order AND p.status = 'PAID'
         LEFT JOIN payments.producer_integration AS pi ON pi.id_producer_integration = p.id_producer_integration
+        LEFT JOIN payments.provider AS pr ON pr.id_provider = pi.id_provider
         WHERE o.code = @code AND o.id_producer = @id_producer AND o.status = 'PAID'
+        LIMIT 1;
+        """;
+
+    // RQ#0002: ingresso do pedido pelo identificador e pelo produtor do pedido (o do token), com o lote e o comprador.
+    private const string SELECT_TICKET_DETAIL_SQL = """
+        SELECT t.id_ticket, t.code, t.status, t.created_at, o.code, t.id_event, oi.batch_name, c.full_name, c.email, c.document
+        FROM orders.ticket AS t
+        JOIN orders.orders AS o ON o.id_order = t.id_order
+        JOIN orders.order_item AS oi ON oi.id_order_item = t.id_order_item
+        JOIN customers.customer AS c ON c.id_customer = t.id_customer
+        WHERE t.id_ticket = @id_ticket AND o.id_producer = @id_producer
         LIMIT 1;
         """;
 
@@ -330,9 +343,9 @@ public sealed class SalesRepository : ISalesRepository
         ORDER BY oi.batch_name, oi.id_order_item;
         """;
 
-    // RQ#0002: os códigos dos ingressos emitidos para o pedido, na ordem do código (a mesma da consulta do cliente).
+    // RQ#0002: identificador e código dos ingressos emitidos para o pedido, na ordem do código (a mesma da consulta do cliente).
     private const string SELECT_ORDER_DETAIL_TICKETS_SQL = """
-        SELECT t.code
+        SELECT t.id_ticket, t.code
         FROM orders.ticket AS t
         WHERE t.id_order = @id_order
         ORDER BY t.code;
@@ -363,25 +376,32 @@ public sealed class SalesRepository : ISalesRepository
             // O CPF é ofuscado aqui, no mapeamento: o documento completo não vai para o model nem para fora da Infra.
             var buyerDocument = OffuscatedValueObject.Build(OffuscatedDataType.CPF, reader.GetString(9));
 
+            // Pagamento só existe com cobrança paga; a integração vem junto, e ambos ficam nulos no pedido antigo.
             SalesOrderPaymentModel? payment = reader.IsDBNull(10)
                 ? null
                 : new SalesOrderPaymentModel(
                     PaymentMethod: reader.GetString(10),
-                    IntegrationName: reader.GetString(11),
-                    Status: reader.GetString(12));
+                    Status: reader.GetString(11));
+
+            SalesOrderIntegrationModel? integration = payment is null || reader.IsDBNull(12) || reader.IsDBNull(13) || reader.IsDBNull(14)
+                ? null
+                : new SalesOrderIntegrationModel(
+                    ProviderCode: reader.GetString(12),
+                    ProviderName: reader.GetString(13),
+                    IntegrationName: reader.GetString(14));
 
             order = new SalesOrderDetailModel(
                 OrderCode: reader.GetString(1),
                 PaidAt: reader.GetDateTime(2),
-                Status: reader.GetString(13),
+                Status: reader.GetString(5),
                 SalesChannel: reader.GetString(3),
                 TotalAmount: reader.GetDecimal(4),
-                EventId: reader.GetGuid(5),
-                EventTitle: reader.GetString(6),
+                Event: new SalesOrderDetailEventModel(Id: reader.GetGuid(6)),
                 BuyerName: reader.GetString(7),
                 BuyerEmail: reader.GetString(8),
                 BuyerDocument: buyerDocument,
                 Payment: payment,
+                Integration: integration,
                 Items: [],
                 Tickets: []);
         }
@@ -403,7 +423,7 @@ public sealed class SalesRepository : ISalesRepository
             }
         }
 
-        var tickets = new List<string>();
+        var tickets = new List<SalesOrderTicketModel>();
 
         await using (var command = new NpgsqlCommand(SELECT_ORDER_DETAIL_TICKETS_SQL, connection))
         {
@@ -413,10 +433,40 @@ public sealed class SalesRepository : ISalesRepository
 
             while (await reader.ReadAsync(cancellationToken))
             {
-                tickets.Add(reader.GetString(0));
+                tickets.Add(new SalesOrderTicketModel(Id: reader.GetGuid(0), Code: reader.GetString(1)));
             }
         }
 
         return order is null ? null : order with { Items = items, Tickets = tickets };
+    }
+
+    public async Task<SalesTicketDetailModel?> GetTicketByProducerAsync(Guid producerId, Guid ticketId, CancellationToken cancellationToken = default)
+    {
+        using var activity = StartDatabaseActivity(nameof(GetTicketByProducerAsync), "orders.ticket");
+
+        // Leitura sem transação: a conexão é própria desta consulta.
+        await using var connection = await _readConnections.OpenAsync(cancellationToken);
+        await using var command = new NpgsqlCommand(SELECT_TICKET_DETAIL_SQL, connection);
+
+        command.Parameters.Add("@id_ticket", NpgsqlDbType.Uuid).Value = ticketId;
+        command.Parameters.Add("@id_producer", NpgsqlDbType.Uuid).Value = producerId;
+
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+
+        if (!await reader.ReadAsync(cancellationToken))
+            return null;
+
+        // O CPF é ofuscado aqui, como no pedido: o documento completo não sai da Infra.
+        return new SalesTicketDetailModel(
+            TicketId: reader.GetGuid(0),
+            Code: reader.GetString(1),
+            Status: reader.GetString(2),
+            IssuedAt: reader.GetDateTime(3),
+            OrderCode: reader.GetString(4),
+            EventId: reader.GetGuid(5),
+            BatchName: reader.GetString(6),
+            BuyerName: reader.GetString(7),
+            BuyerEmail: reader.GetString(8),
+            BuyerDocument: OffuscatedValueObject.Build(OffuscatedDataType.CPF, reader.GetString(9)));
     }
 }

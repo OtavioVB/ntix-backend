@@ -40,9 +40,8 @@ public sealed record SalesOrderRowModel(
     decimal UnitPrice);
 
 /// <summary>
-/// Pedido pago da produtora para o detalhe (RQ#0001). O CPF já chega ofuscado (<see cref="OffuscatedValueObject"/>): o documento completo não sai da Infra.
-/// Valor em reais. Pagamento nulo quando o pedido não tem cobrança paga (pedido antigo).
-/// Situação do pedido e códigos dos ingressos emitidos (<c>orders.ticket.code</c>, RQ#0002) saem como texto gravado.
+/// Pedido pago da produtora para o detalhe (RQ#0001, RQ#0002). O CPF já chega ofuscado (<see cref="OffuscatedValueObject"/>): o documento completo não sai da Infra.
+/// Valor em reais. Pagamento e integração nulos quando o pedido não tem cobrança paga (pedido antigo).
 /// </summary>
 public sealed record SalesOrderDetailModel(
     string OrderCode,
@@ -50,17 +49,42 @@ public sealed record SalesOrderDetailModel(
     string Status,
     string SalesChannel,
     decimal TotalAmount,
-    Guid EventId,
-    string EventTitle,
+    SalesOrderDetailEventModel Event,
     string BuyerName,
     string BuyerEmail,
     OffuscatedValueObject BuyerDocument,
     SalesOrderPaymentModel? Payment,
+    SalesOrderIntegrationModel? Integration,
     IReadOnlyList<SalesOrderDetailItemModel> Items,
-    IReadOnlyList<string> Tickets);
+    IReadOnlyList<SalesOrderTicketModel> Tickets);
 
-/// <summary>Cobrança paga do pedido: método, nome da integração que a processou e situação gravada.</summary>
-public sealed record SalesOrderPaymentModel(string PaymentMethod, string IntegrationName, string Status);
+/// <summary>Evento do pedido no detalhe (RQ#0002, contrato v4): só o identificador. Os dados do evento vêm da consulta do evento.</summary>
+public sealed record SalesOrderDetailEventModel(Guid Id);
+
+/// <summary>Cobrança paga do pedido: método e situação gravada.</summary>
+public sealed record SalesOrderPaymentModel(string PaymentMethod, string Status);
+
+/// <summary>Integração que processou a cobrança paga: código e nome do fornecedor no catálogo e nome dado pelo produtor (RQ#0002, contrato v4).</summary>
+public sealed record SalesOrderIntegrationModel(string ProviderCode, string ProviderName, string IntegrationName);
 
 /// <summary>Item do pedido no detalhe: lote, quantidade e preço unitário congelado no pedido. Valor em reais.</summary>
 public sealed record SalesOrderDetailItemModel(string BatchName, int Quantity, decimal UnitPrice);
+
+/// <summary>Ingresso emitido do pedido, com o identificador e o código (RQ#0002).</summary>
+public sealed record SalesOrderTicketModel(Guid Id, string Code);
+
+/// <summary>
+/// Ingresso da produtora para o detalhe (RQ#0002). Comprador com e-mail e CPF já ofuscado. Situação gravada (<c>VALID</c> ou <c>USED</c>)
+/// e data de emissão (<c>orders.ticket.created_at</c>). O evento sai só pelo identificador (contrato v4).
+/// </summary>
+public sealed record SalesTicketDetailModel(
+    Guid TicketId,
+    string Code,
+    string Status,
+    DateTime IssuedAt,
+    string OrderCode,
+    Guid EventId,
+    string BatchName,
+    string BuyerName,
+    string BuyerEmail,
+    OffuscatedValueObject BuyerDocument);

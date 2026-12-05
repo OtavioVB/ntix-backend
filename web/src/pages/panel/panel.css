@@ -1169,7 +1169,209 @@
     color: var(--n-ink-subtle);
   }
 
+  /* Cartão do evento (contrato v4): consulta apartada; imagem ou gradiente da marca; o resumo corta em três linhas. */
+  .event-panel {
+    display: grid;
+    gap: 0;
+    padding: 0;
+    overflow: hidden;
+  }
+
+  .event-panel__media {
+    aspect-ratio: 16 / 9;
+    min-height: 0;
+    background: var(--n-surface-2);
+  }
+
+  .event-panel__media img,
+  .event-panel__placeholder {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .event-panel__placeholder {
+    background: linear-gradient(135deg, var(--n-brand), var(--n-brand-hover));
+  }
+
+  .event-panel__placeholder--loading {
+    background: var(--n-surface-2);
+    animation: event-panel-pulse 1.6s ease-in-out infinite;
+  }
+
+  @keyframes event-panel-pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.55; }
+  }
+
+  .event-panel__body {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--n-space-2);
+    min-width: 0;
+    padding: var(--n-space-5);
+  }
+
+  .event-panel__meta {
+    margin: 0;
+    color: var(--n-ink-muted);
+  }
+
+  .event-panel__summary {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    overflow: hidden;
+    margin: 0;
+    color: var(--n-ink-muted);
+  }
+
+  .event-panel--unavailable,
+  .event-panel--error {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--n-space-3);
+    padding: var(--n-space-8) var(--n-space-4);
+    text-align: center;
+  }
+
+  .event-panel--unavailable p {
+    margin: 0;
+    color: var(--n-ink-muted);
+  }
+
+  /* Financeiro em comanda (contrato v4): itens, subtotal, saídas e totais, como a conta de um restaurante. */
+  .sales-tab {
+    gap: var(--n-space-4);
+  }
+
+  .sales-tab__items {
+    display: grid;
+    gap: var(--n-space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .sales-tab__line {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: var(--n-space-3);
+  }
+
+  .sales-tab__subtotal {
+    font-weight: 600;
+    padding-top: var(--n-space-3);
+    border-top: 1px dashed var(--n-line-strong);
+  }
+
+  .sales-tab__group {
+    display: grid;
+    gap: var(--n-space-2);
+  }
+
+  /* Rótulos "Saídas" e "Totais": pequenos e apagados, com traço embaixo como separador. */
+  .sales-tab__caption {
+    margin: 0;
+    padding-bottom: var(--n-space-1);
+    border-bottom: 1px solid var(--n-line-strong);
+    font-size: var(--n-text-xs);
+    color: var(--n-ink-subtle);
+  }
+
+  /* "Totais" fecha a comanda: um traço só, mais grosso (o Total líquido não tem traço próprio). */
+  .sales-tab__caption--total {
+    border-bottom-width: 2px;
+  }
+
+  .sales-tab__caption--row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--n-space-2);
+  }
+
+  /* Status parcial das taxas: mesma cor vermelha das linhas de taxa, pequeno, sem selo, borda nem fundo. */
+  .sales-tab__status {
+    font-size: var(--n-text-xs);
+    color: var(--n-error-ink);
+  }
+
+  .sales-tab__out {
+    font-size: var(--n-text-sm);
+    color: var(--n-error-ink);
+  }
+
+  .sales-tab__net {
+    font-weight: 600;
+    padding-top: var(--n-space-1);
+    color: var(--n-success-ink);
+  }
+
+  /* Pagamento em colunas (contrato v4): método e status lado a lado. */
+  .sales-facts--columns {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  /* Integração: marca do provedor, nome e a integração como observação menor. */
+  .sales-integration__row {
+    display: flex;
+    align-items: center;
+    gap: var(--n-space-3);
+    min-width: 0;
+  }
+
+  .sales-integration__name {
+    display: grid;
+    gap: var(--n-space-1);
+    min-width: 0;
+  }
+
+  .sales-integration__name p {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .provider-logo {
+    display: grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 6rem;
+    height: 2.5rem;
+    padding: var(--n-space-1) var(--n-space-2);
+    border: 1px solid var(--n-line-strong);
+    border-radius: var(--n-radius-sm);
+    background: var(--n-surface-2);
+  }
+
+  /* Logo oficial horizontal (viewBox 116x48, ~2,4:1, feito para fundo escuro): ocupa a caixa sem distorcer. */
+  .provider-logo__image {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+
+  .provider-logo__monogram {
+    font-size: var(--n-text-sm);
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    color: var(--n-ink-muted);
+  }
+
   @media (min-width: 48rem) {
+    .event-panel {
+      grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    }
+
+    .event-panel__media {
+      aspect-ratio: auto;
+    }
+
     .sales-detail {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }

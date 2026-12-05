@@ -3,8 +3,6 @@ using Application.UseCases.Base.Events;
 using Application.UseCases.Base.Interfaces;
 using Application.UseCases.GetProducerSalesOrder.Inputs;
 using Application.UseCases.GetProducerSalesOrder.Outputs;
-using Application.UseCases.GetProducerSalesOrders.Outputs;
-using Domain.BoundedContexts.OrderContext.Enums;
 using Domain.CrossCutting.MethodResultContext;
 using Domain.CrossCutting.NotificationContext;
 using Domain.ValueObjects;
@@ -91,20 +89,37 @@ public sealed class GetProducerSalesOrderUseCase : IUseCase<GetProducerSalesOrde
             OrderCode: OrderCodeValueObject.Build(order.OrderCode),
             PaidAt: DateTimeValueObject.Build(DateTime.SpecifyKind(order.PaidAt, DateTimeKind.Utc)),
             Status: ProducerSalesOrderLabelMapper.ToOrderStatus(OrderStatusValueObject.Build(order.Status).Value),
-            Channel: SalesChannelValueObject.Build(order.SalesChannel),
-            Event: new ProducerSalesOrderEventOutput(
-                Id: EventIdValueObject.Build(order.EventId.ToString()),
-                Name: EventTitleValueObject.Build(order.EventTitle)),
-            TotalCents: CentsValueObject.Build(EventConversions.ToCents(order.TotalAmount)),
+            Channel: ProducerSalesOrderLabelMapper.ToChannel(SalesChannelValueObject.Build(order.SalesChannel)),
+            Event: ToEvent(order.Event),
+            Financial: ToFinancial(order.TotalAmount),
             Quantity: OrderItemQuantityValueObject.Build(order.Items.Sum(item => item.Quantity)),
             Buyer: new GetProducerSalesOrderBuyerOutput(
                 Name: FullNameValueObject.Build(order.BuyerName),
                 Email: EmailValueObject.Build(order.BuyerEmail),
                 Cpf: order.BuyerDocument),
             Items: order.Items.Select(ToItem).ToArray(),
-            Tickets: order.Tickets.Select(ticket => TicketCodeValueObject.Build(ticket)).ToArray(),
+            Tickets: order.Tickets.Select(ToTicket).ToArray(),
             Payment: order.Payment is null ? null : ToPayment(order.Payment),
-            Intermediation: ToNotAvailableIntermediation());
+            Integration: order.Integration is null ? null : ToIntegration(order.Integration));
+
+    // RQ#0002 (contrato v4): o detalhe devolve só o identificador do evento; o cartão do evento é uma consulta apartada.
+    private static GetProducerSalesOrderEventOutput ToEvent(SalesOrderDetailEventModel eventDetail)
+        => new(Id: EventIdValueObject.Build(eventDetail.Id.ToString()));
+
+    // RQ#0002 (contrato v3): sem regra de taxa, plataforma e afiliado valem zero, e o líquido é o subtotal menos as taxas.
+    private static ProducerSalesOrderFinancialOutput ToFinancial(decimal totalAmount)
+    {
+        var subtotalCents = EventConversions.ToCents(totalAmount);
+        const long platformFeeCents = 0;
+        const long affiliateFeeCents = 0;
+
+        return new(
+            SubtotalCents: CentsValueObject.Build(subtotalCents),
+            PlatformFeeCents: CentsValueObject.Build(platformFeeCents),
+            AffiliateFeeCents: CentsValueObject.Build(affiliateFeeCents),
+            NetCents: CentsValueObject.Build(subtotalCents - platformFeeCents - affiliateFeeCents),
+            Status: ProducerSalesOrderLabelMapper.ToFinancialStatus());
+    }
 
     private static GetProducerSalesOrderItemOutput ToItem(SalesOrderDetailItemModel item)
         => new(
@@ -116,19 +131,17 @@ public sealed class GetProducerSalesOrderUseCase : IUseCase<GetProducerSalesOrde
     private static GetProducerSalesOrderPaymentOutput ToPayment(SalesOrderPaymentModel payment)
         => new(
             Method: ProducerSalesOrderLabelMapper.ToPaymentMethod(PaymentMethodValueObject.Build(payment.PaymentMethod).Value),
-            IntegrationName: IntegrationNameValueObject.Build(payment.IntegrationName),
             Status: ProducerSalesOrderLabelMapper.ToPaymentStatus(PaymentStatusValueObject.Build(payment.Status).Value));
 
-    // RQ#0001: o plano de intermediação e o afiliado ainda não têm domínio. Saem indisponíveis, com valor zero.
-    private static GetProducerSalesOrderIntermediationOutput ToNotAvailableIntermediation()
+    // RQ#0002 (contrato v4): o código do fornecedor escolhe o logo no front; a observação da integração saiu do contrato.
+    private static ProducerSalesOrderIntegrationOutput ToIntegration(SalesOrderIntegrationModel integration)
         => new(
-            Status: ProducerSalesOrderLabelMapper.ToIntermediationStatus(IntermediationStatus.NOT_AVAILABLE),
-            Affiliate: ToNotAvailableFee(),
-            NtixFee: ToNotAvailableFee());
+            ProviderCode: ProviderCodeValueObject.Build(integration.ProviderCode),
+            ProviderName: ProviderNameValueObject.Build(integration.ProviderName),
+            IntegrationName: IntegrationNameValueObject.Build(integration.IntegrationName));
 
-    private static GetProducerSalesOrderFeeOutput ToNotAvailableFee()
+    private static ProducerSalesOrderTicketOutput ToTicket(SalesOrderTicketModel ticket)
         => new(
-            Available: IntermediationAvailabilityValueObject.Build(false),
-            AmountCents: CentsValueObject.Build(0));
-
+            Code: TicketCodeValueObject.Build(ticket.Code),
+            Id: TicketIdValueObject.Build(ticket.Id.ToString()));
 }

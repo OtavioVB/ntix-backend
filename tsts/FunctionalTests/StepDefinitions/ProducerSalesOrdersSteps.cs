@@ -25,7 +25,16 @@ public sealed class ProducerSalesOrdersSteps
     private const string INVALID_FILTER_CODE = "SALES_ORDER_FILTER_INVALID";
     private const string ORDER_NOT_FOUND_CODE = "SALES_ORDER_NOT_FOUND";
     private const string ORDER_CODE_INVALID_CODE = "SALES_ORDER_CODE_INVALID";
+    private const string TICKET_NOT_FOUND_CODE = "TICKET_NOT_FOUND";
+    private const string TICKET_ID_INVALID_CODE = "TICKET_ID_INVALID";
     private const string DEFAULT_OTHER_PRODUCER = "Outra Produtora";
+
+    private const string TICKET_ID_BY_POSITION_SQL = """
+        SELECT t.id_ticket FROM orders.ticket AS t JOIN orders.orders AS o ON o.id_order = t.id_order
+        WHERE o.code = @code ORDER BY t.code OFFSET @position LIMIT 1;
+        """;
+
+    private const string MARK_TICKET_USED_SQL = "UPDATE orders.ticket SET status = 'USED' WHERE id_ticket = @id;";
 
     private const string INSERT_PRODUCER_SQL = """
         INSERT INTO producers.producer (id_producer, name, email, phone, slug, status, created_at, created_correlation_id)
@@ -370,7 +379,7 @@ public sealed class ProducerSalesOrdersSteps
 
         Assert.Equal(orderCode, detail.GetProperty("orderCode").GetString());
         Assert.Equal(quantity, detail.GetProperty("quantity").GetInt32());
-        Assert.Equal(ParseReaisToCents(total), detail.GetProperty("totalCents").GetInt32());
+        Assert.Equal(ParseReaisToCents(total), detail.GetProperty("financial").GetProperty("subtotalCents").GetInt64());
     }
 
     [Then(@"^vê os dados do comprador do pedido ""([^""]*)""$")]
@@ -424,15 +433,49 @@ public sealed class ProducerSalesOrdersSteps
         Assert.Equal(ToneOf(color), status.GetProperty("tone").GetString());
     }
 
-    [Then(@"^vê a intermediação como ""([^""]*)"" em (\w+)$")]
-    public void ThenSeesIntermediationStatus(string label, string color)
+    [Then(@"^vê a situação financeira como ""([^""]*)"" em (\w+)$")]
+    public void ThenSeesFinancialStatus(string label, string color)
     {
         Assert.Equal(HttpStatusCode.OK, _response!.StatusCode);
 
-        var status = Detail().GetProperty("intermediation").GetProperty("status");
+        var status = Detail().GetProperty("financial").GetProperty("status");
 
         Assert.Equal(label, status.GetProperty("label").GetString());
         Assert.Equal(ToneOf(color), status.GetProperty("tone").GetString());
+    }
+
+    [Then(@"^vê o financeiro com subtotal R\$ ([\d.]+,\d{2}), taxas de R\$ ([\d.]+,\d{2}) e líquido R\$ ([\d.]+,\d{2})$")]
+    public void ThenSeesFinancialBlock(string subtotal, string fee, string net)
+    {
+        Assert.Equal(HttpStatusCode.OK, _response!.StatusCode);
+
+        var financial = Detail().GetProperty("financial");
+
+        Assert.Equal(ParseReaisToCents(subtotal), financial.GetProperty("subtotalCents").GetInt64());
+        Assert.Equal(ParseReaisToCents(fee), financial.GetProperty("platformFeeCents").GetInt64());
+        Assert.Equal(ParseReaisToCents(fee), financial.GetProperty("affiliateFeeCents").GetInt64());
+        Assert.Equal(ParseReaisToCents(net), financial.GetProperty("netCents").GetInt64());
+    }
+
+    [Then(@"^vê o canal da venda como ""([^""]*)""$")]
+    public void ThenSeesSalesChannel(string label)
+    {
+        Assert.Equal(HttpStatusCode.OK, _response!.StatusCode);
+
+        Assert.Equal(label, Detail().GetProperty("channel").GetProperty("label").GetString());
+    }
+
+    [Then(@"^vê a integração do pagamento com código ""([^""]*)"", fornecedor ""([^""]*)"" e nome ""([^""]*)""$")]
+    public void ThenSeesPaymentIntegration(string providerCode, string providerName, string integrationName)
+    {
+        Assert.Equal(HttpStatusCode.OK, _response!.StatusCode);
+
+        var integration = Detail().GetProperty("integration");
+
+        Assert.Equal(providerCode, integration.GetProperty("providerCode").GetString());
+        Assert.Equal(providerName, integration.GetProperty("providerName").GetString());
+        Assert.Equal(integrationName, integration.GetProperty("integrationName").GetString());
+        Assert.False(integration.TryGetProperty("note", out _));
     }
 
     [Then(@"^vê o pagamento do pedido ""([^""]*)"" feito com ""([^""]*)"" e ""([^""]*)""$")]
@@ -450,29 +493,115 @@ public sealed class ProducerSalesOrdersSteps
         Assert.Equal(statusLabel, payment.GetProperty("status").GetProperty("label").GetString());
     }
 
-    [Then(@"^vê os (\d+) ingressos do pedido ""([^""]*)"" com código$")]
+    [Then(@"^vê os (\d+) ingressos do pedido ""([^""]*)"" com código e identificador$")]
     public void ThenSeesOrderTickets(int count, string orderCode)
     {
         Assert.Equal(HttpStatusCode.OK, _response!.StatusCode);
 
         var detail = Detail();
-        var tickets = detail.GetProperty("tickets").EnumerateArray().Select(ticket => ticket.GetString()).ToList();
+        var tickets = detail.GetProperty("tickets").EnumerateArray().ToList();
+        var codes = tickets.Select(ticket => ticket.GetProperty("code").GetString()!).ToList();
+        var ids = tickets.Select(ticket => ticket.GetProperty("id").GetString()!).ToList();
 
         Assert.Equal(orderCode, detail.GetProperty("orderCode").GetString());
         Assert.Equal(count, tickets.Count);
-        Assert.All(tickets, code => Assert.False(string.IsNullOrWhiteSpace(code)));
-        Assert.Equal(count, tickets.Distinct().Count());
+        Assert.All(codes, code => Assert.False(string.IsNullOrWhiteSpace(code)));
+        Assert.All(ids, id => Assert.True(Guid.TryParse(id, out _)));
+        Assert.Equal(count, codes.Distinct().Count());
+        Assert.Equal(count, ids.Distinct().Count());
     }
 
-    [Then(@"^vê o evento ""([^""]*)"" com identificador$")]
-    public void ThenSeesOrderEvent(string eventName)
+    [Then("vê o pedido ligado ao evento do produtor pelo identificador")]
+    public void ThenSeesOrderEvent()
     {
         Assert.Equal(HttpStatusCode.OK, _response!.StatusCode);
 
         var evt = Detail().GetProperty("event");
 
-        Assert.Equal(eventName, evt.GetProperty("name").GetString());
-        Assert.False(string.IsNullOrWhiteSpace(evt.GetProperty("id").GetString()));
+        Assert.Equal(_current.EventId, evt.GetProperty("id").GetGuid());
+        Assert.False(evt.TryGetProperty("name", out _));
+        Assert.False(evt.TryGetProperty("venueName", out _));
+    }
+
+    /// <summary>Identificador do ingresso pela posição (1 a N) na ordem do código, a mesma do detalhe do pedido.</summary>
+    private static async Task<Guid> TicketIdAsync(string orderCode, int number)
+        => await NtixApiHooks.Database.ScalarAsync<Guid>(
+            TICKET_ID_BY_POSITION_SQL,
+            new NpgsqlParameter("@code", NpgsqlDbType.Varchar) { Value = orderCode },
+            new NpgsqlParameter("@position", NpgsqlDbType.Integer) { Value = number - 1 });
+
+    [Given(@"^que o ingresso número (\d+) do pedido ""([^""]*)"" já foi utilizado$")]
+    public async Task GivenTicketWasUsed(int number, string orderCode)
+    {
+        var ticketId = await TicketIdAsync(orderCode, number);
+
+        await NtixApiHooks.Database.ExecuteAsync(MARK_TICKET_USED_SQL, new NpgsqlParameter("@id", NpgsqlDbType.Uuid) { Value = ticketId });
+    }
+
+    [When(@"^o usuário da ""([^""]*)"" abre o ingresso número (\d+) do pedido ""([^""]*)""$")]
+    public async Task WhenOpenTicketOfOrder(string name, int number, string orderCode)
+    {
+        var ticketId = await TicketIdAsync(orderCode, number);
+
+        await SendAsync(HttpMethod.Get, $"/api/v1/producers/{_producers[name].Slug}/tickets/{ticketId}", _producers[name].Token);
+    }
+
+    [When(@"^o usuário da ""([^""]*)"" abre o ingresso ""([^""]*)""$")]
+    public Task WhenOpenTicketById(string name, string ticketId)
+        => SendAsync(HttpMethod.Get, $"/api/v1/producers/{_producers[name].Slug}/tickets/{ticketId}", _producers[name].Token);
+
+    [Then(@"^vê o ingresso como ""([^""]*)"" em (\w+)$")]
+    public void ThenSeesTicketStatus(string label, string color)
+    {
+        Assert.Equal(HttpStatusCode.OK, _response!.StatusCode);
+
+        var status = Detail().GetProperty("status");
+
+        Assert.Equal(label, status.GetProperty("label").GetString());
+        Assert.Equal(ToneOf(color), status.GetProperty("tone").GetString());
+    }
+
+    [Then("vê o ingresso ligado ao evento do produtor pelo identificador")]
+    public void ThenSeesTicketEvent()
+    {
+        Assert.Equal(HttpStatusCode.OK, _response!.StatusCode);
+
+        var evt = Detail().GetProperty("event");
+
+        Assert.Equal(_current.EventId, evt.GetProperty("id").GetGuid());
+        Assert.False(evt.TryGetProperty("name", out _));
+    }
+
+    [Then(@"^vê o comprador do ingresso do pedido ""([^""]*)"" com e-mail completo e CPF ofuscado$")]
+    public void ThenSeesTicketBuyer(string orderCode)
+    {
+        Assert.Equal(HttpStatusCode.OK, _response!.StatusCode);
+
+        var buyer = _buyers[orderCode];
+        var json = Detail().GetProperty("buyer");
+
+        Assert.Equal(buyer.Name, json.GetProperty("name").GetString());
+        Assert.Equal(buyer.Email, json.GetProperty("email").GetString());
+        Assert.Equal($"{buyer.Cpf[..3]}.***.***-{buyer.Cpf[^2..]}", json.GetProperty("cpf").GetString());
+        Assert.DoesNotContain(buyer.Cpf, _body);
+    }
+
+    [Then("o ingresso não é encontrado")]
+    public void ThenTicketIsNotFound()
+        => Assert.Equal(HttpStatusCode.NotFound, _response!.StatusCode);
+
+    [Then("é avisado de que o ingresso não foi encontrado")]
+    public void ThenIsWarnedTicketNotFound()
+    {
+        Assert.Equal(HttpStatusCode.NotFound, _response!.StatusCode);
+        Assert.Contains(Read<NotificationResponse[]>(), notification => notification.Code == TICKET_NOT_FOUND_CODE);
+    }
+
+    [Then("é avisado de que o identificador do ingresso é inválido")]
+    public void ThenIsWarnedTicketIdInvalid()
+    {
+        Assert.Equal(HttpStatusCode.BadRequest, _response!.StatusCode);
+        Assert.Contains(Read<NotificationResponse[]>(), notification => notification.Code == TICKET_ID_INVALID_CODE);
     }
 
     private JsonElement Detail()

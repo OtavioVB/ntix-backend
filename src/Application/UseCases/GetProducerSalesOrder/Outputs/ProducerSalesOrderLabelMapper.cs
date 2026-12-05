@@ -15,6 +15,12 @@ internal static class ProducerSalesOrderLabelMapper
     private const string EXPIRED_LABEL = "Expirado";
     private const string NOT_AVAILABLE_LABEL = "Não disponível";
 
+    private const string VALID_TICKET_LABEL = "Válido";
+    private const string USED_TICKET_LABEL = "Utilizado";
+
+    private const string HUB_CHANNEL_LABEL = "Hub da Plataforma";
+    private const string STORE_CHANNEL_LABEL = "Ticketeria própria";
+
     private const string PIX_LABEL = "Pix";
     private const string BOLETO_LABEL = "Boleto";
     private const string CREDIT_CARD_LABEL = "Cartão de crédito";
@@ -37,12 +43,27 @@ internal static class ProducerSalesOrderLabelMapper
             _ => throw new ArgumentOutOfRangeException(nameof(status), status, "Situação de pagamento sem rótulo."),
         };
 
-    public static ProducerSalesOrderStatusOutput ToIntermediationStatus(IntermediationStatus status)
+    public static ProducerSalesOrderStatusOutput ToTicketStatus(TicketStatus status)
         => status switch
         {
-            IntermediationStatus.NOT_AVAILABLE => ToStatus(NOT_AVAILABLE_LABEL, StatusTone.DANGER),
-            _ => throw new ArgumentOutOfRangeException(nameof(status), status, "Situação de intermediação sem rótulo."),
+            TicketStatus.VALID => ToStatus(VALID_TICKET_LABEL, StatusTone.SUCCESS),
+            TicketStatus.USED => ToStatus(USED_TICKET_LABEL, StatusTone.NEUTRAL),
+            _ => throw new ArgumentOutOfRangeException(nameof(status), status, "Situação de ingresso sem rótulo."),
         };
+
+    // RQ#0002 (contrato v3): o bloco financeiro fica "Não disponível" enquanto não houver regra de taxa.
+    public static ProducerSalesOrderStatusOutput ToFinancialStatus()
+        => ToStatus(NOT_AVAILABLE_LABEL, StatusTone.DANGER);
+
+    public static ProducerSalesOrderChannelOutput ToChannel(SalesChannelValueObject channel)
+        => new(
+            Code: channel,
+            Label: StatusLabelValueObject.Build(channel.Value switch
+            {
+                SalesChannel.HUB => HUB_CHANNEL_LABEL,
+                SalesChannel.STORE => STORE_CHANNEL_LABEL,
+                _ => throw new ArgumentOutOfRangeException(nameof(channel), channel.Value, "Canal de venda sem rótulo."),
+            }));
 
     public static ProducerSalesOrderPaymentMethodOutput ToPaymentMethod(PaymentMethod method)
         => new(

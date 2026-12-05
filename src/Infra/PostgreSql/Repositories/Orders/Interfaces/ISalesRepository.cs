@@ -31,4 +31,10 @@ public interface ISalesRepository
     /// Pagamento vem só se houver cobrança paga. Não usa <c>IUnitOfWork</c>.
     /// </summary>
     Task<SalesOrderDetailModel?> GetOrderByProducerAsync(Guid producerId, string orderCode, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Ingresso da produtora pelo identificador (RQ#0002): filtra por <c>id_producer</c> do pedido, nunca do slug. Ingresso de outro produtor ou inexistente voltam nulos.
+    /// Não usa <c>IUnitOfWork</c>.
+    /// </summary>
+    Task<SalesTicketDetailModel?> GetTicketByProducerAsync(Guid producerId, Guid ticketId, CancellationToken cancellationToken = default);
 }

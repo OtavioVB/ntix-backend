@@ -35,33 +35,62 @@ export type StatusBadge = { label: string; tone: StatusTone };
 /** Método de pagamento: `code` escolhe o ícone; `label` é o texto. */
 export type PaymentMethodCode = "PIX" | "BOLETO" | "CREDIT_CARD";
 
-/** Pagamento do pedido. Sem pagamento localizado, o detalhe traz `payment: null`. */
-export type ProducerSalesOrderPayment = { method: { code: PaymentMethodCode; label: string }; integrationName: string; status: StatusBadge };
+/** Canal do pedido (contrato v3): `code` é o valor do filtro; `label` é o texto da tela ("Hub da Plataforma"). */
+export type SalesChannelInfo = { code: SalesChannel; label: string };
 
-/** Valor de intermediação. Enquanto `available` for `false`, `amountCents` é o default 0 (sem cálculo ainda). */
-export type ProducerSalesOrderAmount = { available: boolean; amountCents: number };
-
-/** Intermediação (afiliado e taxa de intermediação): o status vem da API (ex.: "Não disponível", tom danger). */
-export type ProducerSalesOrderIntermediation = {
+/** Resumo financeiro do pedido (contrato v3). Preços em centavos. Taxas enquanto não calculadas vêm 0 com `status` "Não disponível". */
+export type ProducerSalesOrderFinancial = {
+  subtotalCents: number;
+  platformFeeCents: number;
+  affiliateFeeCents: number;
+  netCents: number;
   status: StatusBadge;
-  affiliate: ProducerSalesOrderAmount;
-  ntixFee: ProducerSalesOrderAmount;
 };
 
-/** Resposta de `GET /api/v1/producers/{slug}/sales/orders/{orderCode}` (contrato v2, RQ#0001). */
+/** Referência ao evento no detalhe do pedido e no ingresso (contrato v4): só o `id`; o cartão consulta o evento apartado. */
+export type ProducerSalesOrderEventRef = { id: string };
+
+/**
+ * Integração de pagamento do pedido (contrato v4). `providerCode` escolhe a logo no front (ProviderLogo); sem asset,
+ * vira monograma. `integrationName` é a observação menor. Nulo quando o pedido não passou por integração.
+ */
+export type ProducerSalesOrderIntegration = { providerCode: string; providerName: string; integrationName: string };
+
+/** Ingresso emitido do pedido: `id` leva à tela do ingresso; `code` é o que aparece e o que o cliente recebeu. */
+export type ProducerSalesOrderTicket = { code: string; id: string };
+
+/** Pagamento do pedido (contrato v3, sem integração: ela fica em `integration`). Sem pagamento localizado, o detalhe traz `payment: null`. */
+export type ProducerSalesOrderPayment = { method: { code: PaymentMethodCode; label: string }; status: StatusBadge };
+
+/** Resposta de `GET /api/v1/producers/{slug}/sales/orders/{orderCode}` (contrato v3, RQ#0001). */
 export type ProducerSalesOrderDetail = {
   orderCode: string;
   paidAt: string;
   status: StatusBadge;
-  channel: SalesChannel;
-  event: { id: string; name: string };
-  totalCents: number;
+  channel: SalesChannelInfo;
+  event: ProducerSalesOrderEventRef;
+  financial: ProducerSalesOrderFinancial;
   quantity: number;
   buyer: ProducerSalesOrderBuyer;
   items: ProducerSalesOrderDetailItem[];
-  tickets: string[];
+  tickets: ProducerSalesOrderTicket[];
   payment: ProducerSalesOrderPayment | null;
-  intermediation: ProducerSalesOrderIntermediation;
+  integration: ProducerSalesOrderIntegration | null;
+};
+
+/**
+ * Ingresso emitido (contrato v4), para a tela do ingresso. `event` leva ao cartão do evento (consulta apartada).
+ * CPF já ofuscado pela API.
+ */
+export type ProducerSalesTicketDetail = {
+  ticketId: string;
+  code: string;
+  status: StatusBadge;
+  orderCode: string;
+  event: ProducerSalesOrderEventRef;
+  batchName: string;
+  buyer: ProducerSalesOrderBuyer;
+  issuedAt: string;
 };
 
 /** Filtros da consulta. `dataInicio` e `dataFim` são datas `AAAA-MM-DD` (RN8), dias inclusivos. */
@@ -131,4 +160,13 @@ export async function getProducerSalesOrder(
   signal?: AbortSignal,
 ): Promise<ApiDataResult<ProducerSalesOrderDetail>> {
   return authorizedRequest<ProducerSalesOrderDetail>("GET", `${salesRoute(slug)}/${encodeURIComponent(orderCode)}`, { signal });
+}
+
+/** Ingresso emitido da produtora, aberto pelo link do detalhe do pedido (`tickets/{ticketId}`). */
+export async function getProducerSalesTicket(
+  slug: string,
+  ticketId: string,
+  signal?: AbortSignal,
+): Promise<ApiDataResult<ProducerSalesTicketDetail>> {
+  return authorizedRequest<ProducerSalesTicketDetail>("GET", `/api/v1/producers/${encodeURIComponent(slug)}/tickets/${encodeURIComponent(ticketId)}`, { signal });
 }

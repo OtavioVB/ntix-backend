@@ -3,7 +3,7 @@ import type { Channel, Order, PlatformData, ProducerEvent } from "./types";
 import { panelPath } from "../producer/paths";
 
 export const CHANNEL_LABELS: Record<Channel, string> = {
-  HUB: "Hub Ntix",
+  HUB: "Hub da Plataforma",
   STORE: "Ticketeria própria",
   AFFILIATE: "Links de afiliados",
 };
