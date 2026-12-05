@@ -313,7 +313,7 @@ public sealed class SalesRepository : ISalesRepository
     // RQ#0001: o pedido é achado pelo código e pelo produtor do token. Pagamento em LEFT JOIN, só o PAID; pedido antigo sem cobrança paga vem com pagamento nulo.
     private const string SELECT_ORDER_DETAIL_SQL = """
         SELECT o.id_order, o.code, o.paid_at, o.sales_channel, o.total_amount, e.id_event, e.title, c.full_name, c.email, c.document,
-               p.payment_method, pi.name, p.status
+               p.payment_method, pi.name, p.status, o.status
         FROM orders.orders AS o
         JOIN events.event AS e ON e.id_event = o.id_event
         JOIN customers.customer AS c ON c.id_customer = o.id_customer
@@ -328,6 +328,14 @@ public sealed class SalesRepository : ISalesRepository
         FROM orders.order_item AS oi
         WHERE oi.id_order = @id_order
         ORDER BY oi.batch_name, oi.id_order_item;
+        """;
+
+    // RQ#0002: os códigos dos ingressos emitidos para o pedido, na ordem do código (a mesma da consulta do cliente).
+    private const string SELECT_ORDER_DETAIL_TICKETS_SQL = """
+        SELECT t.code
+        FROM orders.ticket AS t
+        WHERE t.id_order = @id_order
+        ORDER BY t.code;
         """;
 
     public async Task<SalesOrderDetailModel?> GetOrderByProducerAsync(Guid producerId, string orderCode, CancellationToken cancellationToken = default)
@@ -365,6 +373,7 @@ public sealed class SalesRepository : ISalesRepository
             order = new SalesOrderDetailModel(
                 OrderCode: reader.GetString(1),
                 PaidAt: reader.GetDateTime(2),
+                Status: reader.GetString(13),
                 SalesChannel: reader.GetString(3),
                 TotalAmount: reader.GetDecimal(4),
                 EventId: reader.GetGuid(5),
@@ -373,7 +382,8 @@ public sealed class SalesRepository : ISalesRepository
                 BuyerEmail: reader.GetString(8),
                 BuyerDocument: buyerDocument,
                 Payment: payment,
-                Items: []);
+                Items: [],
+                Tickets: []);
         }
 
         var items = new List<SalesOrderDetailItemModel>();
@@ -393,6 +403,20 @@ public sealed class SalesRepository : ISalesRepository
             }
         }
 
-        return order is null ? null : order with { Items = items };
+        var tickets = new List<string>();
+
+        await using (var command = new NpgsqlCommand(SELECT_ORDER_DETAIL_TICKETS_SQL, connection))
+        {
+            command.Parameters.Add("@id_order", NpgsqlDbType.Uuid).Value = orderId;
+
+            await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+
+            while (await reader.ReadAsync(cancellationToken))
+            {
+                tickets.Add(reader.GetString(0));
+            }
+        }
+
+        return order is null ? null : order with { Items = items, Tickets = tickets };
     }
 }

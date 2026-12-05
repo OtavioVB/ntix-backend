@@ -26,15 +26,24 @@ export type ProducerSalesOrderBuyer = { name: string; email: string; cpf: string
 /** Item do detalhe: uma linha por lote comprado no pedido. Preços em centavos. */
 export type ProducerSalesOrderDetailItem = { batchName: string; quantity: number; unitPriceCents: number; totalCents: number };
 
-/** Pagamento do pedido (PIX). Sem pagamento localizado, o detalhe traz `payment: null`. */
-export type ProducerSalesOrderPayment = { method: string; integrationName: string; status: string };
+/** Tom do selo de status (contrato v2): o mesmo vocabulário do `Badge` do Design System. */
+export type StatusTone = "success" | "warning" | "danger" | "neutral";
+
+/** Selo de status vindo da API: o texto e o tom já vêm prontos, a tela não traduz. */
+export type StatusBadge = { label: string; tone: StatusTone };
+
+/** Método de pagamento: `code` escolhe o ícone; `label` é o texto. */
+export type PaymentMethodCode = "PIX" | "BOLETO" | "CREDIT_CARD";
+
+/** Pagamento do pedido. Sem pagamento localizado, o detalhe traz `payment: null`. */
+export type ProducerSalesOrderPayment = { method: { code: PaymentMethodCode; label: string }; integrationName: string; status: StatusBadge };
 
 /** Valor de intermediação. Enquanto `available` for `false`, `amountCents` é o default 0 (sem cálculo ainda). */
 export type ProducerSalesOrderAmount = { available: boolean; amountCents: number };
 
-/** Intermediação (afiliado e taxa Ntix): `NOT_AVAILABLE` até o plano de intermediação existir. */
+/** Intermediação (afiliado e taxa de intermediação): o status vem da API (ex.: "Não disponível", tom danger). */
 export type ProducerSalesOrderIntermediation = {
-  status: "NOT_AVAILABLE";
+  status: StatusBadge;
   affiliate: ProducerSalesOrderAmount;
   ntixFee: ProducerSalesOrderAmount;
 };
@@ -43,12 +52,14 @@ export type ProducerSalesOrderIntermediation = {
 export type ProducerSalesOrderDetail = {
   orderCode: string;
   paidAt: string;
+  status: StatusBadge;
   channel: SalesChannel;
   event: { id: string; name: string };
   totalCents: number;
   quantity: number;
   buyer: ProducerSalesOrderBuyer;
   items: ProducerSalesOrderDetailItem[];
+  tickets: string[];
   payment: ProducerSalesOrderPayment | null;
   intermediation: ProducerSalesOrderIntermediation;
 };

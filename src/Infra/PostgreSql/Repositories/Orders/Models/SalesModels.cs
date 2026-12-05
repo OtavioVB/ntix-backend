@@ -42,10 +42,12 @@ public sealed record SalesOrderRowModel(
 /// <summary>
 /// Pedido pago da produtora para o detalhe (RQ#0001). O CPF já chega ofuscado (<see cref="OffuscatedValueObject"/>): o documento completo não sai da Infra.
 /// Valor em reais. Pagamento nulo quando o pedido não tem cobrança paga (pedido antigo).
+/// Situação do pedido e códigos dos ingressos emitidos (<c>orders.ticket.code</c>, RQ#0002) saem como texto gravado.
 /// </summary>
 public sealed record SalesOrderDetailModel(
     string OrderCode,
     DateTime PaidAt,
+    string Status,
     string SalesChannel,
     decimal TotalAmount,
     Guid EventId,
@@ -54,7 +56,8 @@ public sealed record SalesOrderDetailModel(
     string BuyerEmail,
     OffuscatedValueObject BuyerDocument,
     SalesOrderPaymentModel? Payment,
-    IReadOnlyList<SalesOrderDetailItemModel> Items);
+    IReadOnlyList<SalesOrderDetailItemModel> Items,
+    IReadOnlyList<string> Tickets);
 
 /// <summary>Cobrança paga do pedido: método, nome da integração que a processou e situação gravada.</summary>
 public sealed record SalesOrderPaymentModel(string PaymentMethod, string IntegrationName, string Status);

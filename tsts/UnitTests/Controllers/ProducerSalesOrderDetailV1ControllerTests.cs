@@ -57,6 +57,7 @@ public sealed class ProducerSalesOrderDetailV1ControllerTests
         => new(
             OrderCode: OrderCodeValueObject.Build(ORDER_CODE),
             PaidAt: DateTimeValueObject.Build(new DateTime(2026, 11, 2, 15, 0, 0, DateTimeKind.Utc)),
+            Status: new ProducerSalesOrderStatusOutput(StatusLabelValueObject.Build("Pago"), StatusToneValueObject.Build(StatusTone.SUCCESS)),
             Channel: SalesChannelValueObject.Build("HUB"),
             Event: new ProducerSalesOrderEventOutput(EventIdValueObject.Build(Guid.NewGuid().ToString()), EventTitleValueObject.Build("Festival Horizonte")),
             TotalCents: CentsValueObject.Build(39000),
@@ -66,12 +67,13 @@ public sealed class ProducerSalesOrderDetailV1ControllerTests
                 EmailValueObject.Build("marina@exemplo.com"),
                 OffuscatedValueObject.Build(OffuscatedDataType.CPF, "12345678945")),
             Items: [new GetProducerSalesOrderItemOutput(BatchNameValueObject.Build("Pista"), OrderItemQuantityValueObject.Build(3), CentsValueObject.Build(13000), CentsValueObject.Build(39000))],
+            Tickets: [TicketCodeValueObject.Build("3HK7Q2MP9TBD"), TicketCodeValueObject.Build("8WZ4RVN6XC2F"), TicketCodeValueObject.Build("N6XC2F3HK7Q2")],
             Payment: new GetProducerSalesOrderPaymentOutput(
-                PaymentMethodValueObject.Build("PIX"),
+                new ProducerSalesOrderPaymentMethodOutput(PaymentMethodValueObject.Build("PIX"), StatusLabelValueObject.Build("Pix")),
                 IntegrationNameValueObject.Build("Conta principal"),
-                PaymentStatusValueObject.Build("PAID")),
+                new ProducerSalesOrderStatusOutput(StatusLabelValueObject.Build("Pago"), StatusToneValueObject.Build(StatusTone.SUCCESS))),
             Intermediation: new GetProducerSalesOrderIntermediationOutput(
-                IntermediationStatusValueObject.Build("NOT_AVAILABLE"),
+                new ProducerSalesOrderStatusOutput(StatusLabelValueObject.Build("Não disponível"), StatusToneValueObject.Build(StatusTone.DANGER)),
                 new GetProducerSalesOrderFeeOutput(IntermediationAvailabilityValueObject.Build(false), CentsValueObject.Build(0)),
                 new GetProducerSalesOrderFeeOutput(IntermediationAvailabilityValueObject.Build(false), CentsValueObject.Build(0))));
 

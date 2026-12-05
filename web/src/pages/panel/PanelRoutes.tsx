@@ -18,7 +18,7 @@ import { EntryPage } from "./production/EntryPage";
 import { ChargesPage, PlanPage, WalletPage } from "./production/FinancePages";
 import { AffiliatesPage, CustomersPage, SalesPage } from "./production/SalesPages";
 import { SalesRealPage } from "./production/SalesRealPage";
-import { SalesOrderDetailPage } from "./production/SalesOrderDetailPage";
+import { SalesOrderDetailDemoPage, SalesOrderDetailPage } from "./production/SalesOrderDetailPage";
 
 /** Antes da aprovação, o ensaio. Depois, a plataforma de verdade. */
 function ByStatus({ rehearsal, production }: { rehearsal: ReactElement; production: ReactElement }) {
@@ -54,6 +54,8 @@ export default function PanelRoutes() {
             <Route path="eventos/novo" element={<ByStatus rehearsal={toEvents} production={<EventFormPage />} />} />
             <Route path="eventos/:eventId" element={<ByStatus rehearsal={toEvents} production={<EventDetailPage />} />} />
             <Route path="vendas" element={<ByStatus rehearsal={<LockedPage domain={LOCKED_DOMAINS.vendas} />} production={<SalesPage />} />} />
+            {/* Detalhe do pedido na demonstração: mesma visão da API, com os pedidos locais. */}
+            <Route path="vendas/:orderCode/detalhes" element={<SalesOrderDetailDemoPage />} />
           </>
         )}
         <Route path="portaria" element={<ByStatus rehearsal={<LockedPage domain={LOCKED_DOMAINS.portaria} />} production={<EntryPage />} />} />

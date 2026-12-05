@@ -7,6 +7,7 @@ namespace WebApi.Json;
 /// <summary>
 /// Serializa objeto de valor (RN10) pelo valor simples que ele guarda (<c>Value</c>, ou <c>Cents</c> em valor monetário).
 /// <c>IsValid</c> e <c>MethodResult</c> não saem no JSON, e enum sai pelo nome (ex.: <c>"HUB"</c>), como no contrato.
+/// Membro de enum com <c>JsonStringEnumMemberName</c> sai pelo nome de fio dele (ex.: tom <c>"success"</c>, RQ#0002).
 /// Só leitura de saída: a entrada passa pelos payloads, que não usam objeto de valor.
 /// </summary>
 public sealed class ValueObjectJsonConverterFactory : JsonConverterFactory
@@ -44,9 +45,16 @@ public sealed class ValueObjectJsonConverterFactory : JsonConverterFactory
             var simpleValue = _simpleValueProperty.GetValue(value);
 
             if (simpleValue is Enum enumValue)
-                writer.WriteStringValue(enumValue.ToString());
+                writer.WriteStringValue(GetEnumWireName(enumValue));
             else
                 JsonSerializer.Serialize(writer, simpleValue, options);
+        }
+
+        private static string GetEnumWireName(Enum enumValue)
+        {
+            var member = enumValue.GetType().GetField(enumValue.ToString());
+
+            return member?.GetCustomAttribute<JsonStringEnumMemberNameAttribute>()?.Name ?? enumValue.ToString();
         }
     }
 }

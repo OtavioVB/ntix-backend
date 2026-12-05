@@ -23,6 +23,8 @@ public sealed class ProducerSalesOrdersSteps
     private const string PASSWORD = "Senha@123";
     private const int PRICE_CENTS = 13000;
     private const string INVALID_FILTER_CODE = "SALES_ORDER_FILTER_INVALID";
+    private const string ORDER_NOT_FOUND_CODE = "SALES_ORDER_NOT_FOUND";
+    private const string ORDER_CODE_INVALID_CODE = "SALES_ORDER_CODE_INVALID";
     private const string DEFAULT_OTHER_PRODUCER = "Outra Produtora";
 
     private const string INSERT_PRODUCER_SQL = """
@@ -396,4 +398,93 @@ public sealed class ProducerSalesOrdersSteps
     [Then("o pedido não é encontrado")]
     public void ThenOrderIsNotFound()
         => Assert.Equal(HttpStatusCode.NotFound, _response!.StatusCode);
+
+    [Then("é avisado de que o pedido não foi encontrado")]
+    public void ThenIsWarnedOrderNotFound()
+    {
+        Assert.Equal(HttpStatusCode.NotFound, _response!.StatusCode);
+        Assert.Contains(Read<NotificationResponse[]>(), notification => notification.Code == ORDER_NOT_FOUND_CODE);
+    }
+
+    [Then("é avisado de que o código do pedido é inválido")]
+    public void ThenIsWarnedOrderCodeInvalid()
+    {
+        Assert.Equal(HttpStatusCode.BadRequest, _response!.StatusCode);
+        Assert.Contains(Read<NotificationResponse[]>(), notification => notification.Code == ORDER_CODE_INVALID_CODE);
+    }
+
+    [Then(@"^vê o pedido como ""([^""]*)"" em (\w+)$")]
+    public void ThenSeesOrderStatus(string label, string color)
+    {
+        Assert.Equal(HttpStatusCode.OK, _response!.StatusCode);
+
+        var status = Detail().GetProperty("status");
+
+        Assert.Equal(label, status.GetProperty("label").GetString());
+        Assert.Equal(ToneOf(color), status.GetProperty("tone").GetString());
+    }
+
+    [Then(@"^vê a intermediação como ""([^""]*)"" em (\w+)$")]
+    public void ThenSeesIntermediationStatus(string label, string color)
+    {
+        Assert.Equal(HttpStatusCode.OK, _response!.StatusCode);
+
+        var status = Detail().GetProperty("intermediation").GetProperty("status");
+
+        Assert.Equal(label, status.GetProperty("label").GetString());
+        Assert.Equal(ToneOf(color), status.GetProperty("tone").GetString());
+    }
+
+    [Then(@"^vê o pagamento do pedido ""([^""]*)"" feito com ""([^""]*)"" e ""([^""]*)""$")]
+    public void ThenSeesOrderPayment(string orderCode, string methodLabel, string statusLabel)
+    {
+        Assert.Equal(HttpStatusCode.OK, _response!.StatusCode);
+
+        var detail = Detail();
+        var payment = detail.GetProperty("payment");
+        var method = payment.GetProperty("method");
+
+        Assert.Equal(orderCode, detail.GetProperty("orderCode").GetString());
+        Assert.Equal("PIX", method.GetProperty("code").GetString());
+        Assert.Equal(methodLabel, method.GetProperty("label").GetString());
+        Assert.Equal(statusLabel, payment.GetProperty("status").GetProperty("label").GetString());
+    }
+
+    [Then(@"^vê os (\d+) ingressos do pedido ""([^""]*)"" com código$")]
+    public void ThenSeesOrderTickets(int count, string orderCode)
+    {
+        Assert.Equal(HttpStatusCode.OK, _response!.StatusCode);
+
+        var detail = Detail();
+        var tickets = detail.GetProperty("tickets").EnumerateArray().Select(ticket => ticket.GetString()).ToList();
+
+        Assert.Equal(orderCode, detail.GetProperty("orderCode").GetString());
+        Assert.Equal(count, tickets.Count);
+        Assert.All(tickets, code => Assert.False(string.IsNullOrWhiteSpace(code)));
+        Assert.Equal(count, tickets.Distinct().Count());
+    }
+
+    [Then(@"^vê o evento ""([^""]*)"" com identificador$")]
+    public void ThenSeesOrderEvent(string eventName)
+    {
+        Assert.Equal(HttpStatusCode.OK, _response!.StatusCode);
+
+        var evt = Detail().GetProperty("event");
+
+        Assert.Equal(eventName, evt.GetProperty("name").GetString());
+        Assert.False(string.IsNullOrWhiteSpace(evt.GetProperty("id").GetString()));
+    }
+
+    private JsonElement Detail()
+        => JsonDocument.Parse(_body).RootElement;
+
+    /// <summary>Cor da feature em tom da API: verde é sucesso, amarelo é aviso, vermelho é perigo e cinza é neutro.</summary>
+    private static string ToneOf(string color) => color switch
+    {
+        "verde" => "success",
+        "amarelo" => "warning",
+        "vermelho" => "danger",
+        "cinza" => "neutral",
+        _ => throw new ArgumentOutOfRangeException(nameof(color), color, "Cor desconhecida no cenário."),
+    };
 }

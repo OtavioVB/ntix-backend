@@ -122,7 +122,7 @@ namespace FunctionalTests.Features
         
         private static global::Reqnroll.Formatters.RuntimeSupport.FeatureLevelCucumberMessages InitializeCucumberMessages()
         {
-            return new global::Reqnroll.Formatters.RuntimeSupport.FeatureLevelCucumberMessages("Features/DetalheDoPedidoDoProdutor.feature.ndjson", 6);
+            return new global::Reqnroll.Formatters.RuntimeSupport.FeatureLevelCucumberMessages("Features/DetalheDoPedidoDoProdutor.feature.ndjson", 12);
         }
         
         async global::System.Threading.Tasks.Task global::Xunit.IAsyncLifetime.InitializeAsync()
@@ -221,15 +221,15 @@ namespace FunctionalTests.Features
             await this.ScenarioCleanupAsync();
         }
         
-        [global::Xunit.SkippableFactAttribute(DisplayName="Venda de outra produtora é negada")]
+        [global::Xunit.SkippableFactAttribute(DisplayName="Pedido pago aparece como pago")]
         [global::Xunit.TraitAttribute("FeatureTitle", "Detalhe do pedido pago do produtor")]
-        [global::Xunit.TraitAttribute("Description", "Venda de outra produtora é negada")]
-        public async global::System.Threading.Tasks.Task VendaDeOutraProdutoraENegada()
+        [global::Xunit.TraitAttribute("Description", "Pedido pago aparece como pago")]
+        public async global::System.Threading.Tasks.Task PedidoPagoApareceComoPago()
         {
             string[] tagsOfScenario = ((string[])(null));
             global::System.Collections.Specialized.OrderedDictionary argumentsOfScenario = new global::System.Collections.Specialized.OrderedDictionary();
             string pickleIndex = "2";
-            global::Reqnroll.ScenarioInfo scenarioInfo = new global::Reqnroll.ScenarioInfo("Venda de outra produtora é negada", null, tagsOfScenario, argumentsOfScenario, featureTags, pickleIndex);
+            global::Reqnroll.ScenarioInfo scenarioInfo = new global::Reqnroll.ScenarioInfo("Pedido pago aparece como pago", null, tagsOfScenario, argumentsOfScenario, featureTags, pickleIndex);
             string[] tagsOfRule = ((string[])(null));
             global::Reqnroll.RuleInfo ruleInfo = null;
 #line 21
@@ -246,24 +246,24 @@ namespace FunctionalTests.Features
   await this.FeatureBackgroundAsync();
 #line hidden
 #line 22
-    await testRunner.WhenAsync("um usuário da \"Outra Produtora\" abre o pedido \"NX7K2QH9MP\" da \"Maré Cultural\"", ((string)(null)), ((global::Reqnroll.Table)(null)), "Quando ");
+    await testRunner.WhenAsync("o usuário da \"Maré Cultural\" abre o pedido \"NX7K2QH9MP\"", ((string)(null)), ((global::Reqnroll.Table)(null)), "Quando ");
 #line hidden
 #line 23
-    await testRunner.ThenAsync("o acesso é negado", ((string)(null)), ((global::Reqnroll.Table)(null)), "Então ");
+    await testRunner.ThenAsync("vê o pedido como \"Pago\" em verde", ((string)(null)), ((global::Reqnroll.Table)(null)), "Então ");
 #line hidden
             }
             await this.ScenarioCleanupAsync();
         }
         
-        [global::Xunit.SkippableFactAttribute(DisplayName="Pedido de outra produtora não é encontrado")]
+        [global::Xunit.SkippableFactAttribute(DisplayName="Intermediação aparece como não disponível")]
         [global::Xunit.TraitAttribute("FeatureTitle", "Detalhe do pedido pago do produtor")]
-        [global::Xunit.TraitAttribute("Description", "Pedido de outra produtora não é encontrado")]
-        public async global::System.Threading.Tasks.Task PedidoDeOutraProdutoraNaoEEncontrado()
+        [global::Xunit.TraitAttribute("Description", "Intermediação aparece como não disponível")]
+        public async global::System.Threading.Tasks.Task IntermediacaoApareceComoNaoDisponivel()
         {
             string[] tagsOfScenario = ((string[])(null));
             global::System.Collections.Specialized.OrderedDictionary argumentsOfScenario = new global::System.Collections.Specialized.OrderedDictionary();
             string pickleIndex = "3";
-            global::Reqnroll.ScenarioInfo scenarioInfo = new global::Reqnroll.ScenarioInfo("Pedido de outra produtora não é encontrado", null, tagsOfScenario, argumentsOfScenario, featureTags, pickleIndex);
+            global::Reqnroll.ScenarioInfo scenarioInfo = new global::Reqnroll.ScenarioInfo("Intermediação aparece como não disponível", null, tagsOfScenario, argumentsOfScenario, featureTags, pickleIndex);
             string[] tagsOfRule = ((string[])(null));
             global::Reqnroll.RuleInfo ruleInfo = null;
 #line 25
@@ -280,10 +280,220 @@ namespace FunctionalTests.Features
   await this.FeatureBackgroundAsync();
 #line hidden
 #line 26
-    await testRunner.WhenAsync("o usuário da \"Maré Cultural\" abre o pedido \"NXJQAB7Z3M\"", ((string)(null)), ((global::Reqnroll.Table)(null)), "Quando ");
+    await testRunner.WhenAsync("o usuário da \"Maré Cultural\" abre o pedido \"NX7K2QH9MP\"", ((string)(null)), ((global::Reqnroll.Table)(null)), "Quando ");
 #line hidden
 #line 27
+    await testRunner.ThenAsync("vê a intermediação como \"Não disponível\" em vermelho", ((string)(null)), ((global::Reqnroll.Table)(null)), "Então ");
+#line hidden
+            }
+            await this.ScenarioCleanupAsync();
+        }
+        
+        [global::Xunit.SkippableFactAttribute(DisplayName="Pagamento mostra o método e a situação")]
+        [global::Xunit.TraitAttribute("FeatureTitle", "Detalhe do pedido pago do produtor")]
+        [global::Xunit.TraitAttribute("Description", "Pagamento mostra o método e a situação")]
+        public async global::System.Threading.Tasks.Task PagamentoMostraOMetodoEASituacao()
+        {
+            string[] tagsOfScenario = ((string[])(null));
+            global::System.Collections.Specialized.OrderedDictionary argumentsOfScenario = new global::System.Collections.Specialized.OrderedDictionary();
+            string pickleIndex = "4";
+            global::Reqnroll.ScenarioInfo scenarioInfo = new global::Reqnroll.ScenarioInfo("Pagamento mostra o método e a situação", null, tagsOfScenario, argumentsOfScenario, featureTags, pickleIndex);
+            string[] tagsOfRule = ((string[])(null));
+            global::Reqnroll.RuleInfo ruleInfo = null;
+#line 29
+  this.ScenarioInitialize(scenarioInfo, ruleInfo);
+#line hidden
+            if ((global::Reqnroll.TagHelper.ContainsIgnoreTag(scenarioInfo.CombinedTags) || global::Reqnroll.TagHelper.ContainsIgnoreTag(featureTags)))
+            {
+                await testRunner.SkipScenarioAsync();
+            }
+            else
+            {
+                await this.ScenarioStartAsync();
+#line 7
+  await this.FeatureBackgroundAsync();
+#line hidden
+#line 30
+    await testRunner.WhenAsync("o usuário da \"Maré Cultural\" abre o pedido \"NX7K2QH9MP\"", ((string)(null)), ((global::Reqnroll.Table)(null)), "Quando ");
+#line hidden
+#line 31
+    await testRunner.ThenAsync("vê o pagamento do pedido \"NX7K2QH9MP\" feito com \"Pix\" e \"Pago\"", ((string)(null)), ((global::Reqnroll.Table)(null)), "Então ");
+#line hidden
+            }
+            await this.ScenarioCleanupAsync();
+        }
+        
+        [global::Xunit.SkippableFactAttribute(DisplayName="Ingressos vendidos aparecem com o código de cada um")]
+        [global::Xunit.TraitAttribute("FeatureTitle", "Detalhe do pedido pago do produtor")]
+        [global::Xunit.TraitAttribute("Description", "Ingressos vendidos aparecem com o código de cada um")]
+        public async global::System.Threading.Tasks.Task IngressosVendidosAparecemComOCodigoDeCadaUm()
+        {
+            string[] tagsOfScenario = ((string[])(null));
+            global::System.Collections.Specialized.OrderedDictionary argumentsOfScenario = new global::System.Collections.Specialized.OrderedDictionary();
+            string pickleIndex = "5";
+            global::Reqnroll.ScenarioInfo scenarioInfo = new global::Reqnroll.ScenarioInfo("Ingressos vendidos aparecem com o código de cada um", null, tagsOfScenario, argumentsOfScenario, featureTags, pickleIndex);
+            string[] tagsOfRule = ((string[])(null));
+            global::Reqnroll.RuleInfo ruleInfo = null;
+#line 33
+  this.ScenarioInitialize(scenarioInfo, ruleInfo);
+#line hidden
+            if ((global::Reqnroll.TagHelper.ContainsIgnoreTag(scenarioInfo.CombinedTags) || global::Reqnroll.TagHelper.ContainsIgnoreTag(featureTags)))
+            {
+                await testRunner.SkipScenarioAsync();
+            }
+            else
+            {
+                await this.ScenarioStartAsync();
+#line 7
+  await this.FeatureBackgroundAsync();
+#line hidden
+#line 34
+    await testRunner.WhenAsync("o usuário da \"Maré Cultural\" abre o pedido \"NX7K2QH9MP\"", ((string)(null)), ((global::Reqnroll.Table)(null)), "Quando ");
+#line hidden
+#line 35
+    await testRunner.ThenAsync("vê os 3 ingressos do pedido \"NX7K2QH9MP\" com código", ((string)(null)), ((global::Reqnroll.Table)(null)), "Então ");
+#line hidden
+            }
+            await this.ScenarioCleanupAsync();
+        }
+        
+        [global::Xunit.SkippableFactAttribute(DisplayName="Detalhe mostra o evento e o comprador do pedido")]
+        [global::Xunit.TraitAttribute("FeatureTitle", "Detalhe do pedido pago do produtor")]
+        [global::Xunit.TraitAttribute("Description", "Detalhe mostra o evento e o comprador do pedido")]
+        public async global::System.Threading.Tasks.Task DetalheMostraOEventoEOCompradorDoPedido()
+        {
+            string[] tagsOfScenario = ((string[])(null));
+            global::System.Collections.Specialized.OrderedDictionary argumentsOfScenario = new global::System.Collections.Specialized.OrderedDictionary();
+            string pickleIndex = "6";
+            global::Reqnroll.ScenarioInfo scenarioInfo = new global::Reqnroll.ScenarioInfo("Detalhe mostra o evento e o comprador do pedido", null, tagsOfScenario, argumentsOfScenario, featureTags, pickleIndex);
+            string[] tagsOfRule = ((string[])(null));
+            global::Reqnroll.RuleInfo ruleInfo = null;
+#line 37
+  this.ScenarioInitialize(scenarioInfo, ruleInfo);
+#line hidden
+            if ((global::Reqnroll.TagHelper.ContainsIgnoreTag(scenarioInfo.CombinedTags) || global::Reqnroll.TagHelper.ContainsIgnoreTag(featureTags)))
+            {
+                await testRunner.SkipScenarioAsync();
+            }
+            else
+            {
+                await this.ScenarioStartAsync();
+#line 7
+  await this.FeatureBackgroundAsync();
+#line hidden
+#line 38
+    await testRunner.WhenAsync("o usuário da \"Maré Cultural\" abre o pedido \"NX7K2QH9MP\"", ((string)(null)), ((global::Reqnroll.Table)(null)), "Quando ");
+#line hidden
+#line 39
+    await testRunner.ThenAsync("vê o evento \"Festival Horizonte\" com identificador", ((string)(null)), ((global::Reqnroll.Table)(null)), "Então ");
+#line hidden
+#line 40
+    await testRunner.AndAsync("vê os dados do comprador do pedido \"NX7K2QH9MP\"", ((string)(null)), ((global::Reqnroll.Table)(null)), "E ");
+#line hidden
+            }
+            await this.ScenarioCleanupAsync();
+        }
+        
+        [global::Xunit.SkippableFactAttribute(DisplayName="Venda de outra produtora é negada")]
+        [global::Xunit.TraitAttribute("FeatureTitle", "Detalhe do pedido pago do produtor")]
+        [global::Xunit.TraitAttribute("Description", "Venda de outra produtora é negada")]
+        public async global::System.Threading.Tasks.Task VendaDeOutraProdutoraENegada()
+        {
+            string[] tagsOfScenario = ((string[])(null));
+            global::System.Collections.Specialized.OrderedDictionary argumentsOfScenario = new global::System.Collections.Specialized.OrderedDictionary();
+            string pickleIndex = "7";
+            global::Reqnroll.ScenarioInfo scenarioInfo = new global::Reqnroll.ScenarioInfo("Venda de outra produtora é negada", null, tagsOfScenario, argumentsOfScenario, featureTags, pickleIndex);
+            string[] tagsOfRule = ((string[])(null));
+            global::Reqnroll.RuleInfo ruleInfo = null;
+#line 42
+  this.ScenarioInitialize(scenarioInfo, ruleInfo);
+#line hidden
+            if ((global::Reqnroll.TagHelper.ContainsIgnoreTag(scenarioInfo.CombinedTags) || global::Reqnroll.TagHelper.ContainsIgnoreTag(featureTags)))
+            {
+                await testRunner.SkipScenarioAsync();
+            }
+            else
+            {
+                await this.ScenarioStartAsync();
+#line 7
+  await this.FeatureBackgroundAsync();
+#line hidden
+#line 43
+    await testRunner.WhenAsync("um usuário da \"Outra Produtora\" abre o pedido \"NX7K2QH9MP\" da \"Maré Cultural\"", ((string)(null)), ((global::Reqnroll.Table)(null)), "Quando ");
+#line hidden
+#line 44
+    await testRunner.ThenAsync("o acesso é negado", ((string)(null)), ((global::Reqnroll.Table)(null)), "Então ");
+#line hidden
+            }
+            await this.ScenarioCleanupAsync();
+        }
+        
+        [global::Xunit.SkippableFactAttribute(DisplayName="Pedido de outra produtora não é encontrado")]
+        [global::Xunit.TraitAttribute("FeatureTitle", "Detalhe do pedido pago do produtor")]
+        [global::Xunit.TraitAttribute("Description", "Pedido de outra produtora não é encontrado")]
+        public async global::System.Threading.Tasks.Task PedidoDeOutraProdutoraNaoEEncontrado()
+        {
+            string[] tagsOfScenario = ((string[])(null));
+            global::System.Collections.Specialized.OrderedDictionary argumentsOfScenario = new global::System.Collections.Specialized.OrderedDictionary();
+            string pickleIndex = "8";
+            global::Reqnroll.ScenarioInfo scenarioInfo = new global::Reqnroll.ScenarioInfo("Pedido de outra produtora não é encontrado", null, tagsOfScenario, argumentsOfScenario, featureTags, pickleIndex);
+            string[] tagsOfRule = ((string[])(null));
+            global::Reqnroll.RuleInfo ruleInfo = null;
+#line 46
+  this.ScenarioInitialize(scenarioInfo, ruleInfo);
+#line hidden
+            if ((global::Reqnroll.TagHelper.ContainsIgnoreTag(scenarioInfo.CombinedTags) || global::Reqnroll.TagHelper.ContainsIgnoreTag(featureTags)))
+            {
+                await testRunner.SkipScenarioAsync();
+            }
+            else
+            {
+                await this.ScenarioStartAsync();
+#line 7
+  await this.FeatureBackgroundAsync();
+#line hidden
+#line 47
+    await testRunner.WhenAsync("o usuário da \"Maré Cultural\" abre o pedido \"NXJQAB7Z3M\"", ((string)(null)), ((global::Reqnroll.Table)(null)), "Quando ");
+#line hidden
+#line 48
     await testRunner.ThenAsync("o pedido não é encontrado", ((string)(null)), ((global::Reqnroll.Table)(null)), "Então ");
+#line hidden
+#line 49
+    await testRunner.AndAsync("é avisado de que o pedido não foi encontrado", ((string)(null)), ((global::Reqnroll.Table)(null)), "E ");
+#line hidden
+            }
+            await this.ScenarioCleanupAsync();
+        }
+        
+        [global::Xunit.SkippableFactAttribute(DisplayName="Código de pedido com formato inválido é recusado")]
+        [global::Xunit.TraitAttribute("FeatureTitle", "Detalhe do pedido pago do produtor")]
+        [global::Xunit.TraitAttribute("Description", "Código de pedido com formato inválido é recusado")]
+        public async global::System.Threading.Tasks.Task CodigoDePedidoComFormatoInvalidoERecusado()
+        {
+            string[] tagsOfScenario = ((string[])(null));
+            global::System.Collections.Specialized.OrderedDictionary argumentsOfScenario = new global::System.Collections.Specialized.OrderedDictionary();
+            string pickleIndex = "9";
+            global::Reqnroll.ScenarioInfo scenarioInfo = new global::Reqnroll.ScenarioInfo("Código de pedido com formato inválido é recusado", null, tagsOfScenario, argumentsOfScenario, featureTags, pickleIndex);
+            string[] tagsOfRule = ((string[])(null));
+            global::Reqnroll.RuleInfo ruleInfo = null;
+#line 51
+  this.ScenarioInitialize(scenarioInfo, ruleInfo);
+#line hidden
+            if ((global::Reqnroll.TagHelper.ContainsIgnoreTag(scenarioInfo.CombinedTags) || global::Reqnroll.TagHelper.ContainsIgnoreTag(featureTags)))
+            {
+                await testRunner.SkipScenarioAsync();
+            }
+            else
+            {
+                await this.ScenarioStartAsync();
+#line 7
+  await this.FeatureBackgroundAsync();
+#line hidden
+#line 52
+    await testRunner.WhenAsync("o usuário da \"Maré Cultural\" abre o pedido \"NX7K!\"", ((string)(null)), ((global::Reqnroll.Table)(null)), "Quando ");
+#line hidden
+#line 53
+    await testRunner.ThenAsync("é avisado de que o código do pedido é inválido", ((string)(null)), ((global::Reqnroll.Table)(null)), "Então ");
 #line hidden
             }
             await this.ScenarioCleanupAsync();

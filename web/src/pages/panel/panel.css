@@ -1117,6 +1117,20 @@
     background: var(--n-surface-2);
   }
 
+  /* Título com selo de status (pedido e intermediação): o selo fica ao lado do título, sem quebrar a linha. */
+  .sales-title-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--n-space-2) var(--n-space-3);
+  }
+
+  .sales-method {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--n-space-2);
+  }
+
   /* Detalhe do pedido (RQ#0001): uma coluna no celular, duas a partir de 48rem; intermediação e itens ocupam as duas. */
   .sales-detail {
     display: grid;

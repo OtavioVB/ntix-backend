@@ -46,7 +46,12 @@ public sealed class GetProducerSalesOrderUseCaseTests
     }
 
     /// <summary>O CPF chega ofuscado da Infra (3 primeiros e 2 últimos dígitos); o caso de uso só repassa.</summary>
-    private static SalesOrderDetailModel Detail(SalesOrderPaymentModel? payment = null, IReadOnlyList<SalesOrderDetailItemModel>? items = null, decimal total = 120.00m)
+    private static SalesOrderDetailModel Detail(
+        SalesOrderPaymentModel? payment = null,
+        IReadOnlyList<SalesOrderDetailItemModel>? items = null,
+        decimal total = 120.00m,
+        string status = "PAID",
+        IReadOnlyList<string>? tickets = null)
         => new(
             OrderCode: ORDER_CODE,
             PaidAt: new DateTime(2026, 11, 2, 15, 0, 0, DateTimeKind.Utc),
@@ -58,7 +63,9 @@ public sealed class GetProducerSalesOrderUseCaseTests
             BuyerEmail: BUYER_EMAIL,
             BuyerDocument: OffuscatedValueObject.Build(OffuscatedDataType.CPF, BUYER_CPF),
             Payment: payment,
-            Items: items ?? [new SalesOrderDetailItemModel("1º lote - Pista", 2, 120.00m)]);
+            Items: items ?? [new SalesOrderDetailItemModel("1º lote - Pista", 2, 120.00m)],
+            Status: status,
+            Tickets: tickets ?? ["3HK7Q2MP9TBD", "8WZ4RVN6XC2F"]);
 
     private static GetProducerSalesOrderUseCaseInput Input(string orderCode = ORDER_CODE)
         => GetProducerSalesOrderUseCaseInput.Create(PRODUCER_ID.ToString(), ProducerSessionTestData.PRODUCER_SLUG, orderCode);
@@ -145,9 +152,9 @@ public sealed class GetProducerSalesOrderUseCaseTests
 
         // Assert
         var payment = result.Output!.Payment!;
-        Assert.Equal(PaymentMethod.PIX, payment.Method.Value);
+        Assert.Equal(PaymentMethod.PIX, payment.Method.Code.Value);
         Assert.Equal("Conta principal", payment.IntegrationName.Value);
-        Assert.Equal(PaymentStatus.PAID, payment.Status.Value);
+        Assert.Equal("Pago", payment.Status.Label.Value);
     }
 
     [Fact]
@@ -158,7 +165,7 @@ public sealed class GetProducerSalesOrderUseCaseTests
 
         // Assert (RQ#0001: intermediação sem domínio, default zero e sem percentual)
         var intermediation = result.Output!.Intermediation;
-        Assert.Equal(IntermediationStatus.NOT_AVAILABLE, intermediation.Status.Value);
+        Assert.Equal("Não disponível", intermediation.Status.Label.Value);
         Assert.False(intermediation.Affiliate.Available.Value);
         Assert.Equal(0, intermediation.Affiliate.AmountCents.Value);
         Assert.False(intermediation.NtixFee.Available.Value);
@@ -291,5 +298,58 @@ public sealed class GetProducerSalesOrderUseCaseTests
             Assert.DoesNotContain(BUYER_CPF_FORMATTED, log.Message);
             Assert.DoesNotContain(BUYER_CPF, log.Message);
         });
+    }
+
+    [Fact]
+    public async Task Given_PaidOrder_When_Executing_Should_ReturnPaidLabelWithSuccessToneInLowercase()
+    {
+        // Act
+        var result = await _useCase.ExecuteAsync(Input(), ProducerSessionTestData.BuildAuditableInfo());
+
+        // Assert (RQ#0002: status com rótulo em português e tom em minúsculo, vindo da API)
+        Assert.True(result.IsSuccess, string.Join("; ", result.Notifications.Select(notification => notification.Code)));
+        Assert.Equal("Pago", result.Output!.Status.Label.Value);
+        Assert.Equal(StatusTone.SUCCESS, result.Output.Status.Tone.Value);
+    }
+
+    [Fact]
+    public async Task Given_Sale_When_Executing_Should_ReturnIntermediationLabelNotAvailableWithDangerTone()
+    {
+        // Act
+        var result = await _useCase.ExecuteAsync(Input(), ProducerSessionTestData.BuildAuditableInfo());
+
+        // Assert (RQ#0002: intermediação indisponível aparece como "Não disponível", em vermelho)
+        var status = result.Output!.Intermediation.Status;
+        Assert.Equal("Não disponível", status.Label.Value);
+        Assert.Equal(StatusTone.DANGER, status.Tone.Value);
+    }
+
+    [Fact]
+    public async Task Given_SaleWithTwoTickets_When_Executing_Should_ReturnTheTicketCodes()
+    {
+        // Arrange
+        _salesRepository.GetOrderByProducerAsync(PRODUCER_ID, ORDER_CODE, Arg.Any<CancellationToken>())
+            .Returns(Detail(tickets: ["3HK7Q2MP9TBD", "8WZ4RVN6XC2F"]));
+
+        // Act
+        var result = await _useCase.ExecuteAsync(Input(), ProducerSessionTestData.BuildAuditableInfo());
+
+        // Assert
+        Assert.Equal(["3HK7Q2MP9TBD", "8WZ4RVN6XC2F"], result.Output!.Tickets.Select(ticket => ticket.Value));
+    }
+
+    [Fact]
+    public async Task Given_ExpiredOrderStatus_When_Executing_Should_ReturnExpiredLabelWithNeutralTone()
+    {
+        // Arrange (a leitura deriva o status do pedido; o caso de uso só repassa o enum à apresentação)
+        _salesRepository.GetOrderByProducerAsync(PRODUCER_ID, ORDER_CODE, Arg.Any<CancellationToken>())
+            .Returns(Detail(status: "EXPIRED"));
+
+        // Act
+        var result = await _useCase.ExecuteAsync(Input(), ProducerSessionTestData.BuildAuditableInfo());
+
+        // Assert
+        Assert.Equal("Expirado", result.Output!.Status.Label.Value);
+        Assert.Equal(StatusTone.NEUTRAL, result.Output.Status.Tone.Value);
     }
 }
