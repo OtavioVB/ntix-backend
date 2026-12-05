@@ -300,7 +300,7 @@ flowchart LR
     end
 
     subgraph Longo["Longo prazo · deliberado (skill project-memory)"]
-        R["_rules/guardrails/<br/>_rules/padroes/"]
+        R["_rules/padroes/ (contexto e porquê)"]
         D["decisions/ (fixadas)"]
         GT["gotchas/"]
         C["concepts/"]
@@ -318,7 +318,7 @@ flowchart LR
 
   | Tipo | Caminho | Exemplo real | Entra sozinho no contexto? |
   |---|---|---|---|
-  | Guardrail (desvio da IA) | `_rules/guardrails/*.md`, só o porquê e o link para o artefato | `consulta-sem-funil-no-grafana` (a regra mora na skill; a memória guarda o desvio) | Sim |
+  | Guardrail (desvio da IA) | `gotchas/*.md`, tag `guardrail`: só o porquê e o link para o artefato; depois de aplicado, `gotchas/absorvidos/` | O funil no Grafana (a regra mora em `code-patterns.md`) | Não, só por consulta |
   | Padrão estipulado | `_rules/padroes/*.md`, só o porquê e o link | `contrato-a-experiencia-manda` (a regra mora em `CLAUDE.md` e no agente) | Sim |
   | Decisão com alternativas | `decisions/*.md`, fixada | (ADR de produto ou arquitetura) | Sim |
   | Armadilha | `gotchas/*.md` | `msix-claude-desktop-virtualiza-localappdata` | Não, por consulta |
@@ -663,7 +663,7 @@ O que esta estrutura tem além de "abrir o Claude Code e pedir":
 | **`.ai-memory.toml`** | Marcador do repositório: fixa o escopo (`default/otaviovb-ntix-backend`) e liga o resumo. |
 | **Escopo (workspace/project)** | Endereço do projeto na memória. Cada projeto tem o seu; `profile` vale para todos. |
 | **Página** | Um arquivo Markdown da wiki da memória, com título, tipo (`kind`), camada (`tier`), tags, entidades e relações. |
-| **`_rules/`** | Páginas de regra do projeto (guardrails e padrões). Entram sempre no resumo. |
+| **`_rules/`** | Páginas de contexto permanente do projeto (padrões e decisões com o porquê). Entram sempre no resumo. A regra que deve ser cumprida mora no artefato (hook, skill ou regra de arquivo). |
 | **`decisions/`** | Registros de decisão no formato ADR (contexto, decisão, consequências), fixados. |
 | **`gotchas/`** | Armadilhas: algo que falhou de forma não óbvia e como contornar. |
 | **`concepts/`** | Conhecimento de negócio ou de domínio que não é regra. |

@@ -1,6 +1,6 @@
 ---
 name: self-improvement
-description: Auto-aperfeiçoamento da IA no ntix-backend. A cada desvio que o usuário corrigir no chat (algo feito errado, fora do padrão, esquecido, contra uma instrução, ou refeito a pedido), registra um guardrail do que não fazer no ai-memory (_rules/guardrails/, pela skill project-memory) e, quando o erro for recorrente ou mecânico, cria ou ajusta uma skill ou script para que ele não se repita. Use sempre que o usuário corrigir, reclamar, desfizer ou refazer algo que a IA fez, mesmo sem pedir o registro ("não era isso", "de novo isso", "eu já falei", "volta", "errado").
+description: Auto-aperfeiçoamento da IA no ntix-backend. A cada desvio que o usuário corrigir no chat (algo feito errado, fora do padrão, esquecido, contra uma instrução, ou refeito a pedido), aplica a regra do que não fazer num artefato (hook, skill ou regra de arquivo) e grava o porquê no ai-memory (gotchas/, pela skill project-memory); quando o erro for recorrente ou mecânico, cria ou ajusta uma skill ou script para que ele não se repita. Use sempre que o usuário corrigir, reclamar, desfizer ou refazer algo que a IA fez, mesmo sem pedir o registro ("não era isso", "de novo isso", "eu já falei", "volta", "errado").
 ---
 
 # Auto-aperfeiçoamento
@@ -23,7 +23,7 @@ No mesmo turno em que corrigir o desvio, antes de encerrar:
    | Padrão de código, arquitetura, negócio, tecnologia | Regra de arquivo (`standards.md`, `code-patterns.md`) ou skill no mesmo turno; o porquê vai para `decisions/` ou `concepts/` no ai-memory |
    | Instrução de uma skill que estava errada, obsoleta ou ambígua | Refatore a própria skill e grave o guardrail apontando para ela |
 
-4. **Procure antes de criar**: `memory_query` pelo tema com `path_prefix: "_rules/guardrails/"`. Se o desvio já tiver guardrail, não duplique: incremente `Ocorrências`, reescreva a regra para fechar a brecha que deixou passar (`memory_patch_page`) e escale.
+4. **Procure antes de criar**: `memory_query` pelo tema com `path_prefix: "gotchas/"` e `Grep` em `.claude/` pelo tema, que acha o artefato que já aplica a regra. Se o desvio já tiver guardrail, não duplique: incremente `Ocorrências`, reescreva a regra para fechar a brecha que deixou passar (`memory_patch_page`) e escale.
 5. **Aplique a regra no artefato** na negativa e verificável ("Não abrir PR sem rodar `local-tests all`", não "ter mais cuidado com testes"), e grave o porquê no ai-memory no formato da seção 3.
 6. **Avalie a escalada** (seção 2). Na squad, o supervisor grava o porquê no ai-memory (único com MCP) e, em paralelo, dispara o `harness-optimizer` em segundo plano para criar ou escalar o artefato, sem parar as outras frentes.
 7. **Avise o usuário** em uma linha: o caminho do guardrail e, se houver, a skill ou script criado.
