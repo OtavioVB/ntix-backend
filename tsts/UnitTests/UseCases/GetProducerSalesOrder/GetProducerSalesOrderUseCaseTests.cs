@@ -233,32 +233,41 @@ public sealed class GetProducerSalesOrderUseCaseTests
     }
 
     [Fact]
-    public async Task Given_SuccessfulRead_When_Executing_Should_LogWithoutNameEmailOrCpf()
+    public async Task Given_SuccessfulRead_When_Executing_Should_LogOrderCodeProducerIdAndExecutionUserWithoutPersonalData()
     {
-        // Act
-        await _useCase.ExecuteAsync(Input(), ProducerSessionTestData.BuildAuditableInfo());
+        // Arrange: o log leva quem fez a requisição (claim sub), mas nunca nome, e-mail ou CPF.
+        const string executionUser = "usuario-sub-1";
+        var auditableInfo = AuditableInfoValueObject.Build(ProducerSessionTestData.CORRELATION_ID, ProducerSessionTestData.ORIGIN_SERVICE, executionUser, ProducerSessionTestData.REQUESTED_AT);
 
-        // Assert (LGPD: log sem nome, e-mail, CPF completo nem código completo)
-        Assert.NotEmpty(_logger.Logs);
+        // Act
+        await _useCase.ExecuteAsync(Input(), auditableInfo);
+
+        // Assert (RQ#0001, reviewer: código completo, ID da produtora e ExecutionUser; evento 9161)
+        var served = Assert.Single(_logger.Logs, log => log.EventId == 9161);
+        Assert.Contains(ORDER_CODE, served.Message);
+        Assert.Contains(PRODUCER_ID.ToString(), served.Message);
+        Assert.Contains(executionUser, served.Message);
         Assert.All(_logger.Logs, log =>
         {
             Assert.DoesNotContain(BUYER_NAME, log.Message);
             Assert.DoesNotContain(BUYER_EMAIL, log.Message);
             Assert.DoesNotContain(BUYER_CPF, log.Message);
             Assert.DoesNotContain(BUYER_CPF_FORMATTED, log.Message);
-            Assert.DoesNotContain(ORDER_CODE, log.Message);
         });
     }
 
     [Fact]
-    public async Task Given_NotFoundOrder_When_Executing_Should_LogWithoutTheFullOrderCode()
+    public async Task Given_NotFoundOrder_When_Executing_Should_LogNotFoundWithOrderCodeProducerAndEventId9163()
     {
-        // Act
-        await _useCase.ExecuteAsync(Input(ORDER_CODE), ProducerSessionTestData.BuildAuditableInfo());
-        await _useCase.ExecuteAsync(GetProducerSalesOrderUseCaseInput.Create(OTHER_PRODUCER_ID.ToString(),ProducerSessionTestData.PRODUCER_SLUG, ORDER_CODE), ProducerSessionTestData.BuildAuditableInfo());
+        // Act: o pedido existe, mas a consulta vem de outra produtora, então não é encontrado.
+        await _useCase.ExecuteAsync(
+            GetProducerSalesOrderUseCaseInput.Create(OTHER_PRODUCER_ID.ToString(), ProducerSessionTestData.PRODUCER_SLUG, ORDER_CODE),
+            ProducerSessionTestData.BuildAuditableInfo());
 
         // Assert
-        Assert.All(_logger.Logs, log => Assert.DoesNotContain(ORDER_CODE, log.Message));
+        var notFound = Assert.Single(_logger.Logs, log => log.EventId == 9163);
+        Assert.Contains(ORDER_CODE, notFound.Message);
+        Assert.Contains(OTHER_PRODUCER_ID.ToString(), notFound.Message);
     }
 
     [Fact]
@@ -271,7 +280,9 @@ public sealed class GetProducerSalesOrderUseCaseTests
         // Act: o caso de uso loga sem a mensagem e relança (throw;) para o tratamento da WebApi.
         await Assert.ThrowsAsync<InvalidOperationException>(() => _useCase.ExecuteAsync(Input(), ProducerSessionTestData.BuildAuditableInfo()));
 
-        // Assert (item 4 do security-reviewer: a mensagem crua da exceção não vai para o log)
+        // Assert (item 4 do security-reviewer: a mensagem crua da exceção não vai para o log; reviewer: só o tipo, evento 9164)
+        var failed = Assert.Single(_logger.Logs, log => log.EventId == 9164);
+        Assert.Contains("InvalidOperationException", failed.Message);
         Assert.NotEmpty(_logger.Logs);
         Assert.All(_logger.Logs, log =>
         {

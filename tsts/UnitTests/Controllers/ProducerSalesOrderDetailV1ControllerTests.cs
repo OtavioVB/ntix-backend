@@ -22,7 +22,6 @@ public sealed class ProducerSalesOrderDetailV1ControllerTests
 {
     private const int TOO_MANY_REQUESTS = 429;
     private const string RETRY_AFTER = "Retry-After";
-    private const string RATE_LIMIT_EXCEEDED = "RATE_LIMIT_EXCEEDED";
 
     private readonly SalesOrderDetailRateLimiter _rateLimiter = new();
 
@@ -122,7 +121,7 @@ public sealed class ProducerSalesOrderDetailV1ControllerTests
         Assert.Equal(NO_STORE, _httpContext.Response.Headers[CACHE_CONTROL].ToString());
         var notifications = Assert.IsType<Notification[]>(Assert.IsType<ObjectResult>(eleventh).Value, exactMatch: false);
         var notification = Assert.Single(notifications);
-        Assert.Equal(RATE_LIMIT_EXCEEDED, notification.Code);
+        Assert.Equal(RateLimitedApiController.RATE_LIMIT_EXCEEDED_NOTIFICATION_CODE, notification.Code);
     }
 
     [Fact]

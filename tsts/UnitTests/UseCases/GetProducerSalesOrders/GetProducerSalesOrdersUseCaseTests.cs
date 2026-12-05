@@ -194,13 +194,29 @@ public sealed class GetProducerSalesOrdersUseCaseTests
     }
 
     [Fact]
-    public async Task Given_ExactOrderCode_When_Executing_Should_LogTheFilterMaskedWithoutTheFullCode()
+    public async Task Given_ExactOrderCode_When_Executing_Should_LogTheFilterWithTheFullCodeProducerAndEventId9151()
     {
         // Act
         await _useCase.ExecuteAsync(Input(orderCode: ORDER_CODE), ProducerSessionTestData.BuildAuditableInfo());
 
-        // Assert (observabilidade, RN7): o log tem o filtro e a quantidade, sem o código completo.
-        Assert.NotEmpty(_logger.Logs);
-        Assert.All(_logger.Logs, log => Assert.DoesNotContain(ORDER_CODE, log.Message));
+        // Assert (RQ#0001, reviewer: código completo, slug e ID da produtora; evento 9151; sem nome nem e-mail)
+        var served = Assert.Single(_logger.Logs, log => log.EventId == 9151);
+        Assert.Contains(ORDER_CODE, served.Message);
+        Assert.Contains(PRODUCER_SLUG, served.Message);
+        Assert.Contains(PRODUCER_ID.ToString(), served.Message);
+    }
+
+    [Fact]
+    public async Task Given_UnknownProducerSlug_When_Executing_Should_LogProducerNotFoundWithEventId9153()
+    {
+        // Arrange
+        _producerRepository.GetIdBySlugForReadAsync(PRODUCER_SLUG, Arg.Any<CancellationToken>()).Returns((Guid?)null);
+
+        // Act
+        await _useCase.ExecuteAsync(Input(), ProducerSessionTestData.BuildAuditableInfo());
+
+        // Assert
+        var notFound = Assert.Single(_logger.Logs, log => log.EventId == 9153);
+        Assert.Contains(PRODUCER_SLUG, notFound.Message);
     }
 }

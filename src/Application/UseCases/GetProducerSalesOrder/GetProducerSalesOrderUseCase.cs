@@ -26,8 +26,7 @@ public sealed class GetProducerSalesOrderUseCase : IUseCase<GetProducerSalesOrde
     public const string GET_PRODUCER_SALES_ORDER_CANCELED_NOTIFICATION_CODE = "GET_PRODUCER_SALES_ORDER_CANCELED";
     private const string GET_PRODUCER_SALES_ORDER_CANCELED_NOTIFICATION_MESSAGE = "A consulta do pedido foi cancelada.";
 
-    private const int MASKED_ORDER_CODE_CHARACTERS = 4;
-    private const string MASK = "****";
+    private const string INVALID_IDENTIFIER = "inválido";
 
     private readonly ISalesRepository _salesRepository;
     private readonly ILogger<GetProducerSalesOrderUseCase> _logger;
@@ -53,21 +52,19 @@ public sealed class GetProducerSalesOrderUseCase : IUseCase<GetProducerSalesOrde
                 return MethodResult<ProducerSalesOrderOutput>.Error(validationResult.Notifications);
             }
 
-            var maskedOrderCode = MaskOrderCode(input.OrderCode.Value);
-
             // O filtro usa o produtor do token (claim producer_id), nunca o slug da rota.
             var order = await _salesRepository.GetOrderByProducerAsync(input.ProducerId.Value, input.OrderCode.Value, cancellationToken);
 
             if (order is null)
             {
-                GetProducerSalesOrderLog.NotFound(_logger, maskedOrderCode);
+                GetProducerSalesOrderLog.NotFound(_logger, input.OrderCode.Value, input.ProducerId.Value, auditableInfo.ExecutionUser);
 
                 return MethodResult<ProducerSalesOrderOutput>.Error([Notification.Error(SALES_ORDER_NOT_FOUND_NOTIFICATION_CODE, SALES_ORDER_NOT_FOUND_NOTIFICATION_MESSAGE)]);
             }
 
             var output = ToOutput(order);
 
-            GetProducerSalesOrderLog.Served(_logger, maskedOrderCode, output.Items.Count);
+            GetProducerSalesOrderLog.Served(_logger, input.OrderCode.Value, input.ProducerId.Value, auditableInfo.ExecutionUser, output.Items.Count);
 
             return MethodResult<ProducerSalesOrderOutput>.Success(output);
         }
@@ -76,8 +73,13 @@ public sealed class GetProducerSalesOrderUseCase : IUseCase<GetProducerSalesOrde
             if (ex is OperationCanceledException || cancellationToken.IsCancellationRequested)
                 return MethodResult<ProducerSalesOrderOutput>.Error([Notification.Error(GET_PRODUCER_SALES_ORDER_CANCELED_NOTIFICATION_CODE, GET_PRODUCER_SALES_ORDER_CANCELED_NOTIFICATION_MESSAGE)]);
 
-            // Só o tipo da exceção: a mensagem crua pode trazer parâmetros.
-            GetProducerSalesOrderLog.Failed(_logger, ex.GetType().Name, input.OrderCode.IsValid ? MaskOrderCode(input.OrderCode.Value) : MASK);
+            // Só o tipo da exceção: a mensagem crua pode trazer parâmetros. Entrada inválida não é ecoada no log.
+            GetProducerSalesOrderLog.Failed(
+                _logger,
+                ex.GetType().Name,
+                input.OrderCode.IsValid ? input.OrderCode.Value : INVALID_IDENTIFIER,
+                input.ProducerId.IsValid ? input.ProducerId.Value.ToString() : INVALID_IDENTIFIER,
+                auditableInfo.IsValid ? auditableInfo.ExecutionUser : null);
 
             throw;
         }
@@ -127,7 +129,4 @@ public sealed class GetProducerSalesOrderUseCase : IUseCase<GetProducerSalesOrde
             Available: IntermediationAvailabilityValueObject.Build(false),
             AmountCents: CentsValueObject.Build(0));
 
-    // Log sem dado pessoal: o código sai mascarado nos 4 últimos caracteres.
-    private static string MaskOrderCode(string orderCode)
-        => orderCode[..^MASKED_ORDER_CODE_CHARACTERS] + MASK;
 }

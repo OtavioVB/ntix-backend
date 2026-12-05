@@ -27,6 +27,15 @@ public readonly struct OffuscatedValueObject
     }
 
     private const int CPF_LENGTH = 11;
+    private const int CPF_VISIBLE_PREFIX_LENGTH = 3;
+    private const int CPF_VISIBLE_SUFFIX_LENGTH = 2;
+    private const int CPF_MASK_GROUP_LENGTH = 3;
+    private const char MASK_CHARACTER = '*';
+    private const char CPF_GROUP_SEPARATOR = '.';
+    private const char CPF_CHECK_DIGIT_SEPARATOR = '-';
+
+    private static readonly string CPF_MASK_GROUP = new(MASK_CHARACTER, CPF_MASK_GROUP_LENGTH);
+
     private const string OFFUSCATED_VALUE_INVALID_NOTIFICATION_CODE = "OFFUSCATED_VALUE_INVALID";
     private const string OFFUSCATED_VALUE_INVALID_NOTIFICATION_MESSAGE = "O dado informado não pode ser ofuscado.";
 
@@ -50,6 +59,10 @@ public readonly struct OffuscatedValueObject
             return new OffuscatedValueObject(isValid: false, methodResult: MethodResult.Error([notification]));
         }
 
-        return new OffuscatedValueObject(isValid: true, methodResult: MethodResult.Success(), value: $"{digits[..3]}.***.***-{digits[^2..]}");
+        var prefix = digits[..CPF_VISIBLE_PREFIX_LENGTH];
+        var suffix = digits[^CPF_VISIBLE_SUFFIX_LENGTH..];
+        var masked = $"{prefix}{CPF_GROUP_SEPARATOR}{CPF_MASK_GROUP}{CPF_GROUP_SEPARATOR}{CPF_MASK_GROUP}{CPF_CHECK_DIGIT_SEPARATOR}{suffix}";
+
+        return new OffuscatedValueObject(isValid: true, methodResult: MethodResult.Success(), value: masked);
     }
 }

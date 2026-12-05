@@ -6,7 +6,6 @@ using Application.UseCases.GetProducerSalesOrders;
 using Application.UseCases.GetProducerSalesOrders.Inputs;
 using Application.UseCases.GetProducerSalesOrders.Outputs;
 using Application.UseCases.Base.Authentication;
-using Domain.CrossCutting.NotificationContext;
 using Domain.CrossCutting.NotificationContext.Interfaces;
 using Domain.ValueObjects;
 using Microsoft.AspNetCore.Authorization;
@@ -26,14 +25,10 @@ namespace WebApi.Controllers;
 [Route("api/v1/producers/{slug}/sales/orders")]
 [ApiController]
 [Authorize(Policy = AuthenticationExtensions.PRODUCER_USER_POLICY)]
-public sealed class ProducerSalesV1Controller : ControllerBase
+public sealed class ProducerSalesV1Controller : RateLimitedApiController
 {
     private const int CLIENT_CLOSED_REQUEST_STATUS_CODE = 499;
-    private const int TOO_MANY_REQUESTS_STATUS_CODE = 429;
 
-    private const string RETRY_AFTER_HEADER = "Retry-After";
-    private const string RATE_LIMIT_EXCEEDED_NOTIFICATION_CODE = "RATE_LIMIT_EXCEEDED";
-    private const string RATE_LIMIT_EXCEEDED_NOTIFICATION_MESSAGE = "Muitas consultas em pouco tempo. Tente novamente em instantes.";
     private const string SESSION_WITHOUT_ID_KEY = "sem-jti";
 
     private const string CACHE_CONTROL_HEADER = "Cache-Control";
@@ -99,11 +94,7 @@ public sealed class ProducerSalesV1Controller : ControllerBase
         var rateLimit = rateLimiter.Acquire(User.FindFirst(ProducerClaims.SESSION_ID)?.Value ?? SESSION_WITHOUT_ID_KEY);
 
         if (!rateLimit.IsAllowed)
-        {
-            Response.Headers[RETRY_AFTER_HEADER] = rateLimit.RetryAfterSeconds.ToString(CultureInfo.InvariantCulture);
-
-            return StatusCode(TOO_MANY_REQUESTS_STATUS_CODE, new[] { Notification.Error(RATE_LIMIT_EXCEEDED_NOTIFICATION_CODE, RATE_LIMIT_EXCEEDED_NOTIFICATION_MESSAGE) });
-        }
+            return RateLimitExceeded(rateLimit.RetryAfterSeconds);
 
         var result = await useCase.ExecuteAsync(
             input: GetProducerSalesOrderUseCaseInput.Create(User.GetProducerId(), slug, orderCode),
