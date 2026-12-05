@@ -25,10 +25,11 @@ Cada frente escreve só na sua raia. Raias não se sobrepõem; é isso que torna
 | `dotnet-developer` | Código de produção .NET: endpoint, caso de uso, domínio, repositório, infra, scripts SQL. | `src/`, `data/` |
 | `test-engineer` | Unitários, integrados, funcionais (Reqnroll) e k6, a partir do contrato. Roda as suítes quando você mandar. | `tsts/` |
 | `react-developer` | Tela e integração do front com a API, pelo Design System. | `web/` |
-| `docs-writer` | Documento de funcionalidade em linguagem de negócio. | `docs/funcionalidades/`, `docs/README.md` |
+| `docs-writer` | Documento de funcionalidade em linguagem de negócio, e de segurança quando pedido. | `docs/funcionalidades/`, `docs/seguranca/`, `docs/README.md` |
 | `security-reviewer` | Segurança, LGPD e reputação do domínio (grayware) em mudança sensível, antes do PR. CRÍTICA bloqueia. | Só lê |
 | `gateway-developer` | Gateway Nginx: rota do OpenAPI → `location`, rate limit, cabeçalhos, Retry-After. Devolve rota pública, limite e caminho novo como pergunta. | `gateway/` |
-| `harness-optimizer` | Ajustes na própria squad: agentes, skills, hooks, settings, guardrails. | `.claude/`, `CLAUDE.md`, `docs/arquitetura-de-ia.md`, `docs/rfcs/` |
+| `harness-optimizer` | Ajustes na própria squad: agentes, skills, hooks, settings, guardrails, e os planos em `docs/planos/`. | `.claude/`, `CLAUDE.md`, `docs/arquitetura-de-ia.md`, `docs/rfcs/`, `docs/planos/` |
+| `pipeline-creator` | Esteira do GitHub Actions: jobs, steps, ambientes e referências a segredos, sempre com `docs/pipeline/` atualizado no mesmo PR. Único que mexe na esteira; mudança que amplia acesso volta BLOQUEADA. | `.github/workflows/`, `docs/pipeline/` |
 
 ## Fases
 

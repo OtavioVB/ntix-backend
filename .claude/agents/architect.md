@@ -47,7 +47,7 @@ Desenho em markdown: resumo, arquivos por camada, decisões com trade-offs, risc
 
 ```markdown
 ## Contrato v1
-- Rotas: verbo, caminho, autenticação, status.
+- Rotas: método, caminho, autenticação, status. Caminho segue a skill `rest-routes` (recurso no plural, identificador no caminho, sem verbo nem sufixo de ação).
 - Request e response: campos, tipos, obrigatoriedade (JSON em camelCase).
 - Códigos de notificação: `<REGRA>_NOTIFICATION_CODE` e a situação de cada um.
 - Caso de uso: `UseCase`, `Input` (`Create`), `Output`.

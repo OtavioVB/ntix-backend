@@ -1,5 +1,6 @@
 // Hook de uso de IA do ntix-backend: mede sessões, modelos, subagentes, linhas e tokens e publica no PR.
 // Uso: node .claude/hooks/ai-usage.mjs <start|subagent|stop|pr|render|record <n>>, com o JSON do hook no stdin.
+// O modo stop (Stop e SessionEnd) também atualiza docs/planos/RQ<NNNN>-*.md quando a branch é rq<NNNN>-...
 // Histórico versionado e append-only em .claude/ai-usage/history.json: uma entrada por PR criado (ou por `record <n>`).
 // Estado em .claude/.state/ai-usage/<session_id>.json. Só contagens: nunca texto de prompt ou mensagem.
 // Falha silenciosa: qualquer erro sai 0 sem bloquear nada.
@@ -292,6 +293,26 @@ function appendHistory(pr, url, b, sessions) {
 
 const current = () => stop(load(input.session_id), input.transcript_path);
 
+// Plano do trabalho: a branch rq<NNNN>-... atualiza docs/planos/RQ<NNNN>-*.md com a mesma seção do PR.
+// Só atualiza plano que já existe (o plano é criado à mão); sem plano para a branch, sai calado.
+const PLAN_DIR = path.join(repo, "docs", "planos");
+function syncPlan(b) {
+  const m = /(?:^|\/)rq(\d{4})(?:-|$)/i.exec(b || "");
+  if (!m) return;
+  let file;
+  try { file = fs.readdirSync(PLAN_DIR).find((f) => new RegExp(`^RQ${m[1]}-.*\\.md$`).test(f)); } catch { return; }
+  if (!file) return;
+  const full = path.join(PLAN_DIR, file);
+  const body = fs.readFileSync(full, "utf8");
+  const section = render(sessionsOf(b));
+  const i = body.indexOf(MARK_START);
+  const j = body.indexOf(MARK_END);
+  const next = i >= 0 && j > i ? body.slice(0, i) + section + body.slice(j + MARK_END.length) : `${body.trimEnd()}\n\n${section}\n`;
+  if (next === body) return;
+  fs.writeFileSync(`${full}.tmp`, next);
+  fs.renameSync(`${full}.tmp`, full);
+}
+
 try {
   if (!input.session_id) process.exit(0);
   if (mode === "start") {
@@ -308,7 +329,9 @@ try {
     if (input.agent_id && input.agent_transcript_path) recordSubagent(s, safeId(input.agent_id), input.agent_transcript_path, input.agent_type);
     save(s);
   } else if (mode === "stop") {
+    // Fim de turno (Stop) e fim de sessão (SessionEnd): grava o estado e atualiza o plano da branch.
     save(current());
+    syncPlan(branch());
   } else if (mode === "render") {
     // Só imprime a seção, sem gh.
     save(current());
