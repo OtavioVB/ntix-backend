@@ -59,27 +59,30 @@ Valor desconhecido de canal ou de página é ignorado, e a tela mostra a página
 
 ## Detalhe do pedido
 
-Ao clicar no número do pedido na lista, o produtor abre o detalhe daquela venda, sem sair da aba **Vendas e ingressos**. É onde ele confere tudo o que foi pago e a quem.
+Ao clicar no número do pedido na lista, o produtor abre o detalhe daquela venda. É onde ele confere o que foi pago, por quem, para qual evento e quais ingressos foram emitidos, sem recorrer a planilha ou e-mail.
 
-> Estado: este detalhe está no contrato desta entrega (branch `feat/rq0001-detalhes-pedido-produtor`), ainda não publicado no código. Pontos em aberto estão marcados como **a definir**.
+> Estado: a tela do detalhe já existe na página real (RQ#0001). Este refinamento (RQ#0002, branch `feat/rq0002-refinamento-detalhe-pedido`) traz a versão que a demonstração e a página real passam a mostrar, com a mesma experiência. Pontos em aberto estão marcados como **a definir**.
 
 ### O que o produtor vê
 
-- **Cabeçalho**: número do pedido, data e hora do pagamento e canal de venda.
-- **Comprador**: nome, e-mail e CPF **ofuscado**. Só uma parte do CPF aparece; o número completo nunca é mostrado (RN10). Formato exato da máscara: **a definir**.
-- **Itens**: evento, lote, quantidade, valor unitário e total.
-- **Pagamento**: data e situação (pago). Demais dados de pagamento: **a definir**.
-- **Intermediação**: aparece como **Não disponível**, com **R$ 0,00** (RN8). Ainda não há cobrança de taxa exibida ao produtor.
-- **Afiliado**: aparece como **Não disponível** (RN9), mesmo quando o canal for de afiliados.
+- **Cabeçalho**: o número do pedido, com o selo **Pago** em verde ao lado do título; data e hora do pagamento; canal de venda.
+- **Evento**: nome do evento, com link para a página do evento no painel (na aba Eventos).
+- **Comprador**: nome, e-mail e CPF ofuscado. Aparecem só os 3 primeiros e os 2 últimos dígitos; o número completo nunca é mostrado (RN10). O detalhe não traz nota explicando a ofuscação.
+- **Itens**: lote, quantidade, valor unitário e total.
+- **Pagamento**: data, situação (pago) e o método deste pedido, com ícone: **Pix**, **Boleto** ou **Cartão de crédito**. A tela não lista os métodos aceitos.
+- **Intermediação**: título curto com o selo **Não disponível**, em vermelho. A taxa de intermediação e a comissão de afiliado aparecem com **R$ 0,00**, porque o cálculo ainda não existe (RN8 e RN9). A explicação aparece num balão ao passar o mouse sobre o ícone **i** ou ao focá-lo com o teclado. Textos do balão: taxa, "Cálculo ainda não existe; por isso aparece R$ 0,00."; afiliado, "Cálculo da comissão ainda não existe; por isso aparece R$ 0,00.".
+- **Ingressos emitidos**: lista com um código por ingresso do pedido. A lista existe sempre, mesmo com um só ingresso.
 
 ### Passo a passo
 
 1. Na lista de **Vendas e ingressos**, a pessoa encontra o pedido pelo filtro de número, de evento ou de canal.
 2. Clica no número do pedido, na linha da lista.
-3. O detalhe abre no topo da aba, com os blocos acima. Nenhum dado de outra venda aparece junto.
-4. Se o pedido não é da produtora, ou não existe, a tela não mostra dados. Mensagem exata: **a definir**.
-5. Se a sessão deixou de valer, o painel encerra a sessão e a pessoa volta ao login.
-6. Se a pessoa consulta com frequência demais em pouco tempo, recebe um aviso para aguardar um instante e tentar de novo. Texto exato: **a definir**.
+3. O detalhe abre com os blocos acima, e a pessoa volta à lista pelo link **Vendas e ingressos**. Nenhum dado de outra venda aparece junto.
+4. Para ver a explicação da intermediação, passa o mouse ou foca o ícone **i**. O balão aparece e some ao sair.
+5. Para ir ao evento, clica no nome do evento e abre a página dele na aba Eventos do painel.
+6. Se o pedido não é da produtora, ou não existe, a tela não mostra dados. Aparece **Pedido não encontrado**, com "Este pedido não existe na sua produtora." e o botão **Voltar para vendas**.
+7. Se a pessoa consulta com frequência demais em pouco tempo, aparece "Muitas consultas em sequência. Aguarde alguns segundos.". Essa é a mensagem que a tela atual já mostra; a confirmação do texto para o produto é **a definir**.
+8. Se a sessão deixou de valer, o painel encerra a sessão e a pessoa volta ao login.
 
 ## Regras de negócio
 
@@ -92,10 +95,10 @@ Ao clicar no número do pedido na lista, o produtor abre o detalhe daquela venda
 | RN5. Ordem | Do pagamento mais recente ao mais antigo. Em caso de empate de horário, pelo código do pedido. | A lista aparece nessa ordem. |
 | RN6. Valor unitário | É o valor que o comprador pagou no lote da venda, não o preço atual do lote. Total = valor unitário × quantidade. | Valores da venda, em reais. |
 | RN7. Sem métrica de funil | A consulta é só leitura. Não gera métrica de negócio nem painel. Os registros técnicos guardam o filtro e a quantidade devolvida, sem nome nem e-mail. | Sem mensagem visível. |
-| RN8. Intermediação ainda não disponível | No detalhe, a taxa de intermediação aparece como não disponível, com valor R$ 0,00. Nenhum valor de taxa é calculado para a tela. | "Não disponível" e "R$ 0,00" |
-| RN9. Afiliado ainda não disponível | No detalhe, o afiliado aparece como não disponível, mesmo em venda de canal de afiliados. | "Não disponível" |
-| RN10. CPF nunca completo | O CPF do comprador só aparece ofuscado, em qualquer tela, resposta ou registro. O número completo não sai do servidor. | Só a parte ofuscada do CPF |
-| RN11. Limite de consultas por dispositivo | Consultas são limitadas a 10 por segundo por dispositivo. Passou do limite, a consulta é recusada e pode ser repetida em instantes. Hoje o limite do gateway conta por IP (ver seção de implementação). | Aviso para aguardar e tentar de novo: **a definir** |
+| RN8. Intermediação ainda não disponível | No detalhe, o título Intermediação traz o selo "Não disponível" em vermelho, e a taxa de intermediação aparece com R$ 0,00. Nenhum valor de taxa é calculado. | Selo "Não disponível", "R$ 0,00" e, no balão do ícone "i": "Cálculo ainda não existe; por isso aparece R$ 0,00." |
+| RN9. Comissão de afiliado ainda não disponível | No detalhe, a comissão de afiliado aparece com R$ 0,00, mesmo em venda de canal de afiliados. Não há cálculo ainda. | "R$ 0,00" e, no balão do ícone "i": "Cálculo da comissão ainda não existe; por isso aparece R$ 0,00." |
+| RN10. CPF nunca completo | O CPF do comprador só aparece ofuscado (3 primeiros e 2 últimos dígitos), em qualquer tela, resposta ou registro. O número completo não sai do servidor. Não há nota explicativa na tela. | Só a parte ofuscada do CPF |
+| RN11. Limite de consultas por dispositivo | O detalhe é limitado a 10 consultas por segundo por dispositivo (identificado pelo `X-Device-Id`) somado à sessão do produtor (`jti` do token). O gateway aplica o limite por dispositivo e por IP, com 100 requisições por segundo. Passou do limite, a consulta é recusada e pode ser repetida em instantes. | "Muitas consultas em sequência. Aguarde alguns segundos." (texto atual da tela; confirmação **a definir**) |
 
 ## Como funciona por dentro
 
@@ -160,16 +163,16 @@ sequenceDiagram
     participant DB as Banco (PostgreSQL)
     P->>W: clica no número do pedido
     W->>G: pede o detalhe do pedido com o token do produtor
-    G->>G: confere o limite de consultas por dispositivo
+    G->>G: confere o limite de consultas
     G->>A: repassa a consulta
     A->>A: confere o token e se o pedido é da produtora
-    A->>DB: lê o pedido, o comprador e os itens
+    A->>DB: lê o pedido, o comprador, os itens, o pagamento e os ingressos emitidos
     DB-->>A: dados
     A->>A: ofusca o CPF e monta a resposta sem cache
     A-->>G: 200 com o detalhe, ou recusa
     G-->>W: resposta
-    W-->>P: detalhe na tela
-    Note over A,W: Recusas e códigos: a definir na consonância
+    W-->>P: cabeçalho com selo Pago, blocos e intermediação com R$ 0,00
+    Note over A,W: Recusas: 400 número inválido, 404 pedido não encontrado na produtora, 429 excesso de consultas, 499 consulta cancelada; 401 e 403 pela política de acesso
 ```
 
 ### Detalhe do pedido: visão de arquitetura
@@ -177,25 +180,25 @@ sequenceDiagram
 ```mermaid
 flowchart LR
     subgraph Front["web/ (React)"]
-        D[Detalhe do pedido na aba Vendas]
+        D[Detalhe do pedido: selo, evento, pagamento, intermediação, ingressos]
     end
     subgraph GW["gateway/ (Nginx)"]
-        L[Limite de consultas por dispositivo]
+        L[Limite de consultas]
     end
     subgraph API["src/WebApi"]
-        C[Controller de detalhe, a definir]
+        C[ProducerSalesV1Controller]
     end
     subgraph App["src/Application"]
-        U[Caso de uso de detalhe, a definir]
+        U[GetProducerSalesOrderUseCase]
     end
     subgraph Dom["src/Domain"]
-        V[Objeto de valor de CPF ofuscado]
+        V[OffuscatedValueObject: CPF]
     end
     subgraph Inf["src/Infra"]
-        R[Consulta do pedido]
+        R[SalesRepository: consulta do pedido]
     end
     D --> L --> C --> U --> V
-    U --> R --> DB[(PostgreSQL: orders, customers, events)]
+    U --> R --> DB[(PostgreSQL: orders, customers, events, ingressos)]
 ```
 
 ## Na implementação
@@ -213,8 +216,8 @@ flowchart LR
 | Tela | `web/src/pages/panel/production/SalesRealPage.tsx`, cliente em `web/src/api/sales.ts`, rota em `PanelRoutes.tsx` (com `?api=real`; a demonstração continua com a página fictícia). |
 | Códigos de recusa | 400 `SALES_ORDER_FILTER_INVALID` (filtro ou paginação inválidos); 404 `PRODUCER_NOT_FOUND` (produtora inexistente); 499 `GET_PRODUCER_SALES_ORDERS_CANCELED` (consulta cancelada pelo cliente); 401 e 403 pela política de acesso. |
 | Logs | Filtro com o código do pedido mascarado nos 4 últimos caracteres, página e quantidades. Sem nome nem e-mail. Eventos 9151 a 9155. |
-| Detalhe do pedido (previsto) | Rota de detalhe por código de pedido: **a definir**. Ainda não existe no código. A tela do detalhe e o clique na linha também estão pendentes: `SalesRealPage.tsx` mostra o número do pedido como texto, sem clique. |
-| Limite de consultas (divergência) | Contrato: 10 por segundo por dispositivo (identificado pelo `X-Device-Id`, somado ao `jti` do token). Código atual: `gateway/ntix.conf` aplica `ntix_per_ip` (10 por segundo por IP) e burst 5 na rota de vendas. O `X-Device-Id` vem do cliente: serve para conter abuso, não para autorizar. Ver `docs/seguranca/RQ0001-seguranca.md`. |
+| Detalhe do pedido | `GET /api/v1/producers/{slug}/sales/orders/{orderCode}` em `ProducerSalesV1Controller.cs`, caso de uso `GetProducerSalesOrderUseCase`. Tela em `web/src/pages/panel/production/SalesOrderDetailPage.tsx`, rota `vendas/:orderCode/detalhes`; cliente `getProducerSalesOrder` em `web/src/api/sales.ts`. O clique na linha da lista leva a essa rota. O contrato ganha o campo `tickets` (lista de códigos, um por ingresso). |
+| Limite de consultas | Contrato do detalhe: 10 por segundo por dispositivo (`X-Device-Id`) somado ao `jti` da sessão. O gateway aplica por dispositivo e por IP, com 100 requisições por segundo. O `X-Device-Id` vem do cliente: serve para conter abuso, não para autorizar. Ver `docs/seguranca/RQ0001-seguranca.md`. |
 | Testes | Unitários (valores de filtro e paginação, caso de uso, controller), integrados (PostgreSQL real: isolamento entre produtoras, prefixo, ordenação, contagem, canal, só pagos), funcionais (critérios de aceite), front (filtros na URL e cabeçalhos), carga k6 em `tsts/LoadTests/producer-sales-orders-tests.js` (escrito, não executado). |
 
 ### Critérios de aceite resumidos
@@ -232,7 +235,7 @@ flowchart LR
 Esta entrega não inclui:
 
 - **Cards de totais** no topo da aba. Fica para um requisito próprio.
-- **Detalhe da venda** no painel do produtor, com os ingressos emitidos. O detalhe de pedido em `GET /api/v1/orders/{code}` é do comprador.
+- **Detalhe do pedido do produtor**: está nesta entrega (RQ#0001 e RQ#0002), com os ingressos emitidos. O detalhe de pedido em `GET /api/v1/orders/{code}` é do comprador.
 - **Afiliado**: a coluna existe, mas o nome do afiliado ainda não tem origem no modelo e sai vazio.
 - **Taxa e comissão**: os campos existem na resposta, mas saem zerados, porque ainda não têm origem no modelo.
 - **Busca por nome do comprador**.

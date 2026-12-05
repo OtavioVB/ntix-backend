@@ -480,5 +480,277 @@
       "costUsd": 1.341,
       "pricesAsOf": "2026-11-03"
     }
+  },
+  {
+    "pr": 41,
+    "url": "https://github.com/OtavioVB/ntix-backend/pull/41",
+    "branch": "feat/rq0002-refinamento-detalhe-pedido",
+    "recordedAt": "2026-12-05T17:01:01.241Z",
+    "commit": "b0c21ac",
+    "sessions": [
+      {
+        "id": "66c7309e-d000-44be-85f3-f6ad6513c033",
+        "name": "Detalhes do pedido - Página produtor",
+        "startedAt": "2026-12-05T14:50:42.081Z",
+        "endedAt": "2026-12-05T17:01:00.328Z",
+        "closed": true,
+        "durationMinutes": 130,
+        "models": {
+          "claude-haiku-5-5": {
+            "input": 480,
+            "output": 122501,
+            "cacheRead": 44141621,
+            "cacheCreate5m": 0,
+            "cacheCreate1h": 557213,
+            "tokens": 122981,
+            "costUsd": 0.6142
+          }
+        },
+        "subagents": [
+          {
+            "type": "architect",
+            "model": "claude-haiku-5-5",
+            "runs": 2,
+            "files": 0,
+            "tokens": 25001,
+            "costUsd": 0.0276
+          },
+          {
+            "type": "gateway-developer",
+            "model": "claude-haiku-5-5",
+            "runs": 1,
+            "files": 2,
+            "tokens": 24000,
+            "costUsd": 0.0294
+          },
+          {
+            "type": "docs-writer",
+            "model": "claude-haiku-5-5",
+            "runs": 2,
+            "files": 3,
+            "tokens": 45674,
+            "costUsd": 0.0572
+          },
+          {
+            "type": "harness-optimizer",
+            "model": "claude-haiku-5-5",
+            "runs": 3,
+            "files": 10,
+            "tokens": 133218,
+            "costUsd": 0.1842
+          },
+          {
+            "type": "react-developer",
+            "model": "claude-haiku-5-5",
+            "runs": 2,
+            "files": 8,
+            "tokens": 108245,
+            "costUsd": 0.1705
+          },
+          {
+            "type": "test-engineer",
+            "model": "claude-haiku-5-5",
+            "runs": 2,
+            "files": 0,
+            "tokens": 178989,
+            "costUsd": 0.4387
+          },
+          {
+            "type": "security-reviewer",
+            "model": "claude-haiku-5-5",
+            "runs": 1,
+            "files": 0,
+            "tokens": 11028,
+            "costUsd": 0.0108
+          },
+          {
+            "type": "dotnet-developer",
+            "model": "claude-haiku-5-5",
+            "runs": 2,
+            "files": 24,
+            "tokens": 148072,
+            "costUsd": 0.272
+          },
+          {
+            "type": "pipeline-creator",
+            "model": "claude-haiku-5-5",
+            "runs": 1,
+            "files": 2,
+            "tokens": 18468,
+            "costUsd": 0.0269
+          }
+        ]
+      }
+    ],
+    "lines": {
+      "docs": {
+        "add": 103,
+        "del": 30,
+        "files": 2
+      },
+      "src": {
+        "add": 267,
+        "del": 17,
+        "files": 11
+      },
+      "tsts": {
+        "add": 657,
+        "del": 19,
+        "files": 8
+      },
+      "web": {
+        "add": 445,
+        "del": 127,
+        "files": 10
+      },
+      ".claude": {
+        "add": 0,
+        "del": 0,
+        "files": 1
+      }
+    },
+    "totals": {
+      "sessions": 1,
+      "durationMinutes": 130,
+      "tokens": 815676,
+      "costUsd": 1.8315,
+      "pricesAsOf": "2026-11-03"
+    }
+  },
+  {
+    "pr": 41,
+    "url": "https://github.com/OtavioVB/ntix-backend/pull/41",
+    "branch": "feat/rq0002-refinamento-detalhe-pedido",
+    "recordedAt": "2026-12-05T17:01:53.536Z",
+    "commit": "9c80c28",
+    "sessions": [
+      {
+        "id": "66c7309e-d000-44be-85f3-f6ad6513c033",
+        "name": "Detalhes do pedido - Página produtor",
+        "startedAt": "2026-12-05T14:50:42.081Z",
+        "endedAt": "2026-12-05T17:01:52.594Z",
+        "closed": true,
+        "durationMinutes": 131,
+        "models": {
+          "claude-haiku-5-5": {
+            "input": 492,
+            "output": 124978,
+            "cacheRead": 45409655,
+            "cacheCreate5m": 0,
+            "cacheCreate1h": 560312,
+            "tokens": 125470,
+            "costUsd": 0.6287
+          }
+        },
+        "subagents": [
+          {
+            "type": "architect",
+            "model": "claude-haiku-5-5",
+            "runs": 2,
+            "files": 0,
+            "tokens": 25001,
+            "costUsd": 0.0276
+          },
+          {
+            "type": "gateway-developer",
+            "model": "claude-haiku-5-5",
+            "runs": 1,
+            "files": 2,
+            "tokens": 24000,
+            "costUsd": 0.0294
+          },
+          {
+            "type": "docs-writer",
+            "model": "claude-haiku-5-5",
+            "runs": 2,
+            "files": 3,
+            "tokens": 45674,
+            "costUsd": 0.0572
+          },
+          {
+            "type": "harness-optimizer",
+            "model": "claude-haiku-5-5",
+            "runs": 3,
+            "files": 10,
+            "tokens": 133218,
+            "costUsd": 0.1842
+          },
+          {
+            "type": "react-developer",
+            "model": "claude-haiku-5-5",
+            "runs": 2,
+            "files": 8,
+            "tokens": 108245,
+            "costUsd": 0.1705
+          },
+          {
+            "type": "test-engineer",
+            "model": "claude-haiku-5-5",
+            "runs": 2,
+            "files": 0,
+            "tokens": 178989,
+            "costUsd": 0.4387
+          },
+          {
+            "type": "security-reviewer",
+            "model": "claude-haiku-5-5",
+            "runs": 1,
+            "files": 0,
+            "tokens": 11028,
+            "costUsd": 0.0108
+          },
+          {
+            "type": "dotnet-developer",
+            "model": "claude-haiku-5-5",
+            "runs": 2,
+            "files": 24,
+            "tokens": 148072,
+            "costUsd": 0.272
+          },
+          {
+            "type": "pipeline-creator",
+            "model": "claude-haiku-5-5",
+            "runs": 1,
+            "files": 2,
+            "tokens": 18468,
+            "costUsd": 0.0269
+          }
+        ]
+      }
+    ],
+    "lines": {
+      ".claude": {
+        "add": 136,
+        "del": 0,
+        "files": 2
+      },
+      "docs": {
+        "add": 103,
+        "del": 30,
+        "files": 2
+      },
+      "src": {
+        "add": 267,
+        "del": 17,
+        "files": 11
+      },
+      "tsts": {
+        "add": 657,
+        "del": 19,
+        "files": 8
+      },
+      "web": {
+        "add": 445,
+        "del": 127,
+        "files": 10
+      }
+    },
+    "totals": {
+      "sessions": 1,
+      "durationMinutes": 131,
+      "tokens": 818165,
+      "costUsd": 1.846,
+      "pricesAsOf": "2026-11-03"
+    }
   }
 ]

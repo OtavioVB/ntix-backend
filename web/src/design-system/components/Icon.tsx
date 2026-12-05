@@ -17,6 +17,10 @@ const PATHS = {
   scan: "M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M4 12h16",
   sun: "M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4",
   moon: "M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z",
+  pix: "M12 3l4 4-4 4-4-4zM21 12l-4 4-4-4 4-4zM12 21l-4-4 4-4 4 4zM3 12l4-4 4 4-4 4z",
+  barcode: "M4 5v14M6.5 5v14M9 5v14M11 5v14M14 5v14M16.5 5v14M19 5v14",
+  card: "M3 6h18v12H3zM3 10h18M6 15h4",
+  info: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v5M12 8h.01",
 } as const;
 
 export type IconName = keyof typeof PATHS;

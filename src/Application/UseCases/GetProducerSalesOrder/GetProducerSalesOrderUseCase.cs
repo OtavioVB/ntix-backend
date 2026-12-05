@@ -90,6 +90,7 @@ public sealed class GetProducerSalesOrderUseCase : IUseCase<GetProducerSalesOrde
         => new(
             OrderCode: OrderCodeValueObject.Build(order.OrderCode),
             PaidAt: DateTimeValueObject.Build(DateTime.SpecifyKind(order.PaidAt, DateTimeKind.Utc)),
+            Status: ProducerSalesOrderLabelMapper.ToOrderStatus(OrderStatusValueObject.Build(order.Status).Value),
             Channel: SalesChannelValueObject.Build(order.SalesChannel),
             Event: new ProducerSalesOrderEventOutput(
                 Id: EventIdValueObject.Build(order.EventId.ToString()),
@@ -101,6 +102,7 @@ public sealed class GetProducerSalesOrderUseCase : IUseCase<GetProducerSalesOrde
                 Email: EmailValueObject.Build(order.BuyerEmail),
                 Cpf: order.BuyerDocument),
             Items: order.Items.Select(ToItem).ToArray(),
+            Tickets: order.Tickets.Select(ticket => TicketCodeValueObject.Build(ticket)).ToArray(),
             Payment: order.Payment is null ? null : ToPayment(order.Payment),
             Intermediation: ToNotAvailableIntermediation());
 
@@ -113,14 +115,14 @@ public sealed class GetProducerSalesOrderUseCase : IUseCase<GetProducerSalesOrde
 
     private static GetProducerSalesOrderPaymentOutput ToPayment(SalesOrderPaymentModel payment)
         => new(
-            Method: PaymentMethodValueObject.Build(payment.PaymentMethod),
+            Method: ProducerSalesOrderLabelMapper.ToPaymentMethod(PaymentMethodValueObject.Build(payment.PaymentMethod).Value),
             IntegrationName: IntegrationNameValueObject.Build(payment.IntegrationName),
-            Status: PaymentStatusValueObject.Build(payment.Status));
+            Status: ProducerSalesOrderLabelMapper.ToPaymentStatus(PaymentStatusValueObject.Build(payment.Status).Value));
 
     // RQ#0001: o plano de intermediação e o afiliado ainda não têm domínio. Saem indisponíveis, com valor zero.
     private static GetProducerSalesOrderIntermediationOutput ToNotAvailableIntermediation()
         => new(
-            Status: IntermediationStatusValueObject.Build(nameof(IntermediationStatus.NOT_AVAILABLE)),
+            Status: ProducerSalesOrderLabelMapper.ToIntermediationStatus(IntermediationStatus.NOT_AVAILABLE),
             Affiliate: ToNotAvailableFee(),
             NtixFee: ToNotAvailableFee());
 

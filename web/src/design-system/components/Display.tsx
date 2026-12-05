@@ -1,6 +1,11 @@
 import type { CSSProperties, ReactNode } from "react";
 
-export function Badge({ live, children }: { live?: boolean; children: ReactNode }) {
+/** Tom de um selo de status: verde (certo), dourado (atenção), vermelho (parado ou recusado), neutro. */
+export type BadgeTone = "success" | "warning" | "danger" | "neutral";
+
+/** Selo. Com `tone`, mostra um status; sem ele, `live` destaca o que está ativo agora. */
+export function Badge({ live, tone, children }: { live?: boolean; tone?: BadgeTone; children: ReactNode }) {
+  if (tone) return <span className={`n-badge n-badge--${tone}`}>{children}</span>;
   return <span className={live ? "n-badge n-badge--live" : "n-badge"}>{children}</span>;
 }
 

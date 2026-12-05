@@ -1,8 +1,11 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { clearSessionTokens, storeSessionTokens } from "../../api/auth";
 import type { ProducerSalesOrderDetail } from "../../api/sales";
+import { generateDemoData } from "../../platform/demoData";
+import type { PlatformData } from "../../platform/types";
 import { ProducerSessionProvider, type ProducerSession } from "../../producer/session";
 import PanelRoutes from "./PanelRoutes";
 
@@ -13,20 +16,24 @@ const DETAIL_PATH = /\/producers\/mare-cultural\/sales\/orders\/NX7K2QH9MP$/;
 const DETAIL_URL = "/painel/vendas/NX7K2QH9MP/detalhes";
 const SALES_PATH = /\/producers\/mare-cultural\/sales\/orders$/;
 const EVENTS_PATH = /\/producers\/mare-cultural\/events$/;
+const AFFILIATE_NOTE = "Cálculo da comissão ainda não existe; por isso aparece R$ 0,00.";
+const NTIX_FEE_NOTE = "Cálculo ainda não existe; por isso aparece R$ 0,00.";
 
 function detail(overrides: Partial<ProducerSalesOrderDetail> = {}): ProducerSalesOrderDetail {
   return {
     orderCode: "NX7K2QH9MP",
     paidAt: "2027-01-10T15:04:12.000Z",
+    status: { label: "Pago", tone: "success" },
     channel: "HUB",
     event: { id: "0b6e", name: "Festival Horizonte" },
     totalCents: 39000,
     quantity: 3,
     buyer: { name: "Marina Souza", email: "marina@exemplo.com", cpf: "123.***.***-45" },
     items: [{ batchName: "1º lote - Pista", quantity: 3, unitPriceCents: 13000, totalCents: 39000 }],
-    payment: { method: "PIX", integrationName: "Conta principal", status: "PAID" },
+    tickets: ["NX7K2QH9MP-01", "NX7K2QH9MP-02", "NX7K2QH9MP-03"],
+    payment: { method: { code: "PIX", label: "Pix" }, integrationName: "Conta principal", status: { label: "Pago", tone: "success" } },
     intermediation: {
-      status: "NOT_AVAILABLE",
+      status: { label: "Não disponível", tone: "danger" },
       affiliate: { available: false, amountCents: 0 },
       ntixFee: { available: false, amountCents: 0 },
     },
@@ -58,10 +65,10 @@ function Where() {
   return <output data-testid="location">{location.pathname + location.search}</output>;
 }
 
-function renderAt(path: string) {
+function renderAt(path: string, platform: PlatformData | null = null) {
   return render(
     <MemoryRouter initialEntries={[path]}>
-      <ProducerSessionProvider initial={LOGGED_IN}>
+      <ProducerSessionProvider initial={{ ...LOGGED_IN, platform }}>
         <Routes>
           <Route path="/painel/*" element={<><PanelRoutes /><Where /></>} />
         </Routes>
@@ -86,44 +93,86 @@ afterEach(() => {
 });
 
 describe("detalhe do pedido na API: sucesso", () => {
-  it("mostra cabeçalho, comprador com e-mail completo e CPF já ofuscado, itens, total e pagamento", async () => {
+  it("cabeçalho com o status ao lado do código, evento como link e dl com evento, comprador, canal e data", async () => {
     routeDetail(() => jsonResponse(200, detail()));
 
     renderAt(DETAIL_URL);
 
-    expect(await screen.findByRole("heading", { name: "NX7K2QH9MP" })).toBeInTheDocument();
-    expect(screen.getByText("Festival Horizonte")).toBeInTheDocument();
-    expect(screen.getByText("Hub Ntix")).toBeInTheDocument();
+    const title = await screen.findByRole("heading", { name: "NX7K2QH9MP" });
+    expect(within(title.parentElement as HTMLElement).getByText("Pago")).toHaveClass("n-badge--success");
+    expect(screen.getByRole("link", { name: "Festival Horizonte" })).toHaveAttribute("href", "/painel/eventos/0b6e");
+    const info = screen.getByText("Comprador").closest("dl") as HTMLElement;
+    expect(within(info).getByText("Hub Ntix")).toBeInTheDocument();
+    expect(info).toHaveTextContent("Marina Souza");
+    expect(info).toHaveTextContent("marina@exemplo.com");
+    expect(within(info).getByText("123.***.***-45")).toBeInTheDocument();
+    expect(screen.queryByText(/CPF ofuscado/)).not.toBeInTheDocument();
+  });
 
-    const buyer = screen.getByRole("heading", { name: "Comprador" }).closest("section") as HTMLElement;
-    expect(within(buyer).getByText("Marina Souza")).toBeInTheDocument();
-    expect(within(buyer).getByText("marina@exemplo.com")).toBeInTheDocument();
-    expect(within(buyer).getByText("123.***.***-45")).toBeInTheDocument();
+  it("de onde vem o valor: lançamento por lote e total, com o selo do status", async () => {
+    routeDetail(() => jsonResponse(200, detail()));
 
-    const items = screen.getByRole("region", { name: "Itens do pedido" });
-    expect(within(items).getByText("1º lote - Pista")).toBeInTheDocument();
-    expect(within(items).getByText("R$ 130,00")).toBeInTheDocument();
-    expect(within(items).getByText("Total do pedido")).toBeInTheDocument();
+    renderAt(DETAIL_URL);
+
+    await screen.findByRole("heading", { name: "NX7K2QH9MP" });
+    const origin = screen.getByRole("region", { name: "Lançamentos do pedido" });
+    expect(within(origin).getByText("1º lote - Pista")).toBeInTheDocument();
+    expect(within(origin).getByText("3 × R$ 130,00", { exact: false })).toBeInTheDocument();
     // Total da linha e total do pedido, ambos R$ 390,00.
-    expect(within(items).getAllByText("R$ 390,00")).toHaveLength(2);
+    expect(within(origin).getAllByText("R$ 390,00")).toHaveLength(2);
+  });
 
+  it("ingressos emitidos: lista com os códigos", async () => {
+    routeDetail(() => jsonResponse(200, detail()));
+
+    renderAt(DETAIL_URL);
+
+    const section = (await screen.findByRole("heading", { name: "Ingressos emitidos" })).closest("section") as HTMLElement;
+    const codes = within(section).getAllByRole("listitem").map((item) => item.textContent);
+    expect(codes).toEqual(["NX7K2QH9MP-01", "NX7K2QH9MP-02", "NX7K2QH9MP-03"]);
+  });
+
+  it("pagamento: método com ícone, integração e status com o selo do tom da API", async () => {
+    routeDetail(() => jsonResponse(200, detail()));
+
+    renderAt(DETAIL_URL);
+
+    await screen.findByRole("heading", { name: "NX7K2QH9MP" });
     const payment = screen.getByRole("heading", { name: "Pagamento" }).closest("section") as HTMLElement;
     expect(within(payment).getByText("Pix")).toBeInTheDocument();
     expect(within(payment).getByText("Conta principal")).toBeInTheDocument();
-    expect(within(payment).getByText("PAID")).toBeInTheDocument();
+    expect(within(payment).getByText("Pago")).toHaveClass("n-badge--success");
   });
 
-  it("intermediação: plano não disponível, afiliado e taxa Ntix em R$ 0,00 marcados como não disponíveis", async () => {
+  it("intermediação: selo 'Não disponível' em vermelho ao lado do título, afiliado e taxa em R$ 0,00", async () => {
     routeDetail(() => jsonResponse(200, detail()));
 
     renderAt(DETAIL_URL);
 
     await screen.findByRole("heading", { name: "NX7K2QH9MP" });
     const block = screen.getByRole("heading", { name: "Intermediação" }).closest("section") as HTMLElement;
-    expect(within(block).getByText("Plano de intermediação não disponível")).toBeInTheDocument();
+    expect(within(block).getByText("Não disponível")).toHaveClass("n-badge--danger");
+    expect(within(block).getByText("Taxa de intermediação")).toBeInTheDocument();
     expect(within(block).getAllByText("R$ 0,00")).toHaveLength(2);
-    expect(within(block).getAllByText("Não disponível ainda")).toHaveLength(2);
-    expect(within(block).getByText(/pode ser percentual ou valor fixo por venda/)).toBeInTheDocument();
+    expect(screen.queryByText("Taxa Ntix")).not.toBeInTheDocument();
+  });
+
+  it("a observação da intermediação só aparece no hover do ícone 'i'", async () => {
+    routeDetail(() => jsonResponse(200, detail()));
+
+    renderAt(DETAIL_URL);
+
+    await screen.findByRole("heading", { name: "NX7K2QH9MP" });
+    expect(screen.queryByText(AFFILIATE_NOTE)).not.toBeInTheDocument();
+
+    await userEvent.hover(screen.getByRole("button", { name: "Sobre a comissão de afiliado" }));
+    expect(await screen.findByRole("tooltip")).toHaveTextContent(AFFILIATE_NOTE);
+
+    await userEvent.unhover(screen.getByRole("button", { name: "Sobre a comissão de afiliado" }));
+    await waitFor(() => expect(screen.queryByRole("tooltip")).not.toBeInTheDocument());
+
+    act(() => screen.getByRole("button", { name: "Sobre a taxa de intermediação" }).focus());
+    expect(await screen.findByRole("tooltip")).toHaveTextContent(NTIX_FEE_NOTE);
   });
 
   it("sem pagamento localizado, mostra a mensagem na seção de pagamento", async () => {
@@ -142,7 +191,16 @@ describe("detalhe do pedido na API: sucesso", () => {
 
     await screen.findByRole("heading", { name: "NX7K2QH9MP" });
     expect(screen.getByText("Nenhum item neste pedido.")).toBeInTheDocument();
-    expect(screen.queryByRole("region", { name: "Itens do pedido" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Lançamentos do pedido" })).not.toBeInTheDocument();
+  });
+
+  it("sem ingressos na resposta, diz que nenhum foi emitido", async () => {
+    routeDetail(() => jsonResponse(200, detail({ tickets: [] })));
+
+    renderAt(DETAIL_URL);
+
+    await screen.findByRole("heading", { name: "NX7K2QH9MP" });
+    expect(screen.getByText("Nenhum ingresso emitido ainda.")).toBeInTheDocument();
   });
 
   it("resposta de sucesso sem corpo mostra o estado sem dado", async () => {
@@ -217,15 +275,30 @@ describe("detalhe do pedido na API: estados e recusas", () => {
   });
 });
 
-describe("detalhe do pedido: demonstração intacta", () => {
-  it("sem ?api=real, o detalhe não existe na demonstração e nenhuma chamada à API é feita", () => {
+describe("detalhe do pedido na demonstração", () => {
+  it("sem ?api=real, nenhuma chamada à API é feita e o pedido local aparece na mesma visão", async () => {
     window.sessionStorage.removeItem("ntix:api-mode");
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
+    const platform = generateDemoData(Date.parse("2027-01-10T12:00:00.000Z"), true);
+    const order = platform.orders[0];
 
-    renderAt(DETAIL_URL);
+    renderAt(`/painel/vendas/${order.code}/detalhes`, platform);
 
-    expect(screen.queryByRole("heading", { name: "Comprador" })).not.toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: order.code })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "De onde vem o valor" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Ingressos emitidos" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Intermediação" })).toBeInTheDocument();
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("código que não existe na demonstração mostra pedido não encontrado e volta para vendas", async () => {
+    window.sessionStorage.removeItem("ntix:api-mode");
+    const platform = generateDemoData(Date.parse("2027-01-10T12:00:00.000Z"), true);
+
+    renderAt("/painel/vendas/NAOEXISTE/detalhes", platform);
+
+    expect(await screen.findByRole("heading", { name: "Pedido não encontrado" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Voltar para vendas" })).toHaveAttribute("href", "/painel/vendas");
   });
 });

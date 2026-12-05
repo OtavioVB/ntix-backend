@@ -17,9 +17,11 @@ using Application.UseCases.GetProducerSalesOrders.Inputs;
 using Application.UseCases.GetProducerSalesOrders.Outputs;
 using Application.UseCases.ReplacePaymentRoute.Inputs;
 using Application.UseCases.ReplacePaymentRoute.Outputs;
+using Domain.BoundedContexts.OrderContext.Enums;
 using Domain.BoundedContexts.PaymentContext.Enums;
 using Domain.CrossCutting.MethodResultContext;
 using Domain.ValueObjects;
+using Infra.PostgreSql.Repositories.Orders.Interfaces;
 using IntegratedTests.Support;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
@@ -402,8 +404,8 @@ public sealed class ProducerSalesOrdersUseCasesTests
         // Assert
         Assert.True(result.IsSuccess, string.Join("; ", result.Notifications.Select(notification => notification.Code)));
         Assert.NotNull(result.Output!.Payment);
-        Assert.Equal(PaymentStatus.PAID, result.Output.Payment!.Status.Value);
-        Assert.Equal(PaymentMethod.PIX, result.Output.Payment.Method.Value);
+        Assert.Equal("Pago", result.Output.Payment!.Status.Label.Value);
+        Assert.Equal(PaymentMethod.PIX, result.Output.Payment.Method.Code.Value);
     }
 
     [Fact]
@@ -431,6 +433,61 @@ public sealed class ProducerSalesOrdersUseCasesTests
         Assert.Equal(email, output.Buyer.Email.Value);
         Assert.Equal($"{document[..3]}.***.***-{document[^2..]}", output.Buyer.Cpf.Value);
         Assert.DoesNotContain(document, output.Buyer.Cpf.Value);
+    }
+
+    [Fact]
+    public async Task Given_PaidSale_When_GettingDetail_Should_ReturnPaidStatusAndOneTicketCodePerTicket()
+    {
+        // Arrange
+        var shop = await GivenShopAsync();
+        var sale = await GivenPaidSaleAsync(shop, 2);
+
+        // Act
+        var result = await GetDetailAsync(shop, sale.Code);
+
+        // Assert (RQ#0002: status "Pago" em verde e um código de ingresso por ingresso vendido)
+        Assert.True(result.IsSuccess, string.Join("; ", result.Notifications.Select(notification => notification.Code)));
+        var output = result.Output!;
+        Assert.Equal("Pago", output.Status.Label.Value);
+        Assert.Equal(StatusTone.SUCCESS, output.Status.Tone.Value);
+        Assert.Equal(2, output.Tickets.Count);
+        Assert.All(output.Tickets, ticket => Assert.False(string.IsNullOrWhiteSpace(ticket.Value)));
+        Assert.Equal(output.Tickets.Count, output.Tickets.Select(ticket => ticket.Value).Distinct().Count());
+    }
+
+    [Fact]
+    public async Task Given_PaidSale_When_ReadingTheRepository_Should_ReturnThePaidOrderStatusOfTheProducer()
+    {
+        // Arrange
+        var shop = await GivenShopAsync();
+        var sale = await GivenPaidSaleAsync(shop, 1);
+        var producerId = await _fixture.ScalarAsync<Guid>(PRODUCER_ID_SQL, Text("@slug", shop.ProducerSlug));
+
+        // Act
+        using var scope = _fixture.Services.CreateScope();
+        var detail = await scope.ServiceProvider.GetRequiredService<ISalesRepository>().GetOrderByProducerAsync(producerId, sale.Code);
+
+        // Assert (o repositório grava e devolve o status do pedido, sem rótulo)
+        Assert.NotNull(detail);
+        Assert.Equal("PAID", detail.Status);
+        Assert.Equal(1, detail.Tickets.Count);
+    }
+
+    [Fact]
+    public async Task Given_SaleOfAnotherProducer_When_ReadingWithMyProducerId_Should_NotReturnTheOrder()
+    {
+        // Arrange
+        var mine = await GivenShopAsync();
+        var other = await GivenShopAsync();
+        var otherSale = await GivenPaidSaleAsync(other, 1);
+        var myProducerId = await _fixture.ScalarAsync<Guid>(PRODUCER_ID_SQL, Text("@slug", mine.ProducerSlug));
+
+        // Act
+        using var scope = _fixture.Services.CreateScope();
+        var detail = await scope.ServiceProvider.GetRequiredService<ISalesRepository>().GetOrderByProducerAsync(myProducerId, otherSale.Code);
+
+        // Assert (RN1: o pedido de outra produtora não aparece para a minha)
+        Assert.Null(detail);
     }
 
     #endregion
