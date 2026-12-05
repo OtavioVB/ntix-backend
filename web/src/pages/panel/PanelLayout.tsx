@@ -204,7 +204,8 @@ export function PanelLayout() {
       </Scene>
 
       <Scene light="penumbra" as="div" className="panel-main">
-        {isActive ? <DemoStrip /> : <RehearsalBar />}
+        {/* A faixa de demonstração só existe no cenário sem API (?api=real não mostra o texto de vendas fictícias). */}
+        {isActive ? (isRealApi() ? null : <DemoStrip />) : <RehearsalBar />}
         <main className="panel-content" id="panel-content" ref={contentRef} tabIndex={-1}>
           <Outlet />
         </main>

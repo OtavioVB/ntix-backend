@@ -25,4 +25,10 @@ public interface ISalesRepository
     /// Uma linha por item do pedido. Sem contagem total (RN9).
     /// </summary>
     Task<IReadOnlyList<SalesOrderRowModel>> ListOrdersByProducerAsync(Guid producerId, SalesOrderFilterModel filter, int offset, int pageSize, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Pedido pago da produtora pelo código (RQ#0001): filtra por <c>id_producer</c> do token, nunca do slug. Outro produtor ou pedido inexistente voltam nulos.
+    /// Pagamento vem só se houver cobrança paga. Não usa <c>IUnitOfWork</c>.
+    /// </summary>
+    Task<SalesOrderDetailModel?> GetOrderByProducerAsync(Guid producerId, string orderCode, CancellationToken cancellationToken = default);
 }

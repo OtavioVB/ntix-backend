@@ -1108,6 +1108,63 @@
     margin-block-end: var(--n-space-2);
   }
 
+  /* Linha de pedido inteira clicável (RQ#0001): o hover mostra o clique; o link do código mantém o teclado. */
+  .sales-row {
+    cursor: pointer;
+  }
+
+  .sales-row:hover td {
+    background: var(--n-surface-2);
+  }
+
+  /* Detalhe do pedido (RQ#0001): uma coluna no celular, duas a partir de 48rem; intermediação e itens ocupam as duas. */
+  .sales-detail {
+    display: grid;
+    gap: var(--n-space-4);
+    min-width: 0;
+  }
+
+  .sales-detail__wide {
+    min-width: 0;
+  }
+
+  .sales-facts {
+    display: grid;
+    gap: var(--n-space-3);
+    margin: 0;
+  }
+
+  .sales-facts > div {
+    display: grid;
+    gap: var(--n-space-1);
+    min-width: 0;
+  }
+
+  .sales-facts dt {
+    font-size: var(--n-text-xs);
+    color: var(--n-ink-subtle);
+  }
+
+  .sales-facts dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .sales-facts__note {
+    font-size: var(--n-text-xs);
+    color: var(--n-ink-subtle);
+  }
+
+  @media (min-width: 48rem) {
+    .sales-detail {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .sales-detail__wide {
+      grid-column: 1 / -1;
+    }
+  }
+
   .sales-empty__ticket {
     fill: var(--n-surface-2);
     stroke: var(--n-line-strong);

@@ -1,0 +1,284 @@
+using Application.UseCases.GetProducerSalesOrder;
+using Application.UseCases.GetProducerSalesOrder.Inputs;
+using Domain.BoundedContexts.OrderContext.Enums;
+using Domain.BoundedContexts.PaymentContext.Enums;
+using Domain.ValueObjects;
+using Infra.PostgreSql.Repositories.Orders.Interfaces;
+using Infra.PostgreSql.Repositories.Orders.Models;
+using NSubstitute;
+using NSubstitute.ExceptionExtensions;
+using UnitTests.Support;
+
+namespace UnitTests.UseCases.GetProducerSalesOrder;
+
+/// <summary>
+/// Detalhe do pedido pago do produtor (RQ#0001): busca só pela produtora do token, 404 idêntico para pedido de outra produtora,
+/// CPF ofuscado, pagamento PAID ou null, intermediação não disponível com default zero, e log sem dado pessoal.
+/// </summary>
+public sealed class GetProducerSalesOrderUseCaseTests
+{
+    private const string ORDER_CODE = "NX7K2QH9MP";
+    private const string NOT_FOUND_CODE = "SALES_ORDER_NOT_FOUND";
+    private const string INVALID_CODE = "SALES_ORDER_CODE_INVALID";
+    private const string CANCELED_CODE = "GET_PRODUCER_SALES_ORDER_CANCELED";
+    private const string BUYER_NAME = "Marina Souza";
+    private const string BUYER_EMAIL = "marina@exemplo.com";
+    private const string BUYER_CPF = "12345678945";
+    private const string BUYER_CPF_FORMATTED = "123.456.789-45";
+    private const string OBFUSCATED_CPF = "123.***.***-45";
+
+    private static readonly Guid PRODUCER_ID = Guid.Parse("8e7f6a5b-4c3d-4e2f-9a1b-0c9d8e7f6a5b");
+    private static readonly Guid OTHER_PRODUCER_ID = Guid.Parse("1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d");
+
+    private readonly ISalesRepository _salesRepository = Substitute.For<ISalesRepository>();
+    private readonly CapturingLogger<GetProducerSalesOrderUseCase> _logger = new();
+    private readonly GetProducerSalesOrderUseCase _useCase;
+
+    public GetProducerSalesOrderUseCaseTests()
+    {
+        _salesRepository.GetOrderByProducerAsync(PRODUCER_ID, ORDER_CODE, Arg.Any<CancellationToken>()).Returns(Detail());
+        _salesRepository.GetOrderByProducerAsync(PRODUCER_ID, Arg.Is<string>(code => code != ORDER_CODE), Arg.Any<CancellationToken>())
+            .Returns((SalesOrderDetailModel?)null);
+        _salesRepository.GetOrderByProducerAsync(OTHER_PRODUCER_ID, Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns((SalesOrderDetailModel?)null);
+
+        _useCase = new GetProducerSalesOrderUseCase(_salesRepository, _logger);
+    }
+
+    /// <summary>O CPF chega ofuscado da Infra (3 primeiros e 2 últimos dígitos); o caso de uso só repassa.</summary>
+    private static SalesOrderDetailModel Detail(SalesOrderPaymentModel? payment = null, IReadOnlyList<SalesOrderDetailItemModel>? items = null, decimal total = 120.00m)
+        => new(
+            OrderCode: ORDER_CODE,
+            PaidAt: new DateTime(2026, 11, 2, 15, 0, 0, DateTimeKind.Utc),
+            SalesChannel: "HUB",
+            TotalAmount: total,
+            EventId: Guid.Parse("5f0c1d2e-3a4b-4c5d-8e9f-0a1b2c3d4e5f"),
+            EventTitle: "Festival Horizonte",
+            BuyerName: BUYER_NAME,
+            BuyerEmail: BUYER_EMAIL,
+            BuyerDocument: OffuscatedValueObject.Build(OffuscatedDataType.CPF, BUYER_CPF),
+            Payment: payment,
+            Items: items ?? [new SalesOrderDetailItemModel("1º lote - Pista", 2, 120.00m)]);
+
+    private static GetProducerSalesOrderUseCaseInput Input(string orderCode = ORDER_CODE)
+        => GetProducerSalesOrderUseCaseInput.Create(PRODUCER_ID.ToString(), ProducerSessionTestData.PRODUCER_SLUG, orderCode);
+
+    [Fact]
+    public async Task Given_PaidSale_When_Executing_Should_ObfuscateTheCpfToThreeAndTwoDigits()
+    {
+        // Act
+        var result = await _useCase.ExecuteAsync(Input(), ProducerSessionTestData.BuildAuditableInfo());
+
+        // Assert (RQ#0001: CPF ofuscado, só 3 primeiros e 2 últimos dígitos)
+        Assert.True(result.IsSuccess, string.Join("; ", result.Notifications.Select(notification => notification.Code)));
+        Assert.Equal(OBFUSCATED_CPF, result.Output!.Buyer.Cpf.Value);
+    }
+
+    [Fact]
+    public async Task Given_PaidSale_When_Executing_Should_NotExposeTheFullCpfInOutputOrItsText()
+    {
+        // Act
+        var result = await _useCase.ExecuteAsync(Input(), ProducerSessionTestData.BuildAuditableInfo());
+
+        // Assert (item do security-reviewer: CPF completo em nenhuma saída, nem no ToString)
+        var output = result.Output!;
+        Assert.DoesNotContain(BUYER_CPF, output.ToString());
+        Assert.DoesNotContain(BUYER_CPF_FORMATTED, output.ToString());
+        Assert.DoesNotContain(BUYER_CPF, output.Buyer.Cpf.ToString());
+        Assert.DoesNotContain(BUYER_CPF_FORMATTED, output.Buyer.Cpf.ToString());
+        Assert.DoesNotContain(BUYER_CPF, output.Buyer.Cpf.Value);
+    }
+
+    [Fact]
+    public async Task Given_OrderOfAnotherProducer_When_Executing_Should_ReturnSalesOrderNotFoundWithTheTokenProducer()
+    {
+        // Act: o pedido existe, mas é da OTHER_PRODUCER_ID; a busca usa o producer do token.
+        var result = await _useCase.ExecuteAsync(
+            GetProducerSalesOrderUseCaseInput.Create(OTHER_PRODUCER_ID.ToString(),ProducerSessionTestData.PRODUCER_SLUG, ORDER_CODE),
+            ProducerSessionTestData.BuildAuditableInfo());
+
+        // Assert (item 1 do security-reviewer: 404 SALES_ORDER_NOT_FOUND)
+        Assert.True(result.IsError);
+        Assert.Equal(NOT_FOUND_CODE, Assert.Single(result.Notifications).Code);
+        await _salesRepository.Received(1).GetOrderByProducerAsync(OTHER_PRODUCER_ID, ORDER_CODE, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Given_OrderOfAnotherProducer_When_Executing_Should_ReturnTheSameBodyAsNonexistentOrder()
+    {
+        // Act
+        var ofAnother = await _useCase.ExecuteAsync(
+            GetProducerSalesOrderUseCaseInput.Create(OTHER_PRODUCER_ID.ToString(),ProducerSessionTestData.PRODUCER_SLUG, ORDER_CODE),
+            ProducerSessionTestData.BuildAuditableInfo());
+        var nonexistent = await _useCase.ExecuteAsync(Input("NXJQAB7Z3M"), ProducerSessionTestData.BuildAuditableInfo());
+
+        // Assert: mesmo código e mesma mensagem, para não vazar existência.
+        var anotherNotification = Assert.Single(ofAnother.Notifications);
+        var missingNotification = Assert.Single(nonexistent.Notifications);
+        Assert.Equal(missingNotification.Code, anotherNotification.Code);
+        Assert.Equal(missingNotification.Message, anotherNotification.Message);
+    }
+
+    [Fact]
+    public async Task Given_NoPaidPayment_When_Executing_Should_ReturnNullPayment()
+    {
+        // Arrange: pedido pago sem registro de pagamento PAID.
+        _salesRepository.GetOrderByProducerAsync(PRODUCER_ID, ORDER_CODE, Arg.Any<CancellationToken>()).Returns(Detail(payment: null));
+
+        // Act
+        var result = await _useCase.ExecuteAsync(Input(), ProducerSessionTestData.BuildAuditableInfo());
+
+        // Assert
+        Assert.True(result.IsSuccess);
+        Assert.Null(result.Output!.Payment);
+    }
+
+    [Fact]
+    public async Task Given_PaidPayment_When_Executing_Should_MapMethodIntegrationAndStatus()
+    {
+        // Arrange
+        _salesRepository.GetOrderByProducerAsync(PRODUCER_ID, ORDER_CODE, Arg.Any<CancellationToken>())
+            .Returns(Detail(payment: new SalesOrderPaymentModel("PIX", "Conta principal", "PAID")));
+
+        // Act
+        var result = await _useCase.ExecuteAsync(Input(), ProducerSessionTestData.BuildAuditableInfo());
+
+        // Assert
+        var payment = result.Output!.Payment!;
+        Assert.Equal(PaymentMethod.PIX, payment.Method.Value);
+        Assert.Equal("Conta principal", payment.IntegrationName.Value);
+        Assert.Equal(PaymentStatus.PAID, payment.Status.Value);
+    }
+
+    [Fact]
+    public async Task Given_AnySale_When_Executing_Should_ReturnIntermediationNotAvailableWithZeroDefaults()
+    {
+        // Act
+        var result = await _useCase.ExecuteAsync(Input(), ProducerSessionTestData.BuildAuditableInfo());
+
+        // Assert (RQ#0001: intermediação sem domínio, default zero e sem percentual)
+        var intermediation = result.Output!.Intermediation;
+        Assert.Equal(IntermediationStatus.NOT_AVAILABLE, intermediation.Status.Value);
+        Assert.False(intermediation.Affiliate.Available.Value);
+        Assert.Equal(0, intermediation.Affiliate.AmountCents.Value);
+        Assert.False(intermediation.NtixFee.Available.Value);
+        Assert.Equal(0, intermediation.NtixFee.AmountCents.Value);
+    }
+
+    [Fact]
+    public async Task Given_SaleWithTwoItems_When_Executing_Should_MapItemsAndSumTheTotals()
+    {
+        // Arrange
+        var items = new[]
+        {
+            new SalesOrderDetailItemModel("1º lote - Pista", 2, 120.00m),
+            new SalesOrderDetailItemModel("VIP", 1, 150.00m),
+        };
+        _salesRepository.GetOrderByProducerAsync(PRODUCER_ID, ORDER_CODE, Arg.Any<CancellationToken>()).Returns(Detail(items: items, total: 390.00m));
+
+        // Act
+        var result = await _useCase.ExecuteAsync(Input(), ProducerSessionTestData.BuildAuditableInfo());
+
+        // Assert
+        var output = result.Output!;
+        Assert.Equal(2, output.Items.Count);
+        Assert.Equal("1º lote - Pista", output.Items[0].BatchName.Value);
+        Assert.Equal(2, output.Items[0].Quantity.Value);
+        Assert.Equal(12000, output.Items[0].UnitPriceCents.Value);
+        Assert.Equal(24000, output.Items[0].TotalCents.Value);
+        Assert.Equal(3, output.Quantity.Value);
+        Assert.Equal(39000, output.TotalCents.Value);
+    }
+
+    [Fact]
+    public async Task Given_Sale_When_Executing_Should_ReturnBuyerEmailInFullAndChannelAndEvent()
+    {
+        // Act
+        var result = await _useCase.ExecuteAsync(Input(), ProducerSessionTestData.BuildAuditableInfo());
+
+        // Assert (decisão do usuário: e-mail completo no detalhe)
+        var output = result.Output!;
+        Assert.Equal(ORDER_CODE, output.OrderCode.Value);
+        Assert.Equal(BUYER_NAME, output.Buyer.Name.Value);
+        Assert.Equal(BUYER_EMAIL, output.Buyer.Email.Value);
+        Assert.Equal(SalesChannel.HUB, output.Channel.Value);
+        Assert.Equal("Festival Horizonte", output.Event.Name.Value);
+    }
+
+    [Theory]
+    [InlineData("NX7K!")]
+    [InlineData("NX7K2QH9")]
+    [InlineData("NX7K2QH9MP1")]
+    public async Task Given_InvalidOrderCode_When_Executing_Should_ReturnSalesOrderCodeInvalidWithoutTheDatabase(string orderCode)
+    {
+        // Act
+        var result = await _useCase.ExecuteAsync(Input(orderCode), ProducerSessionTestData.BuildAuditableInfo());
+
+        // Assert
+        Assert.Equal(INVALID_CODE, Assert.Single(result.Notifications).Code);
+        await _salesRepository.DidNotReceive().GetOrderByProducerAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Given_CanceledQuery_When_Executing_Should_ReturnCanceledNotification()
+    {
+        // Arrange
+        _salesRepository.GetOrderByProducerAsync(PRODUCER_ID, ORDER_CODE, Arg.Any<CancellationToken>()).ThrowsAsync(new OperationCanceledException());
+
+        // Act
+        var result = await _useCase.ExecuteAsync(Input(), ProducerSessionTestData.BuildAuditableInfo());
+
+        // Assert (499 no controller)
+        Assert.Equal(CANCELED_CODE, Assert.Single(result.Notifications).Code);
+    }
+
+    [Fact]
+    public async Task Given_SuccessfulRead_When_Executing_Should_LogWithoutNameEmailOrCpf()
+    {
+        // Act
+        await _useCase.ExecuteAsync(Input(), ProducerSessionTestData.BuildAuditableInfo());
+
+        // Assert (LGPD: log sem nome, e-mail, CPF completo nem código completo)
+        Assert.NotEmpty(_logger.Logs);
+        Assert.All(_logger.Logs, log =>
+        {
+            Assert.DoesNotContain(BUYER_NAME, log.Message);
+            Assert.DoesNotContain(BUYER_EMAIL, log.Message);
+            Assert.DoesNotContain(BUYER_CPF, log.Message);
+            Assert.DoesNotContain(BUYER_CPF_FORMATTED, log.Message);
+            Assert.DoesNotContain(ORDER_CODE, log.Message);
+        });
+    }
+
+    [Fact]
+    public async Task Given_NotFoundOrder_When_Executing_Should_LogWithoutTheFullOrderCode()
+    {
+        // Act
+        await _useCase.ExecuteAsync(Input(ORDER_CODE), ProducerSessionTestData.BuildAuditableInfo());
+        await _useCase.ExecuteAsync(GetProducerSalesOrderUseCaseInput.Create(OTHER_PRODUCER_ID.ToString(),ProducerSessionTestData.PRODUCER_SLUG, ORDER_CODE), ProducerSessionTestData.BuildAuditableInfo());
+
+        // Assert
+        Assert.All(_logger.Logs, log => Assert.DoesNotContain(ORDER_CODE, log.Message));
+    }
+
+    [Fact]
+    public async Task Given_UnexpectedFailure_When_Executing_Should_LogWithoutTheRawExceptionMessage()
+    {
+        // Arrange: a mensagem da exceção carrega dado pessoal, como um erro de banco que ecoa o valor.
+        _salesRepository.GetOrderByProducerAsync(PRODUCER_ID, ORDER_CODE, Arg.Any<CancellationToken>())
+            .ThrowsAsync(new InvalidOperationException($"falha ao ler {BUYER_NAME} {BUYER_EMAIL} {BUYER_CPF_FORMATTED}"));
+
+        // Act: o caso de uso loga sem a mensagem e relança (throw;) para o tratamento da WebApi.
+        await Assert.ThrowsAsync<InvalidOperationException>(() => _useCase.ExecuteAsync(Input(), ProducerSessionTestData.BuildAuditableInfo()));
+
+        // Assert (item 4 do security-reviewer: a mensagem crua da exceção não vai para o log)
+        Assert.NotEmpty(_logger.Logs);
+        Assert.All(_logger.Logs, log =>
+        {
+            Assert.DoesNotContain(BUYER_NAME, log.Message);
+            Assert.DoesNotContain(BUYER_EMAIL, log.Message);
+            Assert.DoesNotContain(BUYER_CPF_FORMATTED, log.Message);
+            Assert.DoesNotContain(BUYER_CPF, log.Message);
+        });
+    }
+}

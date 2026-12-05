@@ -22,4 +22,9 @@
     <ProjectReference Include="..\Application\Application.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- Hook de inspeção do limite por jti (RQ#0001): só os testes unitários enxergam os membros internos. -->
+    <InternalsVisibleTo Include="UnitTests" />
+  </ItemGroup>
+
 </Project>

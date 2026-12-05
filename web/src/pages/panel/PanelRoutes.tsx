@@ -18,6 +18,7 @@ import { EntryPage } from "./production/EntryPage";
 import { ChargesPage, PlanPage, WalletPage } from "./production/FinancePages";
 import { AffiliatesPage, CustomersPage, SalesPage } from "./production/SalesPages";
 import { SalesRealPage } from "./production/SalesRealPage";
+import { SalesOrderDetailPage } from "./production/SalesOrderDetailPage";
 
 /** Antes da aprovação, o ensaio. Depois, a plataforma de verdade. */
 function ByStatus({ rehearsal, production }: { rehearsal: ReactElement; production: ReactElement }) {
@@ -44,6 +45,8 @@ export default function PanelRoutes() {
             <Route path="eventos/:eventId/editar" element={<ProducerEventEditPage />} />
             {/* Vendas com a API real (REQ17): filtros e página na URL, valor e total de cada pedido pago. */}
             <Route path="vendas" element={<SalesRealPage />} />
+            {/* Detalhe de um pedido (RQ#0001): consulta sob demanda, CPF ofuscado pela API. */}
+            <Route path="vendas/:orderCode/detalhes" element={<SalesOrderDetailPage />} />
           </>
         ) : (
           <>

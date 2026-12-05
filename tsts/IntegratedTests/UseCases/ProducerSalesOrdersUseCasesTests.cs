@@ -11,10 +11,13 @@ using Application.UseCases.CreateOrderPayment;
 using Application.UseCases.CreateOrderPayment.Inputs;
 using Application.UseCases.CreateProducerIntegration.Inputs;
 using Application.UseCases.CreateTicketBatch.Inputs;
+using Application.UseCases.GetProducerSalesOrder.Inputs;
+using Application.UseCases.GetProducerSalesOrder.Outputs;
 using Application.UseCases.GetProducerSalesOrders.Inputs;
 using Application.UseCases.GetProducerSalesOrders.Outputs;
 using Application.UseCases.ReplacePaymentRoute.Inputs;
 using Application.UseCases.ReplacePaymentRoute.Outputs;
+using Domain.BoundedContexts.PaymentContext.Enums;
 using Domain.CrossCutting.MethodResultContext;
 using Domain.ValueObjects;
 using IntegratedTests.Support;
@@ -307,4 +310,128 @@ public sealed class ProducerSalesOrdersUseCasesTests
         Assert.Equal(PRICE_CENTS, item.UnitPriceCents.Value);
         Assert.Equal(PRICE_CENTS * 2, item.TotalCents.Value);
     }
+
+    #region Detalhe do pedido (RQ#0001)
+
+    private const string PRODUCER_ID_SQL = "SELECT id_producer FROM producers.producer WHERE slug = @slug;";
+    private const string CUSTOMER_SQL = "SELECT document FROM customers.customer WHERE id_customer = @id;";
+    private const string CUSTOMER_EMAIL_SQL = "SELECT email FROM customers.customer WHERE id_customer = @id;";
+    /// <summary>Copia a cobrança PAID do pedido como PENDING: mesma integração, valor e vencimento, referência nova (índice único de PENDING por pedido).</summary>
+    private const string INSERT_PENDING_PAYMENT_SQL = """
+        INSERT INTO payments.payment (id_payment, id_order, id_producer, id_producer_integration, payment_method, amount, status,
+            provider_reference, pix_copy_paste, pix_qr_code_image, expires_at, paid_at, created_at, created_correlation_id,
+            updated_at, updated_correlation_id)
+        SELECT gen_random_uuid(), p.id_order, p.id_producer, p.id_producer_integration, p.payment_method, p.amount, 'PENDING',
+            @pending_reference, p.pix_copy_paste, p.pix_qr_code_image, p.expires_at, NULL, p.created_at, p.created_correlation_id,
+            p.updated_at, p.updated_correlation_id
+        FROM payments.payment p
+        JOIN orders.orders o ON o.id_order = p.id_order
+        WHERE o.code = @code AND p.status = 'PAID';
+        """;
+
+    private async Task<MethodResult<ProducerSalesOrderOutput>> GetDetailAsync(Shop shop, string orderCode)
+    {
+        var producerId = await _fixture.ScalarAsync<Guid>(PRODUCER_ID_SQL, Text("@slug", shop.ProducerSlug));
+
+        return await ExecuteAsync<GetProducerSalesOrderUseCaseInput, ProducerSalesOrderOutput>(
+            GetProducerSalesOrderUseCaseInput.Create(producerId.ToString(), shop.ProducerSlug, orderCode));
+    }
+
+    /// <summary>Pedido com um Pix pago pelo webhook e, por fixture direta no banco, um Pix pendente do mesmo pedido (o domínio não gera o segundo).</summary>
+    private async Task<Sale> GivenOrderWithPendingAndPaidPaymentAsync(Shop shop)
+    {
+        var sale = await ReserveAsync(shop, 1);
+
+        await PayAsync(sale);
+
+        await _fixture.ExecuteAsync(
+            INSERT_PENDING_PAYMENT_SQL,
+            Text("@code", sale.Code),
+            Text("@pending_reference", $"pix_pending_{Guid.NewGuid():N}"));
+
+        return sale;
+    }
+
+    [Fact]
+    public async Task Given_SaleOfAnotherProducer_When_GettingDetailWithMySlug_Should_ReturnTheSameNotFoundAsNonexistent()
+    {
+        // Arrange (RQ#0001, item 1 do security-reviewer: 404 SALES_ORDER_NOT_FOUND)
+        var mine = await GivenShopAsync();
+        var other = await GivenShopAsync();
+        var otherSale = await GivenPaidSaleAsync(other, 1);
+
+        // Act
+        var ofAnother = await GetDetailAsync(mine, otherSale.Code);
+        var nonexistent = await GetDetailAsync(mine, "NXJQAB7Z3M");
+
+        // Assert: mesmo código e mesma mensagem.
+        Assert.True(ofAnother.IsError);
+        Assert.True(nonexistent.IsError);
+        var anotherNotification = Assert.Single(ofAnother.Notifications);
+        var missingNotification = Assert.Single(nonexistent.Notifications);
+        Assert.Equal("SALES_ORDER_NOT_FOUND", anotherNotification.Code);
+        Assert.Equal(missingNotification.Code, anotherNotification.Code);
+        Assert.Equal(missingNotification.Message, anotherNotification.Message);
+    }
+
+    [Fact]
+    public async Task Given_ReservedOrderNotPaid_When_GettingDetail_Should_ReturnSalesOrderNotFound()
+    {
+        // Arrange (RN3): pedido aguardando pagamento não é venda.
+        var shop = await GivenShopAsync();
+        var reserved = await ReserveAsync(shop, 1);
+
+        // Act
+        var result = await GetDetailAsync(shop, reserved.Code);
+
+        // Assert
+        Assert.True(result.IsError);
+        Assert.Equal("SALES_ORDER_NOT_FOUND", Assert.Single(result.Notifications).Code);
+    }
+
+    [Fact]
+    public async Task Given_PendingAndPaidPayments_When_GettingDetail_Should_ShowThePaidPayment()
+    {
+        // Arrange
+        var shop = await GivenShopAsync();
+        var sale = await GivenOrderWithPendingAndPaidPaymentAsync(shop);
+
+        // Act
+        var result = await GetDetailAsync(shop, sale.Code);
+
+        // Assert
+        Assert.True(result.IsSuccess, string.Join("; ", result.Notifications.Select(notification => notification.Code)));
+        Assert.NotNull(result.Output!.Payment);
+        Assert.Equal(PaymentStatus.PAID, result.Output.Payment!.Status.Value);
+        Assert.Equal(PaymentMethod.PIX, result.Output.Payment.Method.Value);
+    }
+
+    [Fact]
+    public async Task Given_PaidSale_When_GettingDetail_Should_ReturnItemTotalsAndObfuscatedCpfAndFullEmail()
+    {
+        // Arrange
+        var shop = await GivenShopAsync();
+        var sale = await GivenPaidSaleAsync(shop, 2);
+        var document = await _fixture.ScalarAsync<string>(CUSTOMER_SQL, new NpgsqlParameter("@id", NpgsqlDbType.Uuid) { Value = sale.CustomerId });
+        var email = await _fixture.ScalarAsync<string>(CUSTOMER_EMAIL_SQL, new NpgsqlParameter("@id", NpgsqlDbType.Uuid) { Value = sale.CustomerId });
+
+        // Act
+        var result = await GetDetailAsync(shop, sale.Code);
+
+        // Assert (RQ#0001: item e total; CPF só 3 e 2 dígitos; e-mail completo)
+        Assert.True(result.IsSuccess, string.Join("; ", result.Notifications.Select(notification => notification.Code)));
+        var output = result.Output!;
+        var item = Assert.Single(output.Items);
+        Assert.Equal("Pista", item.BatchName.Value);
+        Assert.Equal(2, item.Quantity.Value);
+        Assert.Equal(PRICE_CENTS, item.UnitPriceCents.Value);
+        Assert.Equal(PRICE_CENTS * 2, item.TotalCents.Value);
+        Assert.Equal(PRICE_CENTS * 2, output.TotalCents.Value);
+        Assert.Equal(sale.BuyerName, output.Buyer.Name.Value);
+        Assert.Equal(email, output.Buyer.Email.Value);
+        Assert.Equal($"{document[..3]}.***.***-{document[^2..]}", output.Buyer.Cpf.Value);
+        Assert.DoesNotContain(document, output.Buyer.Cpf.Value);
+    }
+
+    #endregion
 }

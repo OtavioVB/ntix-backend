@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Button, ButtonLink, TextField } from "../../../design-system";
 import { getProducerEvents, type ProducerEvent } from "../../../api/events";
 import { getProducerSalesOrders, type ProducerSalesOrder, type SalesChannel } from "../../../api/sales";
@@ -145,6 +145,7 @@ function Field({ id, label, children }: Readonly<{ id: string; label: string; ch
 export function SalesRealPage() {
   const { session } = useProducerSession();
   const [params, setParams] = useSearchParams();
+  const navigate = useNavigate();
   const query = readQuery(params);
   const { state: sales, loadMore } = useSalesOrders(session.slug, query);
   const eventOptions = useEventOptions(session.slug);
@@ -259,9 +260,14 @@ export function SalesRealPage() {
                 </tr>
               </thead>
               <tbody>
-                {items.map((order, index) => (
-                  <tr key={`${index}-${order.orderCode}`}>
-                    <td className="n-figure">{order.orderCode}</td>
+                {items.map((order, index) => {
+                  const detailHref = panelPath(`vendas/${encodeURIComponent(order.orderCode)}/detalhes`);
+                  return (
+                  // A linha inteira leva ao detalhe (clique); o teclado chega pelo link do pedido, que é a ação nativa.
+                  <tr key={`${index}-${order.orderCode}`} className="sales-row" onClick={(event) => {
+                    if (!(event.target as HTMLElement).closest("a")) navigate(detailHref);
+                  }}>
+                    <td className="n-figure"><Link className="table-link" to={detailHref}>{order.orderCode}</Link></td>
                     <td>{order.buyer.name}<small>{order.buyer.email}</small></td>
                     <td>{order.event.name}<small>{order.batchName}</small></td>
                     <td>{CHANNEL_LABELS[order.channel]}{order.affiliateName && <small>{order.affiliateName}</small>}</td>
@@ -270,7 +276,8 @@ export function SalesRealPage() {
                     <td className="is-number">{formatCents(order.unitPriceCents)}</td>
                     <td className="is-number">{formatCents(order.totalCents)}</td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>

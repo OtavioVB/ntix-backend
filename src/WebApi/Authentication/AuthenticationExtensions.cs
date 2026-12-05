@@ -70,6 +70,10 @@ public static class AuthenticationExtensions
     public static string? GetProducerUserId(this ClaimsPrincipal user)
         => user.FindFirst(ProducerClaims.SUBJECT)?.Value;
 
+    /// <summary>Produtora do token (RQ#0001): o dono dos dados consultados, sempre do claim e nunca do slug da rota.</summary>
+    public static string? GetProducerId(this ClaimsPrincipal user)
+        => user.FindFirst(ProducerClaims.PRODUCER_ID)?.Value;
+
     /// <summary>Cliente que fez a requisição (REQ12, RN8): é ele o <c>ExecutionUser</c>.</summary>
     public static string? GetCustomerId(this ClaimsPrincipal user)
         => user.FindFirst(CustomerClaims.SUBJECT)?.Value;
