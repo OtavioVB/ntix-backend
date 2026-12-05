@@ -78,6 +78,8 @@ Agrega `CorrelationId`, `OriginService`, `ExecutionUser` e `RequestedAt`. `Build
 - Sucesso em `Information`, recusa de negócio em `Warning`, falha inesperada em `Error`.
 - Os campos auditáveis não se repetem nas mensagens: `logger.BeginAuditableScope(auditableInfo)` abre um escopo com eles, e `Logging:Console:IncludeScopes` fica ligado no `appsettings`.
 - Só `GetObfuscatedValue()` para dado pessoal, e nada que o revele indiretamente, como o nome completo ou o slug.
+- Identificadores (ID, UUID, código do pedido, código da produtora) vão completos no log, para troubleshooting; só dado pessoal fica fora dele.
+- Documento pessoal (CPF) do detalhe do pedido é ofuscado na Infra com `OffuscatedValueObject.Build(OffuscatedDataType, valor)`, com o enum `OffuscatedDataType`. O valor cru não atravessa a Application, nem vai para model, `ToString`, exceção ou log.
 
 ## Métricas e traces
 

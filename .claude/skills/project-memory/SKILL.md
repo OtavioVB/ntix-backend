@@ -19,8 +19,8 @@ Passe sempre `workspace: "default"` e `project: "otaviovb-ntix-backend"` (de `.a
 
 | O que foi aprendido | Caminho | `kind` | Entra no resumo automático? |
 |---|---|---|---|
-| Desvio da IA corrigido pelo usuário (skill `self-improvement`) | `_rules/guardrails/g<n>-<slug>.md` | `rule` | Sim |
-| Padrão de código, arquitetura, negócio ou tecnologia estipulado ou corrigido | `_rules/padroes/<area>-<slug>.md` | `rule` | Sim |
+| Desvio da IA corrigido pelo usuário (skill `self-improvement`): só o porquê | `gotchas/<slug>.md`, tag `guardrail` | `gotcha` | Não, só por consulta |
+| Regra que deve ser cumprida (desvio ou padrão): vai ao artefato, não aqui | hook em `.claude/hooks/`, skill em `.claude/skills/`, ou regra de arquivo (`standards.md`, `code-patterns.md`, `CLAUDE.md`) | (no Git) | Não se aplica |
 | Decisão de arquitetura ou de produto com alternativas descartadas (dependência nova continua exigindo RFC em `docs/rfcs/`) | `decisions/<slug>.md`, `pinned: true`, estrutura ADR da skill `ai-memory-durable-pages` | `decision` | Sim (fixada) |
 | Armadilha técnica: algo que falhou de forma não óbvia e como contornar | `gotchas/<slug>.md` | `gotcha` | Não, só por consulta |
 | Conhecimento de negócio ou de domínio que não é regra (glossário, fluxo, motivo de uma regra) | `concepts/<slug>.md` | `fact` | Não, só por consulta |

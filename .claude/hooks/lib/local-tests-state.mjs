@@ -47,6 +47,50 @@ export function newUseCaseFolders(root) {
   return [...names].filter((n) => !existing.has(n));
 }
 
+// Linhas acrescentadas pelos commits da branch (base..HEAD), sem o sinal de +.
+export function addedLines(root, paths) {
+  return git(root, "diff", "-U0", base(root), "HEAD", "--", ...paths).split(/\r?\n/)
+    .filter((l) => l.startsWith("+") && !l.startsWith("+++")).map((l) => l.slice(1));
+}
+
+// Pacotes NuGet ou npm que a branch acrescenta (comparação de nomes entre a base e HEAD).
+export function newPackages(root) {
+  const b = base(root);
+  const depNames = (file, text) => {
+    try {
+      if (!text) return new Set();
+      if (file.endsWith("package.json")) {
+        const j = JSON.parse(text);
+        return new Set([...Object.keys(j.dependencies ?? {}), ...Object.keys(j.devDependencies ?? {})]);
+      }
+      return new Set([...text.matchAll(/<Package(?:Reference|Version)\s+Include="([^"]+)"/g)].map((m) => m[1]));
+    } catch { return new Set(); }
+  };
+  // Arquivo novo não existe na base: sem stderr, é o caso normal.
+  const showAt = (ref, file) => {
+    try { return execFileSync("git", ["show", `${ref}:${file}`], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }); } catch { return ""; }
+  };
+  const files = git(root, "diff", "--name-only", b, "HEAD", "--").split(/\r?\n/).filter((f) => /(\.csproj|\.props|(^|\/)package\.json)$/.test(f));
+  const added = new Set();
+  for (const f of files) {
+    const before = depNames(f, showAt(b, f));
+    for (const name of depNames(f, showAt("HEAD", f))) if (!before.has(name)) added.add(name);
+  }
+  return [...added];
+}
+
+// RFCs acrescentadas pela branch em docs/rfcs/.
+export function newRfcs(root) {
+  return git(root, "diff", "--name-only", "--diff-filter=A", base(root), "HEAD", "--", "docs/rfcs").split(/\r?\n/).filter(Boolean);
+}
+
+// Branch atual com remoto apagado (PR mergeado e branch removida no remoto): não recebe trabalho novo.
+export function branchRemoteGone(root) {
+  const branch = git(root, "branch", "--show-current").trim();
+  if (!branch || branch === "main") return false;
+  return git(root, "for-each-ref", "--format=%(upstream:track)", `refs/heads/${branch}`).includes("gone");
+}
+
 export function fingerprint(root) {
   const hash = createHash("sha256");
   hash.update(git(root, "diff", "--binary", base(root), "--", ...CODE_PATHS));

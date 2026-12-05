@@ -1,6 +1,6 @@
 # Padrões do ntix-backend
 
-Linha de base versionada dos padrões, com o que o usuário estipulou ou o repositório mostra até 2026-11-28. Padrões novos não entram aqui: vão para o ai-memory (`_rules/padroes/`, skill `project-memory`), que é a memória de registro e entra no contexto de toda sessão. Este arquivo só muda quando uma regra nova altera ou revoga um trecho dele; nesse caso, ajuste o trecho no mesmo turno e cite a página da memória.
+Linha de base versionada dos padrões, com o que o usuário estipulou ou o repositório mostra até 2026-11-28. Padrões novos entram como regra aplicável no artefato que os faz valer (esta skill, `code-patterns.md`, agente ou hook), e o porquê vai para o ai-memory (skill `project-memory`). Quando uma regra nova altera ou revoga um trecho daqui, ajuste o trecho no mesmo turno e cite a página do porquê na memória.
 
 ## Estipulado pelo usuário
 

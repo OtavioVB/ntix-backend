@@ -4,9 +4,13 @@
 // 2. Log completo da esteira (`gh run view --log` / `--log-failed`) é trocado pelo relatório compacto ci-report.mjs.
 // 3. `git push` e `gh pr create` que mudam a estrutura de IA só passam se docs/arquitetura-de-ia.md também mudou.
 // 4. `git push` e `gh pr create` que criam caso de uso em src/Application/UseCases/ só passam com docs/funcionalidades/ alterado.
+// 5. `git push` e `gh pr create` de branch com remoto apagado (já mergeada) são negados.
+// 6. `git push` e `gh pr create` que acrescentam pacote NuGet ou npm só passam com RFC nova em docs/rfcs/.
+// 7. `git push` e `gh pr create` com `npx` em .github/workflows (fora de comentário) são negados.
 import { readFileSync } from "node:fs";
 import {
-  AI_HARNESS_DOC, AI_HARNESS_PATHS, changedCodeFiles, changedFiles, fingerprint, MIN_NEW_COVERAGE, newUseCaseFolders, readState,
+  addedLines, AI_HARNESS_DOC, AI_HARNESS_PATHS, branchRemoteGone, changedCodeFiles, changedFiles, fingerprint, MIN_NEW_COVERAGE,
+  newPackages, newRfcs, newUseCaseFolders, readState,
 } from "./lib/local-tests-state.mjs";
 
 const input = JSON.parse(readFileSync(0, "utf8"));
@@ -53,6 +57,18 @@ if (isPush || isPrCreate) {
   } catch { /* sem git ou sem main: não bloqueia */ }
   if (useCases.length > 0 && !featureDocChanged)
     deny(`[ntix] A branch cria caso de uso (${useCases.join(", ")}) sem documento em docs/funcionalidades/. Delegue ao docs-writer o documento da funcionalidade (modelo em docs/funcionalidades/README.md) e tente de novo.`);
+
+  // Regras do ambiente que são verificáveis no diff (o ai-memory só guarda o porquê): sem reler nada na IA.
+  try {
+    if (branchRemoteGone(root))
+      deny("[ntix] A branch já foi mergeada (remoto apagado). Não recebe trabalho novo: parta da main sincronizada (git fetch --prune; git switch main; git pull --ff-only) e crie uma branch nova.");
+    const packages = newPackages(root);
+    if (packages.length > 0 && newRfcs(root).length === 0)
+      deny(`[ntix] A branch acrescenta pacote (${packages.slice(0, 5).join(", ")}) sem RFC em docs/rfcs/. Dependência nova exige explicação prévia ao usuário e RFC; antes disso, use o que o projeto já tem.`);
+    // Comentário (#) pode citar npx; só comando conta.
+    if (addedLines(root, [".github/workflows"]).filter((l) => !/^\s*#/.test(l)).some((l) => /(^|[\s;&|(])npx\s/.test(l)))
+      deny("[ntix] A esteira (.github/workflows) usa npx, que baixa pacote sem versão fixa e o Sonar reprova. Rode o binário já instalado pelo npm ci (ex.: node node_modules/vite/bin/vite.js build).");
+  } catch { /* sem git ou sem main: não bloqueia */ }
 
   let changed;
   try { changed = changedCodeFiles(root); } catch { process.exit(0); }
