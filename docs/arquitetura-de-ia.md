@@ -2,7 +2,7 @@
 
 > **Documento vivo.** Toda mudança na estrutura de IA (agentes, skills, hooks, memória, grafo, permissões) atualiza este guia no mesmo PR: o diagrama afetado, o glossário e a [linha do tempo](#10-linha-do-tempo-da-evolução). O hook `bash-guard` barra o push que mexe na estrutura de IA sem mexer aqui.
 >
-> Última atualização: 2026-12-05, harness-optimizer (regras de ambiente que estavam só como guardrail no ai-memory viraram hook no `bash-guard`: branch já mergeada, dependência sem RFC e `npx` na esteira; o ai-memory passa a guardar só o porquê, com link para o artefato), agente `pipeline-creator` (única mão na esteira do GitHub Actions, raia `.github/workflows/` e `docs/pipeline/`), skill `rest-routes` (convenção de rotas REST, aplicada por `architect` e `gateway-developer`), planos de trabalho em `docs/planos/` com numeração `RQ` de quatro dígitos, e o hook `ai-usage` (modo `stop`) atualizando a seção de uso de IA do plano da branch a cada fim de turno. Antes, 2026-12-01, regra "sem tipo primitivo sem objeto de valor" e consulta sem `IUnitOfWork` nem contagem total no padrão de `full-cycle` e nos agentes `dotnet-developer`, `test-engineer` e `architect`; squad inteira em Haiku 5.5 com esforço baixo (pedido do usuário; antes Opus em architect, orchestrator, harness-optimizer, security-reviewer e gateway-developer), agente gateway-developer (raia gateway/ garantida pelo lane-guard) funil de métricas só com motivação de negócio (consulta de leitura sem funil nem painel) e `bash-guard` devolvendo o comando exato da esteira local (log em arquivo, só veredito e resumos).
+> Última atualização: 2026-12-05, travas de execução local (`bash-guard` e preflight do `run-tests.sh` barram `npm ci` em `web/` e as suítes com Vite ou a WebApi local rodando, e o `npm ci` pula quando `web/node_modules` já bate com o lock), harness-optimizer (regras de ambiente que estavam só como guardrail no ai-memory viraram hook no `bash-guard`: branch já mergeada, dependência sem RFC e `npx` na esteira; o ai-memory passa a guardar só o porquê, com link para o artefato), agente `pipeline-creator` (única mão na esteira do GitHub Actions, raia `.github/workflows/` e `docs/pipeline/`), skill `rest-routes` (convenção de rotas REST, aplicada por `architect` e `gateway-developer`), planos de trabalho em `docs/planos/` com numeração `RQ` de quatro dígitos, e o hook `ai-usage` (modo `stop`) atualizando a seção de uso de IA do plano da branch a cada fim de turno. Antes, 2026-12-01, regra "sem tipo primitivo sem objeto de valor" e consulta sem `IUnitOfWork` nem contagem total no padrão de `full-cycle` e nos agentes `dotnet-developer`, `test-engineer` e `architect`; squad inteira em Haiku 5.5 com esforço baixo (pedido do usuário; antes Opus em architect, orchestrator, harness-optimizer, security-reviewer e gateway-developer), agente gateway-developer (raia gateway/ garantida pelo lane-guard) funil de métricas só com motivação de negócio (consulta de leitura sem funil nem painel) e `bash-guard` devolvendo o comando exato da esteira local (log em arquivo, só veredito e resumos).
 
 Este guia explica como a inteligência artificial trabalha neste repositório. Ele começa pelo básico, para quem nunca usou um agente de IA, e vai se aprofundando. Se um termo não fizer sentido, ele está no [glossário](#12-glossário).
 
@@ -453,6 +453,8 @@ flowchart TD
     ALL -- vermelho --> BK2[Resumo das falhas: corrigir antes de encerrar]
 ```
 
+Antes disso, uma trava de processo: o Vite em `web/` segura `web/node_modules` (o `npm ci` dá EPERM e deixa o install pela metade) e a WebApi local segura `src/WebApi/bin` (o build dá MSB3021). O `bash-guard` e o preflight do `run-tests.sh` (ambos em `hooks/lib/locks.mjs`) barram o comando e dizem qual processo parar, inclusive para subagentes.
+
 O `agent-verify` compila só `src/` porque, com as frentes em paralelo, os testes em `tsts/` podem estar à frente do código. Os dois hooks bloqueiam uma vez só (`stop_hook_active`), para nunca prender a sessão em laço.
 
 ### 8.2 Observabilidade do uso de IA
@@ -605,6 +607,7 @@ timeline
 | REQ17 | `gateway-developer` | O gateway Nginx não tinha dono: rotas, rate limit e cabeçalhos ficavam com o supervisor |
 | REQ17 | `bash-guard` (comando da esteira local) | A IA narrava a rodada da esteira e lia o log inteiro; agora recebe uma linha com o comando que grava o log e devolve só `exit=` e os resumos |
 | RQ#0001 | `pipeline-creator`, skill `rest-routes`, `docs/planos/`, uso de IA no plano (`ai-usage`) | A esteira não tinha dono nem documento por job, rotas saíam com verbo da tela, e o custo do trabalho ficava só no PR |
+| 2026-12-05 | `hooks/lib/locks.mjs` (trava no `bash-guard` e preflight do `run-tests.sh`), stamp do `npm ci` | Vite em `web/` ou WebApi local deixavam `node_modules` e `src/WebApi/bin` pela metade; a falha aparecia só depois, em tsc, vitest ou build |
 
 ## 11. Diferenciais
 
@@ -632,6 +635,7 @@ O que esta estrutura tem além de "abrir o Claude Code e pedir":
 | Termo | Significado |
 |---|---|
 | **Agente** | Uma instância de modelo de IA com papel, instruções e ferramentas próprias. Aqui, cada um é um arquivo em `.claude/agents/`. |
+| **Trava de execução** | Processo que segura arquivo usado pelo build ou pelo install (Vite em `web/`, WebApi local em `src/WebApi/bin`). Um hook detecta e para o comando antes de ele falhar pela metade. |
 | **Agente principal** | O agente que conversa com você na sessão. Aqui é o `orchestrator`. |
 | **Subagente** | Agente chamado pelo principal para uma parte do trabalho. Começa sem o contexto da conversa e devolve um relato. |
 | **Squad multiagente** | O conjunto de agentes que divide o trabalho: orquestrador, arquiteto, desenvolvedor, testes e otimizador do harness. |
@@ -754,6 +758,7 @@ CLAUDE.md                          regras gerais do projeto
     ai-memory-check.mjs            ai-memory conectado e aviso de peça sem página no catálogo
     codegraph-sync.mjs             atualiza o grafo no SessionStart e no SessionEnd
     lib/local-tests-state.mjs      impressão digital do código e do último run-tests verde
+    lib/locks.mjs                  trava de processo (Vite em web/, WebApi local) e stamp do npm ci
   ai-usage/history.json            histórico append-only do uso e do custo de IA, uma entrada por PR
   .state/                          estado local fora do Git (testes verdes, uso de IA, log do stop-tests)
   skills/

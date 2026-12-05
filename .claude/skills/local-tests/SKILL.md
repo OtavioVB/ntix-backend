@@ -24,6 +24,8 @@ bash .claude/skills/local-tests/scripts/run-tests.sh all
 - O segundo argumento é o `--filter` do `dotnet test`, por exemplo `run-tests.sh integrated "FullyQualifiedName~Payment"`.
 - A suíte de integrados ou funcionais leva alguns minutos, porque o hash de senha é lento de propósito. Rode-a em segundo plano (`run_in_background`), sem anunciar nem explicar o processo, com o comando exato que o `bash-guard` devolve (log em `.claude/.state/run-tests.log`, só `exit=` e os resumos voltam). Não use um timeout curto de terminal.
 - A saída já é enxuta: só falhas e o resumo de cada projeto (`NTIX_TEST_VERBOSITY=normal` lista cada teste). Para achar as falhas no log: `grep -E "Com falha |Failed |Mensagem de erro|Error Message" <log>`. O .NET da máquina está em pt-BR.
+- Antes de qualquer suíte, o `run-tests.sh` roda o preflight (`.claude/hooks/lib/locks.mjs`): Vite em `web/` ou a WebApi local rodando param a execução com exit 3 e a causa, em vez de deixar o `node_modules` ou a `src/WebApi/bin` pela metade. Pare o processo e rode de novo. Com o dev server ativo, o `npm ci` nunca roda; o `tsc` e o `vitest` podem ser chamados direto de `web/node_modules/.bin`.
+- O `npm ci` do suite `web` só roda quando o `web/node_modules` não bate com o `package-lock.json` (stamp em `.claude/.state/web-deps.sha`, gravado após um `npm ci` verde).
 - O `all` termina com a cobertura do código alterado (arquivos e linhas descobertos) e, verde, grava `.claude/.state/local-tests.json`. O hook `.claude/hooks/bash-guard.mjs` só libera `git push` e `gh pr create` com código alterado se esse estado for do código atual e a cobertura do alterado for de pelo menos 80%.
 
 ## Banco de teste: PostgreSQL 18 no WSL
