@@ -7,7 +7,7 @@ description: Auto-aperfeiçoamento da IA no ntix-backend. A cada desvio que o us
 
 Cada correção do usuário é um defeito do processo da IA, não só do código. O objetivo é que o mesmo desvio não aconteça duas vezes: corrigir o caso, registrar a regra e, quando valer, mudar a ferramenta.
 
-Os guardrails moram no ai-memory, em `_rules/guardrails/` (skill `project-memory`). Eles entram sozinhos no resumo do início da sessão e de cada subagente, então não há arquivo para ler antes do trabalho: confira só se o bloco "ai-memory: project brief" está no contexto. Se não estiver (servidor fora, máquina sem o ai-memory), consulte `memory_query` com `path_prefix: "_rules/"` ou, sem MCP, `ai-memory call memory_query '{"query":"guardrail","path_prefix":"_rules/guardrails/"}'`.
+A regra do que não fazer mora no artefato que a aplica: hook (se verificável), skill (se for procedimento) ou regra de arquivo (`CLAUDE.md`, `standards.md`). O ai-memory guarda só o porquê, em `gotchas/` (skill `project-memory`), consultado por `memory_query` quando a área importa. Nenhum guardrail é gravado no ai-memory sem o artefato que o aplica.
 
 ## 1. Ao receber uma correção
 
@@ -19,13 +19,13 @@ No mesmo turno em que corrigir o desvio, antes de encerrar:
 
    | O desvio foi sobre... | Onde registrar |
    |---|---|
-   | Comportamento da IA: processo, comunicação, ordem de passos, suposições, verificação | Guardrail em `_rules/guardrails/` |
-   | Padrão de código, arquitetura, negócio, tecnologia | Regra em `_rules/padroes/` (skill `project-memory`); se ela muda algo do `standards.md`, ajuste o trecho lá no mesmo turno |
+   | Comportamento da IA: processo, comunicação, ordem de passos, suposições, verificação | Artefato: hook se o desvio for verificável no comando ou no diff; skill se for procedimento; `CLAUDE.md` se for contexto permanente. O porquê vai para `gotchas/` no ai-memory |
+   | Padrão de código, arquitetura, negócio, tecnologia | Regra de arquivo (`standards.md`, `code-patterns.md`) ou skill no mesmo turno; o porquê vai para `decisions/` ou `concepts/` no ai-memory |
    | Instrução de uma skill que estava errada, obsoleta ou ambígua | Refatore a própria skill e grave o guardrail apontando para ela |
 
 4. **Procure antes de criar**: `memory_query` pelo tema com `path_prefix: "_rules/guardrails/"`. Se o desvio já tiver guardrail, não duplique: incremente `Ocorrências`, reescreva a regra para fechar a brecha que deixou passar (`memory_patch_page`) e escale.
-5. **Grave o guardrail** no formato da seção 3, na negativa e verificável ("Não abrir PR sem rodar `local-tests all`", não "ter mais cuidado com testes").
-6. **Avalie a escalada** (seção 2). Na squad, o supervisor grava o guardrail (único com MCP) e, em paralelo, dispara o `harness-optimizer` em segundo plano para escalar, sem parar as outras frentes.
+5. **Aplique a regra no artefato** na negativa e verificável ("Não abrir PR sem rodar `local-tests all`", não "ter mais cuidado com testes"), e grave o porquê no ai-memory no formato da seção 3.
+6. **Avalie a escalada** (seção 2). Na squad, o supervisor grava o porquê no ai-memory (único com MCP) e, em paralelo, dispara o `harness-optimizer` em segundo plano para criar ou escalar o artefato, sem parar as outras frentes.
 7. **Avise o usuário** em uma linha: o caminho do guardrail e, se houver, a skill ou script criado.
 
 ## 2. Escalada: quando a regra não basta
@@ -48,21 +48,18 @@ Guardrail absorvido por skill, script ou hook sai do resumo automático: regrave
 
 ## 3. Formato do guardrail
 
-`memory_write_page` com `path: "_rules/guardrails/g<n>-<slug>.md"`, `kind: "rule"`, `tags: ["guardrail", "<área>"]`, `abstract` igual à linha **Não**, `entities` com skills, agentes e símbolos envolvidos e, se ele nascer de outro, `relations: {"causes": [...]}` ou `{"fixes": [...]}`.
+`memory_write_page` com `path: "gotchas/<slug>.md"`, `kind: "gotcha"`, `tags: ["guardrail", "<área>"]`, `entities` com skills, agentes e o artefato que aplica a regra e, se ele nascer de outro, `relations: {"causes": [...]}` ou `{"fixes": [...]}`. Não há numeração: o nome é o slug do desvio.
 
 ```markdown
-# G<n> — <título curto na negativa>
+# <título curto do desvio>
 
-Não <o que não fazer, verificável>.
-
-- **Em vez disso:** <o que fazer>
+- **Desvio:** <o que a IA fez, em uma linha>
 - **Por quê:** <a correção do usuário e o dano evitado>
 - **Origem:** <data AAAA-MM-DD, trabalho/REQ/PR>
-- **Ocorrências:** 1
-- **Escalada:** <nenhuma | skill X passo Y | script Z>
+- **Artefato que aplica:** <caminho do hook, skill ou regra de arquivo>
 ```
 
-Numeração sequencial, nunca reutilizada: o próximo `<n>` é o maior número em `_rules/guardrails/` e `gotchas/absorvidos/` mais um (`memory_query` com `path_prefix` em cada um). Guardrail que deixar de valer (o usuário mudou a regra) é apagado com `memory_delete_page`, não comentado.
+Quando a regra deixar de valer (o usuário mudou a regra), apague o artefato e a página do porquê com `memory_delete_page`, não comente.
 
 ## 4. Manutenção
 

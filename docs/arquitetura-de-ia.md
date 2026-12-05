@@ -2,7 +2,7 @@
 
 > **Documento vivo.** Toda mudança na estrutura de IA (agentes, skills, hooks, memória, grafo, permissões) atualiza este guia no mesmo PR: o diagrama afetado, o glossário e a [linha do tempo](#10-linha-do-tempo-da-evolução). O hook `bash-guard` barra o push que mexe na estrutura de IA sem mexer aqui.
 >
-> Última atualização: 2026-12-05, agente `pipeline-creator` (única mão na esteira do GitHub Actions, raia `.github/workflows/` e `docs/pipeline/`), skill `rest-routes` (convenção de rotas REST, aplicada por `architect` e `gateway-developer`), planos de trabalho em `docs/planos/` com numeração `RQ` de quatro dígitos, e o hook `ai-usage` (modo `stop`) atualizando a seção de uso de IA do plano da branch a cada fim de turno. Antes, 2026-12-01, regra "sem tipo primitivo sem objeto de valor" e consulta sem `IUnitOfWork` nem contagem total no padrão de `full-cycle` e nos agentes `dotnet-developer`, `test-engineer` e `architect`; squad inteira em Haiku 5.5 com esforço baixo (pedido do usuário; antes Opus em architect, orchestrator, harness-optimizer, security-reviewer e gateway-developer), agente gateway-developer (raia gateway/ garantida pelo lane-guard) funil de métricas só com motivação de negócio (consulta de leitura sem funil nem painel) e `bash-guard` devolvendo o comando exato da esteira local (log em arquivo, só veredito e resumos).
+> Última atualização: 2026-12-05, harness-optimizer (regras de ambiente que estavam só como guardrail no ai-memory viraram hook no `bash-guard`: branch já mergeada, dependência sem RFC e `npx` na esteira; o ai-memory passa a guardar só o porquê, com link para o artefato), agente `pipeline-creator` (única mão na esteira do GitHub Actions, raia `.github/workflows/` e `docs/pipeline/`), skill `rest-routes` (convenção de rotas REST, aplicada por `architect` e `gateway-developer`), planos de trabalho em `docs/planos/` com numeração `RQ` de quatro dígitos, e o hook `ai-usage` (modo `stop`) atualizando a seção de uso de IA do plano da branch a cada fim de turno. Antes, 2026-12-01, regra "sem tipo primitivo sem objeto de valor" e consulta sem `IUnitOfWork` nem contagem total no padrão de `full-cycle` e nos agentes `dotnet-developer`, `test-engineer` e `architect`; squad inteira em Haiku 5.5 com esforço baixo (pedido do usuário; antes Opus em architect, orchestrator, harness-optimizer, security-reviewer e gateway-developer), agente gateway-developer (raia gateway/ garantida pelo lane-guard) funil de métricas só com motivação de negócio (consulta de leitura sem funil nem painel) e `bash-guard` devolvendo o comando exato da esteira local (log em arquivo, só veredito e resumos).
 
 Este guia explica como a inteligência artificial trabalha neste repositório. Ele começa pelo básico, para quem nunca usou um agente de IA, e vai se aprofundando. Se um termo não fizer sentido, ele está no [glossário](#12-glossário).
 
@@ -204,7 +204,7 @@ flowchart TB
 
   | Hook | Evento | O que faz |
   |---|---|---|
-  | `bash-guard` | Antes de Bash/PowerShell | Nega push e PR sem testes verdes, com cobertura abaixo de 80%, sem este guia (estrutura de IA) ou sem `docs/funcionalidades/` (caso de uso novo); troca o log da esteira pelo relatório compacto |
+  | `bash-guard` | Antes de Bash/PowerShell | Nega push e PR sem testes verdes, com cobertura abaixo de 80%, sem este guia (estrutura de IA), sem `docs/funcionalidades/` (caso de uso novo), de branch já mergeada (remoto apagado), com pacote novo sem RFC em `docs/rfcs/` ou com `npx` na esteira; troca o log da esteira pelo relatório compacto |
   | `lane-guard` | Antes de Edit/Write | Nega a escrita de um subagente fora da raia dele |
   | `agent-verify` | Fim do `dotnet-developer` e do `react-developer` | Compila `src/` ou roda os testes do front; vermelho devolve o erro ao próprio subagente |
   | `stop-tests` | Fim do turno do supervisor | Roda `run-tests.sh all` sozinho se o código mudou desde o último verde; vermelho impede encerrar sem tratar |
@@ -318,8 +318,8 @@ flowchart LR
 
   | Tipo | Caminho | Exemplo real | Entra sozinho no contexto? |
   |---|---|---|---|
-  | Guardrail (desvio da IA) | `_rules/guardrails/g<n>-*.md` | (o primeiro desvio corrigido vira o G1) | Sim |
-  | Padrão estipulado | `_rules/padroes/*.md` | `harness-documentacao-viva` (este guia) | Sim |
+  | Guardrail (desvio da IA) | `_rules/guardrails/*.md`, só o porquê e o link para o artefato | `consulta-sem-funil-no-grafana` (a regra mora na skill; a memória guarda o desvio) | Sim |
+  | Padrão estipulado | `_rules/padroes/*.md`, só o porquê e o link | `contrato-a-experiencia-manda` (a regra mora em `CLAUDE.md` e no agente) | Sim |
   | Decisão com alternativas | `decisions/*.md`, fixada | (ADR de produto ou arquitetura) | Sim |
   | Armadilha | `gotchas/*.md` | `msix-claude-desktop-virtualiza-localappdata` | Não, por consulta |
   | Conhecimento de negócio | `concepts/*.md` | (glossário do domínio, motivo de uma regra) | Não, por consulta |
@@ -376,8 +376,8 @@ flowchart TD
     C["Você corrige:<br/>'não era isso', 'de novo isso'"] --> F[1. Corrige o caso concreto]
     F --> K[2. Acha a causa:<br/>instrução ausente, ambígua,<br/>passo pulado, suposição]
     K --> T{3. Sobre o quê?}
-    T -- comportamento da IA --> G["Guardrail em<br/>_rules/guardrails/"]
-    T -- padrão de código ou negócio --> P["Regra em<br/>_rules/padroes/"]
+    T -- comportamento da IA --> G["Guardrail: hook, skill ou regra de arquivo<br/>+ o porquê no ai-memory"]
+    T -- padrão de código ou negócio --> P["Padrão: regra de arquivo (standards)<br/>+ o porquê no ai-memory"]
     T -- skill errada --> S[Refatora a skill<br/>+ guardrail apontando]
     G & P & S --> E{4. Escalada}
     E -- 1ª vez --> E1[Fica como guardrail<br/>no resumo automático]
@@ -396,7 +396,7 @@ Quando há desvio, o supervisor grava o guardrail (só ele tem acesso de escrita
 ```mermaid
 flowchart LR
     D[Desvio ou atrito] --> SUP[supervisor]
-    SUP --> GR[Guardrail no ai-memory]
+    SUP --> GR[Guardrail: artefato que aplica<br/>+ porquê no ai-memory]
     SUP -. segundo plano .-> HO[harness-optimizer]
     HO --> CAT{Catálogo do harness<br/>procedures/harness/}
     CAT -- já existe peça --> AJ[Ajusta a peça existente]
@@ -587,6 +587,7 @@ timeline
         Supervisor Pattern : testes sozinhos (agent-verify, stop-tests), uso de IA no PR (ai-usage), catálogo do harness
         REQ17 : agente gateway-developer (raia gateway/)
         2026-12-05 : agente pipeline-creator (esteira), skill rest-routes, planos RQ em docs/planos/ com uso de IA a cada turno
+        2026-12-05 : regras de ambiente viram hook (bash-guard: branch mergeada, dependência sem RFC, npx na esteira); ai-memory guarda só o porquê
         2026-12-01 : squad inteira em Haiku 5.5 com esforço baixo (pedido do usuário)
         2026-12-01 : regra "sem tipo primitivo sem objeto de valor" nos padrões de full-cycle e nos agentes (dotnet-developer, test-engineer, architect)
 ```
@@ -713,6 +714,7 @@ O que esta estrutura tem além de "abrir o Claude Code e pedir":
 | **Append-only** | Arquivo ou registro em que só se acrescenta: nada do que já foi gravado muda. É a regra do histórico `.claude/ai-usage/history.json`. |
 | **Custo estimado** | Quanto a implementação custaria pelo preço de API de cada modelo, somando entrada, saída e cache. Aparece em US$ na seção de uso de IA de cada PR. |
 | **Catálogo do harness** | Uma página do ai-memory por hook e por skill, em `procedures/harness/`, consultada antes de criar peça nova. |
+| **Artefato aplicável** | Hook, skill ou regra de arquivo que faz a IA cumprir uma regra. Regra obrigatória mora aqui, porque a busca do ai-memory não é barreira; o ai-memory guarda só o porquê e o link. |
 | **Retro** | Revisão curta no fim de cada trabalho atrás de desvio, retrabalho ou verificação manual que possa virar hook. |
 | **Esteira** | O pipeline de integração e entrega do GitHub Actions (`.github/workflows/`): build, testes e análise a cada push. Só o `pipeline-creator` altera; cada job é documentado em `docs/pipeline/`. |
 | **Plano (RQ#NNNN)** | O documento de um trabalho aprovado, em `docs/planos/RQNNNN-*.md`, com número `RQ` de quatro dígitos incremental. Recebe a seção de uso de IA a cada fim de turno. |
@@ -720,7 +722,7 @@ O que esta estrutura tem além de "abrir o Claude Code e pedir":
 
 ## 13. Como manter este documento vivo
 
-**Regra.** Todo PR que muda a estrutura de IA atualiza este guia. Isso inclui `CLAUDE.md`, `.claude/agents/`, `.claude/skills/`, `.claude/hooks/`, `.claude/settings.json`, `.mcp.json` e `.ai-memory.toml`. A regra também está no ai-memory, em `_rules/padroes/harness-documentacao-viva.md`.
+**Regra.** Todo PR que muda a estrutura de IA atualiza este guia. Isso inclui `CLAUDE.md`, `.claude/agents/`, `.claude/skills/`, `.claude/hooks/`, `.claude/settings.json`, `.mcp.json` e `.ai-memory.toml`. A regra é aplicada pelo `bash-guard`, não lembrada pela IA.
 
 **O que atualizar:**
 
