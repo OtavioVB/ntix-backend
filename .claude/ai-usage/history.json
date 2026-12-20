@@ -897,5 +897,75 @@
       "costUsd": 10.718,
       "pricesAsOf": "2026-11-03"
     }
+  },
+  {
+    "pr": 45,
+    "url": "https://github.com/OtavioVB/ntix-backend/pull/45",
+    "branch": "docs/personas-e-jornadas",
+    "recordedAt": "2026-12-20T14:36:07.284Z",
+    "commit": "d841ab1",
+    "sessions": [
+      {
+        "id": "8b2fc2d4-4716-4ec9-b8ae-d77acb5757fd",
+        "name": "Documentação de jornadas e personas",
+        "startedAt": "2026-12-20T14:24:43.945Z",
+        "endedAt": "2026-12-20T14:36:06.484Z",
+        "closed": false,
+        "durationMinutes": 11,
+        "models": {
+          "claude-opus-5-5": {
+            "input": 64,
+            "output": 22664,
+            "cacheRead": 3877567,
+            "cacheCreate5m": 0,
+            "cacheCreate1h": 183190,
+            "tokens": 22728,
+            "costUsd": 2.6946
+          }
+        },
+        "subagents": [
+          {
+            "type": "harness-optimizer",
+            "model": "claude-haiku-5-5",
+            "runs": 1,
+            "files": 0,
+            "tokens": 13515,
+            "costUsd": 0.0183
+          },
+          {
+            "type": "docs-writer",
+            "model": "claude-haiku-5-5",
+            "runs": 1,
+            "files": 14,
+            "tokens": 62543,
+            "costUsd": 0.0932
+          }
+        ]
+      }
+    ],
+    "lines": {
+      ".claude": {
+        "add": 15,
+        "del": 7,
+        "files": 6
+      },
+      "outros": {
+        "add": 10,
+        "del": 10,
+        "files": 10
+      },
+      "docs": {
+        "add": 1357,
+        "del": 157,
+        "files": 16
+      }
+    },
+    "totals": {
+      "sessions": 1,
+      "durationMinutes": 11,
+      "tokens": 98786,
+      "costUsd": 2.8061,
+      "pricesAsOf": "2026-11-03"
+    }
   }
 ]
