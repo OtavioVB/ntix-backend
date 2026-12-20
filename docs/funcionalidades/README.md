@@ -9,6 +9,7 @@ Quem escreve é o subagente `docs-writer`, em paralelo à implementação, com u
 | Requisito | Documento |
 |---|---|
 | REQ17 | [Consulta paginada de vendas do produtor](REQ17-consulta-paginada-de-vendas-do-produtor.md) |
+| REQ18 | [Check-in dos ingressos na portaria](REQ18-check-in-dos-ingressos-na-portaria.md) |
 
 ## Modelo
 

@@ -413,4 +413,19 @@ describe("portaria", () => {
     expect(within(alert).getByText("Ingresso já utilizado")).toBeInTheDocument();
     expect(within(alert).getByText(/validado por Pessoa Administradora/)).toBeInTheDocument();
   });
+
+  it("a entrada liberada não some sozinha: o porteiro dá o OK antes da próxima leitura", async () => {
+    const user = userEvent.setup();
+    const session = ACTIVE();
+    const order = session.platform!.orders[0];
+    const event = session.platform!.events.find((candidate) => candidate.id === order.eventId)!;
+    renderPanel("/portaria", session);
+
+    await user.selectOptions(screen.getByLabelText("Evento"), event.id);
+    await user.type(screen.getByLabelText("Código do ingresso"), `${order.code}-01`);
+    await user.click(screen.getByRole("button", { name: "Validar" }));
+
+    await new Promise((resolve) => setTimeout(resolve, 2500));
+    expect(within(screen.getByRole("alert")).getByText("Entrada liberada")).toBeInTheDocument();
+  });
 });

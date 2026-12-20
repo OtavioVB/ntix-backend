@@ -25,6 +25,10 @@ public readonly struct MethodResult<TOutput>
     public static MethodResult<TOutput> Error(INotification[]? notifications = null)
         => new(EnumTypeResult.Error, notifications ?? [], default);
 
+    /// <summary>Erro que também carrega uma saída parcial, para o controller traduzir a recusa (REQ18, refusal do check-in).</summary>
+    public static MethodResult<TOutput> Error(INotification[] notifications, TOutput output)
+        => new(EnumTypeResult.Error, notifications, output);
+
     public static implicit operator MethodResult(MethodResult<TOutput> methodResult)
         => MethodResult.Factory(methodResult.Type, methodResult.Notifications);
 }

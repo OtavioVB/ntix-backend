@@ -1,5 +1,5 @@
 import { QRCodeSVG } from "qrcode.react";
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useMemo, useRef, useState, type FormEvent } from "react";
 import { Button, Icon, Meter, Scene } from "../../../design-system";
 import { signal, useQrScanner } from "../../../features/entry/useQrScanner";
 import { admitTicket, entryStats, normalizeCode, sampleTickets, type EntryResult } from "../../../platform/entry";
@@ -8,8 +8,6 @@ import type { ProducerEvent } from "../../../platform/types";
 import { useProducerSession } from "../../../producer/session";
 import { usePlatform } from "./usePlatform";
 
-/** Entrada liberada some sozinha para a fila andar; recusa espera um toque, para ninguém passar sem ver. */
-const ADMITTED_MS = 2200;
 /** Tempo em que o mesmo QR lido de novo pela câmera é ignorado. Digitado, vale sempre. */
 const SAME_TICKET_MS = 10_000;
 
@@ -96,12 +94,6 @@ export function EntryPage() {
   }
 
   const scanner = useQrScanner(videoRef, validateScanned, Boolean(result));
-
-  useEffect(() => {
-    if (result?.kind !== "ADMITTED") return;
-    const timer = setTimeout(() => setResult(undefined), ADMITTED_MS);
-    return () => clearTimeout(timer);
-  }, [result]);
 
   function handleTyped(formEvent: FormEvent) {
     formEvent.preventDefault();

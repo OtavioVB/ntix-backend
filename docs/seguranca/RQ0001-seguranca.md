@@ -37,6 +37,24 @@ Consequências para a revisão:
 
 A borda não lê o `jti` (o token não é validado no Nginx), por isso a chave por `jti` fica no backend.
 
+## Borda do check-in da portaria (REQ18)
+
+Duas rotas novas da portaria, ambas de produtora autenticada: `POST /api/v1/producers/{slug}/events/{eventId}/check-ins` e `GET .../check-ins/summary`. Limites de borda (em `gateway/ntix.conf` e `gateway/rate-limit.conf`):
+
+| Item | Valor |
+|---|---|
+| Zona | `ntix_checkin_per_ip`, chave por IP |
+| Taxa | 10 requisições por segundo por IP, com burst 20 em `nodelay` |
+| Conexões | `limit_conn` 10 |
+| Rotas | POST e summary dividem a mesma zona |
+| Excesso | 429 com `Retry-After: 1` |
+| Corpo máximo | 4 KB no POST; 1 KB no summary |
+| IP de origem | `X-Real-IP` sobrescrito pelo Nginx com o IP real em cada `location`; é o IP gravado no histórico do check-in |
+
+Motivo do burst maior que o da rota de vendas: vários aparelhos da portaria podem estar atrás do mesmo IP (rede do local) na abertura do evento.
+
+Limite na API: `CheckInRateLimiter` (WebApi) aplica 5 leituras por segundo por sessão do usuário da produtora, com 429 e `Retry-After`, além do limite por IP do gateway. Finalidade do snapshot da entrada: prova de entrada e auditoria; prazo de retenção em aberto (LGPD).
+
 ## Sourcemap desligado em produção
 
 Checagem: nas saídas de build `dist` (produção) e `dist-demo` (demonstração), não deve existir nenhum arquivo `.map`, nem referência `sourceMappingURL` nos arquivos JavaScript. O teste que faz essa checagem ainda não existe. Local: **a definir** (ver perguntas).
