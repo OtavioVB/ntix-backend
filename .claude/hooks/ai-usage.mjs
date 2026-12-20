@@ -1,7 +1,10 @@
 // Hook de uso de IA do ntix-backend: mede sessões, modelos, subagentes, linhas e tokens e publica no PR.
-// Uso: node .claude/hooks/ai-usage.mjs <start|subagent|stop|pr|render|record <n>>, com o JSON do hook no stdin.
+// Uso: node .claude/hooks/ai-usage.mjs <start|subagent|stop|pr|render|record <n>|ledger>, com o JSON do hook no stdin.
 // O modo stop (Stop e SessionEnd) também atualiza docs/planos/RQ<NNNN>-*.md quando a branch é rq<NNNN>-...
-// Histórico versionado e append-only em .claude/ai-usage/history.json: uma entrada por PR criado (ou por `record <n>`).
+// Histórico versionado em .claude/ai-usage/history.json: { pricesAsOf, totals, sessions, prs }.
+//   sessions[id]: custo cumulativo real da sessão (principal + subagentes), recalculado do transcript.
+//   totals: soma de sessions (sem duplicar). prs: uma entrada por PR criado (ou por `record <n>`), preservada.
+//   `ledger` varre todos os transcripts do projeto e recalcula sessions e totals (sem stdin).
 // Estado em .claude/.state/ai-usage/<session_id>.json. Só contagens: nunca texto de prompt ou mensagem.
 // Falha silenciosa: qualquer erro sai 0 sem bloquear nada.
 import fs from "node:fs";
@@ -25,7 +28,7 @@ const TOKEN_KEYS = ["input", "output", "cacheRead", "cacheCreate5m", "cacheCreat
 const mode = process.argv[2];
 let input = {};
 try {
-  const raw = fs.readFileSync(0, "utf8");
+  const raw = mode === "ledger" ? "" : fs.readFileSync(0, "utf8");
   input = raw.trim() ? JSON.parse(raw) : {};
 } catch {}
 if (!input || typeof input !== "object") input = {};
@@ -262,13 +265,92 @@ function render(sessions) {
   md.push("", "| Área | Linhas alteradas |", "|---|---|");
   for (const [k, v] of Object.entries(u.lines).sort()) md.push(`| ${k} | +${n(v.add)} / −${n(v.del)} em ${v.files} ${v.files === 1 ? "arquivo" : "arquivos"} |`);
   const t = u.totals;
-  md.push("", `**Totais:** ${t.sessions} ${t.sessions === 1 ? "sessão" : "sessões"}, ${fmtDur(t.durationMinutes * 60000)} de duração, ${n(t.tokens)} tokens, ${usd(t.costUsd)} estimados.`, MARK_END);
+  md.push("", `**Totais:** ${t.sessions} ${t.sessions === 1 ? "sessão" : "sessões"}, ${fmtDur(t.durationMinutes * 60000)} de duração, ${n(t.tokens)} tokens, ${usd(t.costUsd)} estimados.`);
+  const acc = accumulated();
+  if (acc) md.push(acc);
+  md.push(MARK_END);
   return md.join("\n");
 }
 
-// Histórico versionado, append-only: lê o array, valida, acrescenta e grava. Nunca reescreve entradas antigas.
+// Histórico versionado: sessions (custo cumulativo por sessão) e prs (uma entrada por PR, preservada como foi gravada).
 const HISTORY_REL = ".claude/ai-usage/history.json";
 const historyFile = path.join(repo, ...HISTORY_REL.split("/"));
+// Pasta de transcripts do Claude Code para este repo (o caminho com não alfanuméricos vira "-").
+const projectDir = () => path.join(os.homedir(), ".claude", "projects", repo.replace(/[^A-Za-z0-9]/g, "-"));
+function readHistory() {
+  const empty = { pricesAsOf: PRICES_AS_OF, totals: null, sessions: {}, prs: [] };
+  if (!fs.existsSync(historyFile)) return empty;
+  const raw = JSON.parse(fs.readFileSync(historyFile, "utf8")); // erro sobe ao chamador, que sai em silêncio
+  if (Array.isArray(raw)) return { ...empty, prs: raw }; // migração: o array antigo vira prs
+  if (!raw || typeof raw !== "object") throw new Error("history.json inválido");
+  return { ...empty, ...raw, sessions: raw.sessions || {}, prs: raw.prs || [] };
+}
+// Recalcula totals a partir de sessions e grava só se o conteúdo mudou (ignora updatedAt).
+const sameContent = (h) => JSON.stringify({ ...h, totals: { ...h.totals, updatedAt: null } });
+function writeHistory(h) {
+  const ids = Object.keys(h.sessions);
+  h.totals = {
+    sessions: ids.length,
+    tokens: ids.reduce((a, id) => a + (h.sessions[id].tokens || 0), 0),
+    costUsd: round4(ids.reduce((a, id) => a + (h.sessions[id].costUsd || 0), 0)),
+    updatedAt: new Date().toISOString(),
+  };
+  if (fs.existsSync(historyFile) && sameContent(readHistory()) === sameContent(h)) return false;
+  fs.mkdirSync(path.dirname(historyFile), { recursive: true });
+  fs.writeFileSync(`${historyFile}.tmp`, `${JSON.stringify(h, null, 2)}\n`);
+  fs.renameSync(`${historyFile}.tmp`, historyFile);
+  return true;
+}
+// Entrada cumulativa da sessão: transcript principal + todos os subagentes (dedupe por message.id em cada arquivo).
+function sessionEntry(transcript, id, prev) {
+  const main = scan(transcript);
+  const models = {};
+  let mainTokens = 0, mainCost = 0;
+  for (const [k, v] of Object.entries(main.models)) {
+    models[k] = modelOut(k, v);
+    mainTokens += total(v);
+    mainCost += cost(k, v) || 0;
+  }
+  const sub = { runs: 0, tokens: 0, costUsd: 0 };
+  let agents = [];
+  try { agents = fs.readdirSync(path.join(transcript.replace(/\.jsonl$/, ""), "subagents")).filter((f) => /^agent-.+\.jsonl$/.test(f)); } catch {}
+  for (const f of agents) {
+    const a = scan(path.join(transcript.replace(/\.jsonl$/, ""), "subagents", f));
+    if (!Object.keys(a.models).length && !a.files.size) continue; // execução interna, sem custo
+    sub.runs++;
+    for (const [k, v] of Object.entries(a.models)) { sub.tokens += total(v); sub.costUsd += cost(k, v) || 0; }
+  }
+  sub.costUsd = round4(sub.costUsd);
+  return {
+    name: sessionName(transcript) || prev?.name || null,
+    startedAt: main.first || prev?.startedAt || null,
+    endedAt: main.last || prev?.endedAt || null,
+    prs: prev?.prs || [],
+    models,
+    subagents: sub,
+    tokens: mainTokens + sub.tokens,
+    costUsd: round4(mainCost + sub.costUsd),
+  };
+}
+const addPr = (h, sid, pr) => {
+  const e = h.sessions[sid];
+  if (e) e.prs = [...new Set([...(e.prs || []), pr])].sort((a, b) => a - b);
+};
+// Atualiza só a sessão corrente (a partir do transcript dela) e grava o histórico.
+function refreshCurrent(s) {
+  if (!s.session_id || !s.transcript_path || !fs.existsSync(s.transcript_path)) return;
+  const h = readHistory();
+  const sid = safeId(s.session_id);
+  h.sessions[sid] = sessionEntry(s.transcript_path, sid, h.sessions[sid]);
+  writeHistory(h);
+}
+// Linha de acumulado do projeto para a seção do PR, a partir de totals.
+function accumulated() {
+  try {
+    const t = readHistory().totals;
+    return t ? `Acumulado do projeto: ${t.sessions} ${t.sessions === 1 ? "sessão" : "sessões"}, ${usd(t.costUsd)} estimados.` : null;
+  } catch { return null; }
+}
 function prUrl(pr) {
   try {
     const m = /github\.com[:/]([^/]+\/[^/]+?)(?:\.git)?$/.exec(git(["remote", "get-url", "origin"]).trim());
@@ -277,19 +359,18 @@ function prUrl(pr) {
   return null;
 }
 function appendHistory(pr, url, b, sessions) {
-  let list = [];
-  if (fs.existsSync(historyFile)) {
-    try { list = JSON.parse(fs.readFileSync(historyFile, "utf8")); } catch { return false; }
-    if (!Array.isArray(list)) return false;
-  }
+  const h = readHistory();
   let commit = null;
   try { commit = git(["rev-parse", "--short", "HEAD"]).trim(); } catch {}
-  if (list.some((e) => e && e.pr === pr && e.commit === commit)) return false;
+  if (h.prs.some((e) => e && e.pr === pr && e.commit === commit)) return false;
   const u = usage(sessions);
-  list.push({ pr, url: url || prUrl(pr), branch: b, recordedAt: new Date().toISOString(), commit, sessions: u.sessions, lines: u.lines, totals: u.totals });
-  fs.mkdirSync(path.dirname(historyFile), { recursive: true });
-  fs.writeFileSync(`${historyFile}.tmp`, `${JSON.stringify(list, null, 2)}\n`);
-  fs.renameSync(`${historyFile}.tmp`, historyFile);
+  h.prs.push({ pr, url: url || prUrl(pr), branch: b, recordedAt: new Date().toISOString(), commit, sessions: u.sessions, lines: u.lines, totals: u.totals });
+  for (const s of sessions) {
+    const sid = safeId(s.session_id);
+    if (s.transcript_path && fs.existsSync(s.transcript_path)) h.sessions[sid] = sessionEntry(s.transcript_path, sid, h.sessions[sid]);
+    addPr(h, sid, pr);
+  }
+  writeHistory(h);
   return true;
 }
 
@@ -316,6 +397,19 @@ function syncPlan(b) {
 }
 
 try {
+  if (mode === "ledger") {
+    // Varre todos os transcripts do projeto: custo cumulativo por sessão e PRs associados. Uso manual, sem stdin.
+    const h = readHistory();
+    const dir = projectDir();
+    for (const f of fs.readdirSync(dir).filter((x) => x.endsWith(".jsonl"))) {
+      const sid = safeId(f.replace(/\.jsonl$/, ""));
+      h.sessions[sid] = sessionEntry(path.join(dir, f), sid, h.sessions[sid]);
+    }
+    for (const e of h.prs) for (const s of e.sessions || []) addPr(h, safeId(s.id), e.pr);
+    writeHistory(h);
+    console.log(`[ntix] ledger: ${Object.keys(h.sessions).length} sessões, ${usd(h.totals.costUsd)} em ${HISTORY_REL}.`);
+    process.exit(0);
+  }
   if (!input.session_id) process.exit(0);
   if (mode === "start") {
     const s = load(input.session_id);
@@ -332,7 +426,9 @@ try {
     save(s);
   } else if (mode === "stop") {
     // Fim de turno (Stop) e fim de sessão (SessionEnd): grava o estado e atualiza o plano da branch.
-    save(current());
+    const s = current();
+    save(s);
+    refreshCurrent(s);
     syncPlan(branch());
   } else if (mode === "render") {
     // Só imprime a seção, sem gh.

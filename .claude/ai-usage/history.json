@@ -1,971 +1,1600 @@
-[
-  {
-    "pr": 37,
-    "url": "https://github.com/OtavioVB/ntix-backend/pull/37",
-    "branch": "feat/supervisor-pattern",
-    "recordedAt": "2026-12-02T00:06:41.297Z",
-    "commit": "84adaa0",
-    "sessions": [
-      {
-        "id": "e1a70ab4-e449-45c4-ac41-721262f67d9d",
-        "name": "Supervisor Pattern com paralelização de subagentes",
-        "startedAt": "2026-12-01T23:29:57.618Z",
-        "endedAt": "2026-12-02T00:06:40.473Z",
-        "closed": false,
+{
+  "pricesAsOf": "2026-11-03",
+  "totals": {
+    "sessions": 24,
+    "tokens": 6107201,
+    "costUsd": 267.7302,
+    "updatedAt": "2026-12-20T15:11:38.667Z"
+  },
+  "sessions": {
+    "02932cfd-6c34-432c-91a3-1f9e0c51667f": {
+      "name": "PgAdmin container para Ntix",
+      "startedAt": "2026-11-21T14:30:19.349Z",
+      "endedAt": "2026-11-21T15:01:00.356Z",
+      "prs": [],
+      "models": {
+        "claude-opus-5-5": {
+          "input": 144,
+          "output": 48829,
+          "cacheRead": 8698812,
+          "cacheCreate5m": 0,
+          "cacheCreate1h": 122259,
+          "tokens": 48973,
+          "costUsd": 3.695
+        }
+      },
+      "subagents": {
+        "runs": 0,
+        "tokens": 0,
+        "costUsd": 0
+      },
+      "tokens": 48973,
+      "costUsd": 3.695
+    },
+    "0a48a7c4-d2b7-4970-a864-67fe7b73d392": {
+      "name": "Criação do Produtor API",
+      "startedAt": "2026-11-03T23:27:38.677Z",
+      "endedAt": "2026-11-03T23:43:16.535Z",
+      "prs": [],
+      "models": {
+        "claude-opus-5-5": {
+          "input": 82,
+          "output": 100791,
+          "cacheRead": 7430237,
+          "cacheCreate5m": 0,
+          "cacheCreate1h": 234230,
+          "tokens": 100873,
+          "costUsd": 5.376
+        }
+      },
+      "subagents": {
+        "runs": 0,
+        "tokens": 0,
+        "costUsd": 0
+      },
+      "tokens": 100873,
+      "costUsd": 5.376
+    },
+    "233fe845-2037-4d0f-ad7c-d7ee8651f256": {
+      "name": "Cliente cadastro com senha e celular",
+      "startedAt": "2026-10-31T22:15:17.660Z",
+      "endedAt": "2026-10-31T22:51:27.526Z",
+      "prs": [],
+      "models": {
+        "claude-opus-5-5": {
+          "input": 40,
+          "output": 65940,
+          "cacheRead": 2460351,
+          "cacheCreate5m": 0,
+          "cacheCreate1h": 179151,
+          "tokens": 65980,
+          "costUsd": 3.2442
+        }
+      },
+      "subagents": {
+        "runs": 0,
+        "tokens": 0,
+        "costUsd": 0
+      },
+      "tokens": 65980,
+      "costUsd": 3.2442
+    },
+    "34cdf40a-155b-41e8-89fa-2214132914be": {
+      "name": "Full-cycle software engineering setup",
+      "startedAt": "2026-10-31T15:28:00.407Z",
+      "endedAt": "2026-11-03T01:20:00.066Z",
+      "prs": [],
+      "models": {
+        "claude-opus-5-5": {
+          "input": 294,
+          "output": 423220,
+          "cacheRead": 64463959,
+          "cacheCreate5m": 0,
+          "cacheCreate1h": 1292918,
+          "tokens": 423514,
+          "costUsd": 31.7017
+        }
+      },
+      "subagents": {
+        "runs": 0,
+        "tokens": 0,
+        "costUsd": 0
+      },
+      "tokens": 423514,
+      "costUsd": 31.7017
+    },
+    "3ccf8f17-070f-475b-9b36-487b591eee56": {
+      "name": "Rota de eventos do frontend",
+      "startedAt": "2026-11-21T15:52:59.797Z",
+      "endedAt": "2026-11-21T18:08:20.864Z",
+      "prs": [],
+      "models": {
+        "claude-opus-5-5": {
+          "input": 490,
+          "output": 226771,
+          "cacheRead": 80151915,
+          "cacheCreate5m": 0,
+          "cacheCreate1h": 555250,
+          "tokens": 227261,
+          "costUsd": 25.0098
+        }
+      },
+      "subagents": {
+        "runs": 0,
+        "tokens": 0,
+        "costUsd": 0
+      },
+      "tokens": 227261,
+      "costUsd": 25.0098
+    },
+    "586ec4ce-658d-43a3-9288-353c77d853ad": {
+      "name": "Paginação de vendas de produtores",
+      "startedAt": "2026-12-02T00:18:37.707Z",
+      "endedAt": "2026-12-02T01:39:04.611Z",
+      "prs": [
+        38
+      ],
+      "models": {
+        "claude-haiku-5-5": {
+          "input": 280,
+          "output": 89194,
+          "cacheRead": 26545119,
+          "cacheCreate5m": 0,
+          "cacheCreate1h": 318498,
+          "tokens": 89474,
+          "costUsd": 0.3738
+        }
+      },
+      "subagents": {
+        "runs": 14,
+        "tokens": 481509,
+        "costUsd": 2.3757
+      },
+      "tokens": 570983,
+      "costUsd": 2.7495
+    },
+    "66c7309e-d000-44be-85f3-f6ad6513c033": {
+      "name": "Detalhes do pedido - Página produtor",
+      "startedAt": "2026-12-05T14:50:44.391Z",
+      "endedAt": "2026-12-05T19:11:12.128Z",
+      "prs": [
+        39,
+        40,
+        41,
+        43
+      ],
+      "models": {
+        "claude-haiku-5-5": {
+          "input": 872,
+          "output": 223727,
+          "cacheRead": 86485722,
+          "cacheCreate5m": 0,
+          "cacheCreate1h": 823771,
+          "tokens": 224599,
+          "costUsd": 1.1416
+        },
+        "claude-opus-5-5": {
+          "input": 238,
+          "output": 52136,
+          "cacheRead": 23671757,
+          "cacheCreate5m": 0,
+          "cacheCreate1h": 287138,
+          "tokens": 52374,
+          "costUsd": 8.0751
+        }
+      },
+      "subagents": {
+        "runs": 26,
+        "tokens": 1176971,
+        "costUsd": 1.9074
+      },
+      "tokens": 1453944,
+      "costUsd": 11.1241
+    },
+    "7c09be2a-ebea-412c-ade4-0b849de196dd": {
+      "name": "Whitelabel frontend com configuração de tema",
+      "startedAt": "2026-11-07T16:31:18.654Z",
+      "endedAt": "2026-11-07T17:08:44.185Z",
+      "prs": [],
+      "models": {
+        "claude-opus-5-5": {
+          "input": 244,
+          "output": 111938,
+          "cacheRead": 21130470,
+          "cacheCreate5m": 0,
+          "cacheCreate1h": 244213,
+          "tokens": 112182,
+          "costUsd": 8.4195
+        }
+      },
+      "subagents": {
+        "runs": 0,
+        "tokens": 0,
+        "costUsd": 0
+      },
+      "tokens": 112182,
+      "costUsd": 8.4195
+    },
+    "7c1722ee-5155-4d24-9dab-7430f78a1d81": {
+      "name": "Análise estática de código no GitHub Workflows",
+      "startedAt": "2026-10-31T21:52:32.583Z",
+      "endedAt": "2026-10-31T22:06:10.719Z",
+      "prs": [],
+      "models": {
+        "claude-opus-5-5": {
+          "input": 24,
+          "output": 20657,
+          "cacheRead": 885211,
+          "cacheCreate5m": 0,
+          "cacheCreate1h": 62694,
+          "tokens": 20681,
+          "costUsd": 1.0918
+        }
+      },
+      "subagents": {
+        "runs": 0,
+        "tokens": 0,
+        "costUsd": 0
+      },
+      "tokens": 20681,
+      "costUsd": 1.0918
+    },
+    "807bba33-25c9-4f4d-88bf-e65f481039bf": {
+      "name": "Requisitos de pagamento multi-fornecedor",
+      "startedAt": "2026-11-14T20:07:22.441Z",
+      "endedAt": "2026-11-14T20:22:13.114Z",
+      "prs": [],
+      "models": {
+        "claude-opus-5-5": {
+          "input": 54,
+          "output": 42022,
+          "cacheRead": 2577309,
+          "cacheCreate5m": 0,
+          "cacheCreate1h": 91306,
+          "tokens": 42076,
+          "costUsd": 2.0866
+        }
+      },
+      "subagents": {
+        "runs": 0,
+        "tokens": 0,
+        "costUsd": 0
+      },
+      "tokens": 42076,
+      "costUsd": 2.0866
+    },
+    "8a1d5f39-37dc-4eef-af1b-f1d87cb20a7e": {
+      "name": "Autenticação de cliente com JWT",
+      "startedAt": "2026-11-01T01:42:15.003Z",
+      "endedAt": "2026-11-01T02:25:24.544Z",
+      "prs": [],
+      "models": {
+        "claude-opus-5-5": {
+          "input": 128,
+          "output": 98847,
+          "cacheRead": 13835975,
+          "cacheCreate5m": 0,
+          "cacheCreate1h": 274539,
+          "tokens": 98975,
+          "costUsd": 6.941
+        }
+      },
+      "subagents": {
+        "runs": 0,
+        "tokens": 0,
+        "costUsd": 0
+      },
+      "tokens": 98975,
+      "costUsd": 6.941
+    },
+    "8b2fc2d4-4716-4ec9-b8ae-d77acb5757fd": {
+      "name": "Documentação de jornadas e personas",
+      "startedAt": "2026-12-20T14:24:43.998Z",
+      "endedAt": "2026-12-20T15:09:40.624Z",
+      "prs": [
+        45
+      ],
+      "models": {
+        "claude-opus-5-5": {
+          "input": 94,
+          "output": 30132,
+          "cacheRead": 6162108,
+          "cacheCreate5m": 0,
+          "cacheCreate1h": 200677,
+          "tokens": 30226,
+          "costUsd": 3.4409
+        }
+      },
+      "subagents": {
+        "runs": 3,
+        "tokens": 101208,
+        "costUsd": 0.1439
+      },
+      "tokens": 131434,
+      "costUsd": 3.5848
+    },
+    "9117eda7-b8b8-4933-9dab-64be3f9ce23f": {
+      "name": "AI memory graph base setup",
+      "startedAt": "2026-11-28T16:22:27.407Z",
+      "endedAt": "2026-12-01T23:43:16.815Z",
+      "prs": [],
+      "models": {
+        "claude-opus-5-5": {
+          "input": 178,
+          "output": 83665,
+          "cacheRead": 15452081,
+          "cacheCreate5m": 0,
+          "cacheCreate1h": 202358,
+          "tokens": 83843,
+          "costUsd": 6.3833
+        }
+      },
+      "subagents": {
+        "runs": 1,
+        "tokens": 8506,
+        "costUsd": 0.0194
+      },
+      "tokens": 92349,
+      "costUsd": 6.4027
+    },
+    "98d6092c-be94-4177-b223-842f3b7efbd1": {
+      "name": "Integração de pagamento do produtor",
+      "startedAt": "2026-11-14T20:47:40.942Z",
+      "endedAt": "2026-11-14T21:53:39.157Z",
+      "prs": [],
+      "models": {
+        "claude-opus-5-5": {
+          "input": 346,
+          "output": 290247,
+          "cacheRead": 66256671,
+          "cacheCreate5m": 0,
+          "cacheCreate1h": 517454,
+          "tokens": 290593,
+          "costUsd": 23.1973
+        }
+      },
+      "subagents": {
+        "runs": 1,
+        "tokens": 3950,
+        "costUsd": 0.0098
+      },
+      "tokens": 294543,
+      "costUsd": 23.2071
+    },
+    "9949d07a-73e1-4b3d-8e82-15c824ca5a56": {
+      "name": "Skill de auto-aperfeiçoamento da IA",
+      "startedAt": "2026-11-28T15:29:32.508Z",
+      "endedAt": "2026-11-28T23:14:12.860Z",
+      "prs": [],
+      "models": {
+        "claude-opus-5-5": {
+          "input": 126,
+          "output": 55032,
+          "cacheRead": 7683675,
+          "cacheCreate5m": 0,
+          "cacheCreate1h": 128975,
+          "tokens": 55158,
+          "costUsd": 3.6697
+        }
+      },
+      "subagents": {
+        "runs": 0,
+        "tokens": 0,
+        "costUsd": 0
+      },
+      "tokens": 55158,
+      "costUsd": 3.6697
+    },
+    "99ec6585-4272-48cd-bc4e-9b91b40b97fa": {
+      "name": "Autenticação do produtor",
+      "startedAt": "2026-11-14T23:03:09.240Z",
+      "endedAt": "2026-11-15T00:21:29.487Z",
+      "prs": [],
+      "models": {
+        "claude-opus-5-5": {
+          "input": 266,
+          "output": 201187,
+          "cacheRead": 39043826,
+          "cacheCreate5m": 0,
+          "cacheCreate1h": 395891,
+          "tokens": 201453,
+          "costUsd": 15.0007
+        }
+      },
+      "subagents": {
+        "runs": 0,
+        "tokens": 0,
+        "costUsd": 0
+      },
+      "tokens": 201453,
+      "costUsd": 15.0007
+    },
+    "c41a1875-4870-4e28-a7d2-e7429cca247f": {
+      "name": "Grayware detection e segurança ntix.com.br",
+      "startedAt": "2026-11-28T17:57:38.104Z",
+      "endedAt": "2026-11-28T18:43:28.793Z",
+      "prs": [],
+      "models": {
+        "claude-opus-5-5": {
+          "input": 238,
+          "output": 82315,
+          "cacheRead": 18014217,
+          "cacheCreate5m": 0,
+          "cacheCreate1h": 230979,
+          "tokens": 82553,
+          "costUsd": 7.0979
+        }
+      },
+      "subagents": {
+        "runs": 3,
+        "tokens": 8542,
+        "costUsd": 0.3887
+      },
+      "tokens": 91095,
+      "costUsd": 7.4866
+    },
+    "c7a66722-3602-4a6c-9f02-bbdaf1748174": {
+      "name": "Planejamento compra de ingressos Ntix",
+      "startedAt": "2026-11-20T13:42:16.227Z",
+      "endedAt": "2026-11-20T23:15:20.661Z",
+      "prs": [],
+      "models": {
+        "claude-opus-5-5": {
+          "input": 606,
+          "output": 501691,
+          "cacheRead": 158995924,
+          "cacheCreate5m": 0,
+          "cacheCreate1h": 1618776,
+          "tokens": 502297,
+          "costUsd": 54.7856
+        },
+        "claude-sonnet-5-5": {
+          "input": 470,
+          "output": 394646,
+          "cacheRead": 107195872,
+          "cacheCreate5m": 0,
+          "cacheCreate1h": 692742,
+          "tokens": 395116,
+          "costUsd": 17.438
+        }
+      },
+      "subagents": {
+        "runs": 1,
+        "tokens": 11712,
+        "costUsd": 0.016
+      },
+      "tokens": 909125,
+      "costUsd": 72.2396
+    },
+    "d012b5e7-1b12-4ace-b439-31a9d0cf9819": {
+      "name": "Codegraph para otimização de tokens",
+      "startedAt": "2026-11-28T15:57:12.192Z",
+      "endedAt": "2026-12-20T13:54:28.692Z",
+      "prs": [
+        39
+      ],
+      "models": {
+        "claude-opus-5-5": {
+          "input": 152,
+          "output": 52709,
+          "cacheRead": 10282879,
+          "cacheCreate5m": 0,
+          "cacheCreate1h": 138678,
+          "tokens": 52861,
+          "costUsd": 4.2208
+        },
+        "claude-haiku-5-5": {
+          "input": 30,
+          "output": 12331,
+          "cacheRead": 3250197,
+          "cacheCreate5m": 0,
+          "cacheCreate1h": 190756,
+          "tokens": 12361,
+          "costUsd": 0.0768
+        }
+      },
+      "subagents": {
+        "runs": 2,
+        "tokens": 7518,
+        "costUsd": 0.3644
+      },
+      "tokens": 72740,
+      "costUsd": 4.662
+    },
+    "dc74ed96-c1b2-4870-883f-0263038f8909": {
+      "name": "Implementação produtor PENDING",
+      "startedAt": "2026-11-01T02:54:01.250Z",
+      "endedAt": "2026-11-01T03:37:11.885Z",
+      "prs": [],
+      "models": {
+        "claude-opus-5-5": {
+          "input": 82,
+          "output": 114071,
+          "cacheRead": 7350502,
+          "cacheCreate5m": 0,
+          "cacheCreate1h": 238675,
+          "tokens": 114153,
+          "costUsd": 5.6612
+        }
+      },
+      "subagents": {
+        "runs": 0,
+        "tokens": 0,
+        "costUsd": 0
+      },
+      "tokens": 114153,
+      "costUsd": 5.6612
+    },
+    "e1a70ab4-e449-45c4-ac41-721262f67d9d": {
+      "name": "Supervisor Pattern com paralelização de subagentes",
+      "startedAt": "2026-12-01T23:29:57.618Z",
+      "endedAt": "2026-12-02T00:07:05.419Z",
+      "prs": [
+        37
+      ],
+      "models": {
+        "claude-opus-5-5": {
+          "input": 218,
+          "output": 116577,
+          "cacheRead": 23953600,
+          "cacheCreate5m": 0,
+          "cacheCreate1h": 386039,
+          "tokens": 116795,
+          "costUsd": 10.2114
+        }
+      },
+      "subagents": {
+        "runs": 8,
+        "tokens": 90021,
+        "costUsd": 3.4836
+      },
+      "tokens": 206816,
+      "costUsd": 13.695
+    },
+    "f4fc52ef-2c47-42b8-b2f5-8868f9b3a0e9": {
+      "name": "Nginx gateway setup e deployment",
+      "startedAt": "2026-11-03T01:30:54.489Z",
+      "endedAt": "2026-11-03T23:13:27.645Z",
+      "prs": [],
+      "models": {
+        "claude-opus-5-5": {
+          "input": 296,
+          "output": 86086,
+          "cacheRead": 21793834,
+          "cacheCreate5m": 0,
+          "cacheCreate1h": 344947,
+          "tokens": 86382,
+          "costUsd": 8.8412
+        }
+      },
+      "subagents": {
+        "runs": 0,
+        "tokens": 0,
+        "costUsd": 0
+      },
+      "tokens": 86382,
+      "costUsd": 8.8412
+    },
+    "f56fc541-5708-46fa-b555-53b261ab69b1": {
+      "name": "Conversa paralela",
+      "startedAt": "2026-12-05T14:50:44.391Z",
+      "endedAt": "2026-12-05T15:15:39.710Z",
+      "prs": [
+        39
+      ],
+      "models": {
+        "claude-haiku-5-5": {
+          "input": 122,
+          "output": 43904,
+          "cacheRead": 8311779,
+          "cacheCreate5m": 0,
+          "cacheCreate1h": 219294,
+          "tokens": 44026,
+          "costUsd": 0.1489
+        }
+      },
+      "subagents": {
+        "runs": 8,
+        "tokens": 297252,
+        "costUsd": 0.3873
+      },
+      "tokens": 341278,
+      "costUsd": 0.5362
+    },
+    "fc179138-8866-47b7-9a4a-489bcac5367b": {
+      "name": "Efetivação dos pagamentos",
+      "startedAt": "2026-11-21T13:53:32.514Z",
+      "endedAt": "2026-11-21T15:43:03.807Z",
+      "prs": [],
+      "models": {
+        "claude-haiku-5-5": {
+          "input": 480,
+          "output": 341873,
+          "cacheRead": 100582388,
+          "cacheCreate5m": 0,
+          "cacheCreate1h": 617007,
+          "tokens": 342353,
+          "costUsd": 1.3002
+        }
+      },
+      "subagents": {
+        "runs": 1,
+        "tokens": 2880,
+        "costUsd": 0.004
+      },
+      "tokens": 345233,
+      "costUsd": 1.3042
+    }
+  },
+  "prs": [
+    {
+      "pr": 37,
+      "url": "https://github.com/OtavioVB/ntix-backend/pull/37",
+      "branch": "feat/supervisor-pattern",
+      "recordedAt": "2026-12-02T00:06:41.297Z",
+      "commit": "84adaa0",
+      "sessions": [
+        {
+          "id": "e1a70ab4-e449-45c4-ac41-721262f67d9d",
+          "name": "Supervisor Pattern com paralelização de subagentes",
+          "startedAt": "2026-12-01T23:29:57.618Z",
+          "endedAt": "2026-12-02T00:06:40.473Z",
+          "closed": false,
+          "durationMinutes": 37,
+          "models": {
+            "claude-opus-5-5": {
+              "input": 206,
+              "output": 114993,
+              "cacheRead": 22027577,
+              "cacheCreate5m": 0,
+              "cacheCreate1h": 379011,
+              "tokens": 115199,
+              "costUsd": 9.7383
+            }
+          },
+          "subagents": [
+            {
+              "type": "claude-code-guide",
+              "model": "claude-haiku-5-5",
+              "runs": 1,
+              "files": 0,
+              "tokens": 7389,
+              "costUsd": 0.0102
+            },
+            {
+              "type": "harness-optimizer",
+              "model": "claude-opus-5-5",
+              "runs": 7,
+              "files": 10,
+              "tokens": 82632,
+              "costUsd": 3.4734
+            }
+          ]
+        }
+      ],
+      "lines": {
+        ".claude": {
+          "add": 801,
+          "del": 48,
+          "files": 22
+        },
+        "outros": {
+          "add": 2,
+          "del": 2,
+          "files": 1
+        },
+        "docs": {
+          "add": 349,
+          "del": 37,
+          "files": 3
+        }
+      },
+      "totals": {
+        "sessions": 1,
         "durationMinutes": 37,
-        "models": {
-          "claude-opus-5-5": {
-            "input": 206,
-            "output": 114993,
-            "cacheRead": 22027577,
-            "cacheCreate5m": 0,
-            "cacheCreate1h": 379011,
-            "tokens": 115199,
-            "costUsd": 9.7383
-          }
-        },
-        "subagents": [
-          {
-            "type": "claude-code-guide",
-            "model": "claude-haiku-5-5",
-            "runs": 1,
-            "files": 0,
-            "tokens": 7389,
-            "costUsd": 0.0102
-          },
-          {
-            "type": "harness-optimizer",
-            "model": "claude-opus-5-5",
-            "runs": 7,
-            "files": 10,
-            "tokens": 82632,
-            "costUsd": 3.4734
-          }
-        ]
-      }
-    ],
-    "lines": {
-      ".claude": {
-        "add": 801,
-        "del": 48,
-        "files": 22
-      },
-      "outros": {
-        "add": 2,
-        "del": 2,
-        "files": 1
-      },
-      "docs": {
-        "add": 349,
-        "del": 37,
-        "files": 3
+        "tokens": 205220,
+        "costUsd": 13.2219,
+        "pricesAsOf": "2026-11-03"
       }
     },
-    "totals": {
-      "sessions": 1,
-      "durationMinutes": 37,
-      "tokens": 205220,
-      "costUsd": 13.2219,
-      "pricesAsOf": "2026-11-03"
-    }
-  },
-  {
-    "pr": 38,
-    "url": "https://github.com/OtavioVB/ntix-backend/pull/38",
-    "branch": "feat/req17-consulta-vendas-produtor",
-    "recordedAt": "2026-12-02T00:48:56.791Z",
-    "commit": "399e7f9",
-    "sessions": [
-      {
-        "id": "586ec4ce-658d-43a3-9288-353c77d853ad",
-        "name": "Paginação de vendas de produtores",
-        "startedAt": "2026-12-02T00:18:37.707Z",
-        "endedAt": "2026-12-02T00:48:56.003Z",
-        "closed": false,
+    {
+      "pr": 38,
+      "url": "https://github.com/OtavioVB/ntix-backend/pull/38",
+      "branch": "feat/req17-consulta-vendas-produtor",
+      "recordedAt": "2026-12-02T00:48:56.791Z",
+      "commit": "399e7f9",
+      "sessions": [
+        {
+          "id": "586ec4ce-658d-43a3-9288-353c77d853ad",
+          "name": "Paginação de vendas de produtores",
+          "startedAt": "2026-12-02T00:18:37.707Z",
+          "endedAt": "2026-12-02T00:48:56.003Z",
+          "closed": false,
+          "durationMinutes": 30,
+          "models": {
+            "claude-haiku-5-5": {
+              "input": 174,
+              "output": 61782,
+              "cacheRead": 14339262,
+              "cacheCreate5m": 0,
+              "cacheCreate1h": 259144,
+              "tokens": 61956,
+              "costUsd": 0.2261
+            }
+          },
+          "subagents": [
+            {
+              "type": "react-developer",
+              "model": "claude-haiku-5-5",
+              "runs": 2,
+              "files": 9,
+              "tokens": 47948,
+              "costUsd": 0.0758
+            },
+            {
+              "type": "test-engineer",
+              "model": "claude-haiku-5-5",
+              "runs": 1,
+              "files": 8,
+              "tokens": 102967,
+              "costUsd": 0.1895
+            },
+            {
+              "type": "dotnet-developer",
+              "model": "claude-haiku-5-5",
+              "runs": 1,
+              "files": 12,
+              "tokens": 75742,
+              "costUsd": 0.1302
+            },
+            {
+              "type": "harness-optimizer",
+              "model": "claude-opus-5-5",
+              "runs": 2,
+              "files": 5,
+              "tokens": 18070,
+              "costUsd": 0.9583
+            },
+            {
+              "type": "gateway-developer",
+              "model": "claude-opus-5-5",
+              "runs": 1,
+              "files": 2,
+              "tokens": 3990,
+              "costUsd": 0.2436
+            },
+            {
+              "type": "docs-writer",
+              "model": "claude-haiku-5-5",
+              "runs": 1,
+              "files": 2,
+              "tokens": 20439,
+              "costUsd": 0.0252
+            },
+            {
+              "type": "security-reviewer",
+              "model": "claude-opus-5-5",
+              "runs": 1,
+              "files": 0,
+              "tokens": 5305,
+              "costUsd": 0.3174
+            }
+          ]
+        }
+      ],
+      "lines": {
+        ".claude": {
+          "add": 48,
+          "del": 5,
+          "files": 7
+        },
+        "outros": {
+          "add": 225,
+          "del": 1,
+          "files": 4
+        },
+        "data": {
+          "add": 5,
+          "del": 0,
+          "files": 1
+        },
+        "docs": {
+          "add": 176,
+          "del": 6,
+          "files": 3
+        },
+        "src": {
+          "add": 598,
+          "del": 1,
+          "files": 12
+        },
+        "tsts": {
+          "add": 1619,
+          "del": 0,
+          "files": 9
+        },
+        "web": {
+          "add": 618,
+          "del": 5,
+          "files": 9
+        }
+      },
+      "totals": {
+        "sessions": 1,
         "durationMinutes": 30,
-        "models": {
-          "claude-haiku-5-5": {
-            "input": 174,
-            "output": 61782,
-            "cacheRead": 14339262,
-            "cacheCreate5m": 0,
-            "cacheCreate1h": 259144,
-            "tokens": 61956,
-            "costUsd": 0.2261
-          }
-        },
-        "subagents": [
-          {
-            "type": "react-developer",
-            "model": "claude-haiku-5-5",
-            "runs": 2,
-            "files": 9,
-            "tokens": 47948,
-            "costUsd": 0.0758
-          },
-          {
-            "type": "test-engineer",
-            "model": "claude-haiku-5-5",
-            "runs": 1,
-            "files": 8,
-            "tokens": 102967,
-            "costUsd": 0.1895
-          },
-          {
-            "type": "dotnet-developer",
-            "model": "claude-haiku-5-5",
-            "runs": 1,
-            "files": 12,
-            "tokens": 75742,
-            "costUsd": 0.1302
-          },
-          {
-            "type": "harness-optimizer",
-            "model": "claude-opus-5-5",
-            "runs": 2,
-            "files": 5,
-            "tokens": 18070,
-            "costUsd": 0.9583
-          },
-          {
-            "type": "gateway-developer",
-            "model": "claude-opus-5-5",
-            "runs": 1,
-            "files": 2,
-            "tokens": 3990,
-            "costUsd": 0.2436
-          },
-          {
-            "type": "docs-writer",
-            "model": "claude-haiku-5-5",
-            "runs": 1,
-            "files": 2,
-            "tokens": 20439,
-            "costUsd": 0.0252
-          },
-          {
-            "type": "security-reviewer",
-            "model": "claude-opus-5-5",
-            "runs": 1,
-            "files": 0,
-            "tokens": 5305,
-            "costUsd": 0.3174
-          }
-        ]
-      }
-    ],
-    "lines": {
-      ".claude": {
-        "add": 48,
-        "del": 5,
-        "files": 7
-      },
-      "outros": {
-        "add": 225,
-        "del": 1,
-        "files": 4
-      },
-      "data": {
-        "add": 5,
-        "del": 0,
-        "files": 1
-      },
-      "docs": {
-        "add": 176,
-        "del": 6,
-        "files": 3
-      },
-      "src": {
-        "add": 598,
-        "del": 1,
-        "files": 12
-      },
-      "tsts": {
-        "add": 1619,
-        "del": 0,
-        "files": 9
-      },
-      "web": {
-        "add": 618,
-        "del": 5,
-        "files": 9
+        "tokens": 336417,
+        "costUsd": 2.1662,
+        "pricesAsOf": "2026-11-03"
       }
     },
-    "totals": {
-      "sessions": 1,
-      "durationMinutes": 30,
-      "tokens": 336417,
-      "costUsd": 2.1662,
-      "pricesAsOf": "2026-11-03"
-    }
-  },
-  {
-    "pr": 39,
-    "url": "https://github.com/OtavioVB/ntix-backend/pull/39",
-    "branch": "feat/rq0001-detalhes-pedido-produtor",
-    "recordedAt": "2026-12-05T15:43:43.242Z",
-    "commit": "d9df5d2",
-    "sessions": [
-      {
-        "id": "66c7309e-d000-44be-85f3-f6ad6513c033",
-        "name": "Detalhes do pedido - Página produtor",
-        "startedAt": "2026-12-05T14:50:42.081Z",
-        "endedAt": "2026-12-05T15:43:42.419Z",
-        "closed": false,
+    {
+      "pr": 39,
+      "url": "https://github.com/OtavioVB/ntix-backend/pull/39",
+      "branch": "feat/rq0001-detalhes-pedido-produtor",
+      "recordedAt": "2026-12-05T15:43:43.242Z",
+      "commit": "d9df5d2",
+      "sessions": [
+        {
+          "id": "66c7309e-d000-44be-85f3-f6ad6513c033",
+          "name": "Detalhes do pedido - Página produtor",
+          "startedAt": "2026-12-05T14:50:42.081Z",
+          "endedAt": "2026-12-05T15:43:42.419Z",
+          "closed": false,
+          "durationMinutes": 53,
+          "models": {
+            "claude-haiku-5-5": {
+              "input": 246,
+              "output": 62540,
+              "cacheRead": 19803764,
+              "cacheCreate5m": 0,
+              "cacheCreate1h": 275294,
+              "tokens": 62786,
+              "costUsd": 0.2844
+            }
+          },
+          "subagents": [
+            {
+              "type": "architect",
+              "model": "claude-haiku-5-5",
+              "runs": 1,
+              "files": 0,
+              "tokens": 11428,
+              "costUsd": 0.0141
+            },
+            {
+              "type": "gateway-developer",
+              "model": "claude-haiku-5-5",
+              "runs": 1,
+              "files": 2,
+              "tokens": 24000,
+              "costUsd": 0.0294
+            },
+            {
+              "type": "docs-writer",
+              "model": "claude-haiku-5-5",
+              "runs": 1,
+              "files": 3,
+              "tokens": 21360,
+              "costUsd": 0.0279
+            },
+            {
+              "type": "harness-optimizer",
+              "model": "claude-haiku-5-5",
+              "runs": 1,
+              "files": 0,
+              "tokens": 52256,
+              "costUsd": 0.0638
+            },
+            {
+              "type": "react-developer",
+              "model": "claude-haiku-5-5",
+              "runs": 1,
+              "files": 8,
+              "tokens": 55228,
+              "costUsd": 0.0923
+            },
+            {
+              "type": "test-engineer",
+              "model": "claude-haiku-5-5",
+              "runs": 1,
+              "files": 0,
+              "tokens": 111528,
+              "costUsd": 0.2484
+            },
+            {
+              "type": "security-reviewer",
+              "model": "claude-haiku-5-5",
+              "runs": 1,
+              "files": 0,
+              "tokens": 11028,
+              "costUsd": 0.0108
+            },
+            {
+              "type": "dotnet-developer",
+              "model": "claude-haiku-5-5",
+              "runs": 1,
+              "files": 21,
+              "tokens": 90953,
+              "costUsd": 0.1532
+            },
+            {
+              "type": "pipeline-creator",
+              "model": "claude-haiku-5-5",
+              "runs": 1,
+              "files": 2,
+              "tokens": 15943,
+              "costUsd": 0.0167
+            }
+          ]
+        },
+        {
+          "id": "f56fc541-5708-46fa-b555-53b261ab69b1",
+          "name": "Conversa paralela",
+          "startedAt": "2026-12-05T15:15:37.747Z",
+          "endedAt": null,
+          "closed": false,
+          "durationMinutes": 0,
+          "models": {},
+          "subagents": []
+        },
+        {
+          "id": "d012b5e7-1b12-4ace-b439-31a9d0cf9819",
+          "name": "Codegraph para otimização de tokens",
+          "startedAt": "2026-12-05T15:28:51.861Z",
+          "endedAt": null,
+          "closed": false,
+          "durationMinutes": 0,
+          "models": {},
+          "subagents": []
+        }
+      ],
+      "lines": {
+        ".claude": {
+          "add": 115,
+          "del": 7,
+          "files": 8
+        },
+        "outros": {
+          "add": 103,
+          "del": 3,
+          "files": 4
+        },
+        "docs": {
+          "add": 370,
+          "del": 7,
+          "files": 6
+        },
+        "src": {
+          "add": 862,
+          "del": 0,
+          "files": 21
+        },
+        "tsts": {
+          "add": 1317,
+          "del": 1,
+          "files": 9
+        },
+        "web": {
+          "add": 679,
+          "del": 7,
+          "files": 11
+        }
+      },
+      "totals": {
+        "sessions": 3,
         "durationMinutes": 53,
-        "models": {
-          "claude-haiku-5-5": {
-            "input": 246,
-            "output": 62540,
-            "cacheRead": 19803764,
-            "cacheCreate5m": 0,
-            "cacheCreate1h": 275294,
-            "tokens": 62786,
-            "costUsd": 0.2844
-          }
-        },
-        "subagents": [
-          {
-            "type": "architect",
-            "model": "claude-haiku-5-5",
-            "runs": 1,
-            "files": 0,
-            "tokens": 11428,
-            "costUsd": 0.0141
-          },
-          {
-            "type": "gateway-developer",
-            "model": "claude-haiku-5-5",
-            "runs": 1,
-            "files": 2,
-            "tokens": 24000,
-            "costUsd": 0.0294
-          },
-          {
-            "type": "docs-writer",
-            "model": "claude-haiku-5-5",
-            "runs": 1,
-            "files": 3,
-            "tokens": 21360,
-            "costUsd": 0.0279
-          },
-          {
-            "type": "harness-optimizer",
-            "model": "claude-haiku-5-5",
-            "runs": 1,
-            "files": 0,
-            "tokens": 52256,
-            "costUsd": 0.0638
-          },
-          {
-            "type": "react-developer",
-            "model": "claude-haiku-5-5",
-            "runs": 1,
-            "files": 8,
-            "tokens": 55228,
-            "costUsd": 0.0923
-          },
-          {
-            "type": "test-engineer",
-            "model": "claude-haiku-5-5",
-            "runs": 1,
-            "files": 0,
-            "tokens": 111528,
-            "costUsd": 0.2484
-          },
-          {
-            "type": "security-reviewer",
-            "model": "claude-haiku-5-5",
-            "runs": 1,
-            "files": 0,
-            "tokens": 11028,
-            "costUsd": 0.0108
-          },
-          {
-            "type": "dotnet-developer",
-            "model": "claude-haiku-5-5",
-            "runs": 1,
-            "files": 21,
-            "tokens": 90953,
-            "costUsd": 0.1532
-          },
-          {
-            "type": "pipeline-creator",
-            "model": "claude-haiku-5-5",
-            "runs": 1,
-            "files": 2,
-            "tokens": 15943,
-            "costUsd": 0.0167
-          }
-        ]
-      },
-      {
-        "id": "f56fc541-5708-46fa-b555-53b261ab69b1",
-        "name": "Conversa paralela",
-        "startedAt": "2026-12-05T15:15:37.747Z",
-        "endedAt": null,
-        "closed": false,
-        "durationMinutes": 0,
-        "models": {},
-        "subagents": []
-      },
-      {
-        "id": "d012b5e7-1b12-4ace-b439-31a9d0cf9819",
-        "name": "Codegraph para otimização de tokens",
-        "startedAt": "2026-12-05T15:28:51.861Z",
-        "endedAt": null,
-        "closed": false,
-        "durationMinutes": 0,
-        "models": {},
-        "subagents": []
-      }
-    ],
-    "lines": {
-      ".claude": {
-        "add": 115,
-        "del": 7,
-        "files": 8
-      },
-      "outros": {
-        "add": 103,
-        "del": 3,
-        "files": 4
-      },
-      "docs": {
-        "add": 370,
-        "del": 7,
-        "files": 6
-      },
-      "src": {
-        "add": 862,
-        "del": 0,
-        "files": 21
-      },
-      "tsts": {
-        "add": 1317,
-        "del": 1,
-        "files": 9
-      },
-      "web": {
-        "add": 679,
-        "del": 7,
-        "files": 11
+        "tokens": 456510,
+        "costUsd": 0.9409,
+        "pricesAsOf": "2026-11-03"
       }
     },
-    "totals": {
-      "sessions": 3,
-      "durationMinutes": 53,
-      "tokens": 456510,
-      "costUsd": 0.9409,
-      "pricesAsOf": "2026-11-03"
-    }
-  },
-  {
-    "pr": 40,
-    "url": "https://github.com/OtavioVB/ntix-backend/pull/40",
-    "branch": "fix/rq0001-gateway-map-regex",
-    "recordedAt": "2026-12-05T16:27:27.735Z",
-    "commit": "a306a72",
-    "sessions": [
-      {
-        "id": "66c7309e-d000-44be-85f3-f6ad6513c033",
-        "name": "Detalhes do pedido - Página produtor",
-        "startedAt": "2026-12-05T14:50:42.081Z",
-        "endedAt": "2026-12-05T16:27:26.924Z",
-        "closed": true,
+    {
+      "pr": 40,
+      "url": "https://github.com/OtavioVB/ntix-backend/pull/40",
+      "branch": "fix/rq0001-gateway-map-regex",
+      "recordedAt": "2026-12-05T16:27:27.735Z",
+      "commit": "a306a72",
+      "sessions": [
+        {
+          "id": "66c7309e-d000-44be-85f3-f6ad6513c033",
+          "name": "Detalhes do pedido - Página produtor",
+          "startedAt": "2026-12-05T14:50:42.081Z",
+          "endedAt": "2026-12-05T16:27:26.924Z",
+          "closed": true,
+          "durationMinutes": 97,
+          "models": {
+            "claude-haiku-5-5": {
+              "input": 356,
+              "output": 87582,
+              "cacheRead": 36103362,
+              "cacheCreate5m": 0,
+              "cacheCreate1h": 351906,
+              "tokens": 87938,
+              "costUsd": 0.4752
+            }
+          },
+          "subagents": [
+            {
+              "type": "architect",
+              "model": "claude-haiku-5-5",
+              "runs": 1,
+              "files": 0,
+              "tokens": 11428,
+              "costUsd": 0.0141
+            },
+            {
+              "type": "gateway-developer",
+              "model": "claude-haiku-5-5",
+              "runs": 1,
+              "files": 2,
+              "tokens": 24000,
+              "costUsd": 0.0294
+            },
+            {
+              "type": "docs-writer",
+              "model": "claude-haiku-5-5",
+              "runs": 1,
+              "files": 3,
+              "tokens": 21360,
+              "costUsd": 0.0279
+            },
+            {
+              "type": "harness-optimizer",
+              "model": "claude-haiku-5-5",
+              "runs": 1,
+              "files": 0,
+              "tokens": 52256,
+              "costUsd": 0.0638
+            },
+            {
+              "type": "react-developer",
+              "model": "claude-haiku-5-5",
+              "runs": 1,
+              "files": 8,
+              "tokens": 58019,
+              "costUsd": 0.1143
+            },
+            {
+              "type": "test-engineer",
+              "model": "claude-haiku-5-5",
+              "runs": 1,
+              "files": 0,
+              "tokens": 126606,
+              "costUsd": 0.3554
+            },
+            {
+              "type": "security-reviewer",
+              "model": "claude-haiku-5-5",
+              "runs": 1,
+              "files": 0,
+              "tokens": 11028,
+              "costUsd": 0.0108
+            },
+            {
+              "type": "dotnet-developer",
+              "model": "claude-haiku-5-5",
+              "runs": 1,
+              "files": 24,
+              "tokens": 112479,
+              "costUsd": 0.2233
+            },
+            {
+              "type": "pipeline-creator",
+              "model": "claude-haiku-5-5",
+              "runs": 1,
+              "files": 2,
+              "tokens": 18468,
+              "costUsd": 0.0269
+            }
+          ]
+        }
+      ],
+      "lines": {
+        "docs": {
+          "add": 4,
+          "del": 10,
+          "files": 1
+        },
+        "outros": {
+          "add": 1,
+          "del": 1,
+          "files": 1
+        }
+      },
+      "totals": {
+        "sessions": 1,
         "durationMinutes": 97,
-        "models": {
-          "claude-haiku-5-5": {
-            "input": 356,
-            "output": 87582,
-            "cacheRead": 36103362,
-            "cacheCreate5m": 0,
-            "cacheCreate1h": 351906,
-            "tokens": 87938,
-            "costUsd": 0.4752
-          }
-        },
-        "subagents": [
-          {
-            "type": "architect",
-            "model": "claude-haiku-5-5",
-            "runs": 1,
-            "files": 0,
-            "tokens": 11428,
-            "costUsd": 0.0141
-          },
-          {
-            "type": "gateway-developer",
-            "model": "claude-haiku-5-5",
-            "runs": 1,
-            "files": 2,
-            "tokens": 24000,
-            "costUsd": 0.0294
-          },
-          {
-            "type": "docs-writer",
-            "model": "claude-haiku-5-5",
-            "runs": 1,
-            "files": 3,
-            "tokens": 21360,
-            "costUsd": 0.0279
-          },
-          {
-            "type": "harness-optimizer",
-            "model": "claude-haiku-5-5",
-            "runs": 1,
-            "files": 0,
-            "tokens": 52256,
-            "costUsd": 0.0638
-          },
-          {
-            "type": "react-developer",
-            "model": "claude-haiku-5-5",
-            "runs": 1,
-            "files": 8,
-            "tokens": 58019,
-            "costUsd": 0.1143
-          },
-          {
-            "type": "test-engineer",
-            "model": "claude-haiku-5-5",
-            "runs": 1,
-            "files": 0,
-            "tokens": 126606,
-            "costUsd": 0.3554
-          },
-          {
-            "type": "security-reviewer",
-            "model": "claude-haiku-5-5",
-            "runs": 1,
-            "files": 0,
-            "tokens": 11028,
-            "costUsd": 0.0108
-          },
-          {
-            "type": "dotnet-developer",
-            "model": "claude-haiku-5-5",
-            "runs": 1,
-            "files": 24,
-            "tokens": 112479,
-            "costUsd": 0.2233
-          },
-          {
-            "type": "pipeline-creator",
-            "model": "claude-haiku-5-5",
-            "runs": 1,
-            "files": 2,
-            "tokens": 18468,
-            "costUsd": 0.0269
-          }
-        ]
-      }
-    ],
-    "lines": {
-      "docs": {
-        "add": 4,
-        "del": 10,
-        "files": 1
-      },
-      "outros": {
-        "add": 1,
-        "del": 1,
-        "files": 1
+        "tokens": 523582,
+        "costUsd": 1.341,
+        "pricesAsOf": "2026-11-03"
       }
     },
-    "totals": {
-      "sessions": 1,
-      "durationMinutes": 97,
-      "tokens": 523582,
-      "costUsd": 1.341,
-      "pricesAsOf": "2026-11-03"
-    }
-  },
-  {
-    "pr": 41,
-    "url": "https://github.com/OtavioVB/ntix-backend/pull/41",
-    "branch": "feat/rq0002-refinamento-detalhe-pedido",
-    "recordedAt": "2026-12-05T17:01:01.241Z",
-    "commit": "b0c21ac",
-    "sessions": [
-      {
-        "id": "66c7309e-d000-44be-85f3-f6ad6513c033",
-        "name": "Detalhes do pedido - Página produtor",
-        "startedAt": "2026-12-05T14:50:42.081Z",
-        "endedAt": "2026-12-05T17:01:00.328Z",
-        "closed": true,
+    {
+      "pr": 41,
+      "url": "https://github.com/OtavioVB/ntix-backend/pull/41",
+      "branch": "feat/rq0002-refinamento-detalhe-pedido",
+      "recordedAt": "2026-12-05T17:01:01.241Z",
+      "commit": "b0c21ac",
+      "sessions": [
+        {
+          "id": "66c7309e-d000-44be-85f3-f6ad6513c033",
+          "name": "Detalhes do pedido - Página produtor",
+          "startedAt": "2026-12-05T14:50:42.081Z",
+          "endedAt": "2026-12-05T17:01:00.328Z",
+          "closed": true,
+          "durationMinutes": 130,
+          "models": {
+            "claude-haiku-5-5": {
+              "input": 480,
+              "output": 122501,
+              "cacheRead": 44141621,
+              "cacheCreate5m": 0,
+              "cacheCreate1h": 557213,
+              "tokens": 122981,
+              "costUsd": 0.6142
+            }
+          },
+          "subagents": [
+            {
+              "type": "architect",
+              "model": "claude-haiku-5-5",
+              "runs": 2,
+              "files": 0,
+              "tokens": 25001,
+              "costUsd": 0.0276
+            },
+            {
+              "type": "gateway-developer",
+              "model": "claude-haiku-5-5",
+              "runs": 1,
+              "files": 2,
+              "tokens": 24000,
+              "costUsd": 0.0294
+            },
+            {
+              "type": "docs-writer",
+              "model": "claude-haiku-5-5",
+              "runs": 2,
+              "files": 3,
+              "tokens": 45674,
+              "costUsd": 0.0572
+            },
+            {
+              "type": "harness-optimizer",
+              "model": "claude-haiku-5-5",
+              "runs": 3,
+              "files": 10,
+              "tokens": 133218,
+              "costUsd": 0.1842
+            },
+            {
+              "type": "react-developer",
+              "model": "claude-haiku-5-5",
+              "runs": 2,
+              "files": 8,
+              "tokens": 108245,
+              "costUsd": 0.1705
+            },
+            {
+              "type": "test-engineer",
+              "model": "claude-haiku-5-5",
+              "runs": 2,
+              "files": 0,
+              "tokens": 178989,
+              "costUsd": 0.4387
+            },
+            {
+              "type": "security-reviewer",
+              "model": "claude-haiku-5-5",
+              "runs": 1,
+              "files": 0,
+              "tokens": 11028,
+              "costUsd": 0.0108
+            },
+            {
+              "type": "dotnet-developer",
+              "model": "claude-haiku-5-5",
+              "runs": 2,
+              "files": 24,
+              "tokens": 148072,
+              "costUsd": 0.272
+            },
+            {
+              "type": "pipeline-creator",
+              "model": "claude-haiku-5-5",
+              "runs": 1,
+              "files": 2,
+              "tokens": 18468,
+              "costUsd": 0.0269
+            }
+          ]
+        }
+      ],
+      "lines": {
+        "docs": {
+          "add": 103,
+          "del": 30,
+          "files": 2
+        },
+        "src": {
+          "add": 267,
+          "del": 17,
+          "files": 11
+        },
+        "tsts": {
+          "add": 657,
+          "del": 19,
+          "files": 8
+        },
+        "web": {
+          "add": 445,
+          "del": 127,
+          "files": 10
+        },
+        ".claude": {
+          "add": 0,
+          "del": 0,
+          "files": 1
+        }
+      },
+      "totals": {
+        "sessions": 1,
         "durationMinutes": 130,
-        "models": {
-          "claude-haiku-5-5": {
-            "input": 480,
-            "output": 122501,
-            "cacheRead": 44141621,
-            "cacheCreate5m": 0,
-            "cacheCreate1h": 557213,
-            "tokens": 122981,
-            "costUsd": 0.6142
-          }
-        },
-        "subagents": [
-          {
-            "type": "architect",
-            "model": "claude-haiku-5-5",
-            "runs": 2,
-            "files": 0,
-            "tokens": 25001,
-            "costUsd": 0.0276
-          },
-          {
-            "type": "gateway-developer",
-            "model": "claude-haiku-5-5",
-            "runs": 1,
-            "files": 2,
-            "tokens": 24000,
-            "costUsd": 0.0294
-          },
-          {
-            "type": "docs-writer",
-            "model": "claude-haiku-5-5",
-            "runs": 2,
-            "files": 3,
-            "tokens": 45674,
-            "costUsd": 0.0572
-          },
-          {
-            "type": "harness-optimizer",
-            "model": "claude-haiku-5-5",
-            "runs": 3,
-            "files": 10,
-            "tokens": 133218,
-            "costUsd": 0.1842
-          },
-          {
-            "type": "react-developer",
-            "model": "claude-haiku-5-5",
-            "runs": 2,
-            "files": 8,
-            "tokens": 108245,
-            "costUsd": 0.1705
-          },
-          {
-            "type": "test-engineer",
-            "model": "claude-haiku-5-5",
-            "runs": 2,
-            "files": 0,
-            "tokens": 178989,
-            "costUsd": 0.4387
-          },
-          {
-            "type": "security-reviewer",
-            "model": "claude-haiku-5-5",
-            "runs": 1,
-            "files": 0,
-            "tokens": 11028,
-            "costUsd": 0.0108
-          },
-          {
-            "type": "dotnet-developer",
-            "model": "claude-haiku-5-5",
-            "runs": 2,
-            "files": 24,
-            "tokens": 148072,
-            "costUsd": 0.272
-          },
-          {
-            "type": "pipeline-creator",
-            "model": "claude-haiku-5-5",
-            "runs": 1,
-            "files": 2,
-            "tokens": 18468,
-            "costUsd": 0.0269
-          }
-        ]
-      }
-    ],
-    "lines": {
-      "docs": {
-        "add": 103,
-        "del": 30,
-        "files": 2
-      },
-      "src": {
-        "add": 267,
-        "del": 17,
-        "files": 11
-      },
-      "tsts": {
-        "add": 657,
-        "del": 19,
-        "files": 8
-      },
-      "web": {
-        "add": 445,
-        "del": 127,
-        "files": 10
-      },
-      ".claude": {
-        "add": 0,
-        "del": 0,
-        "files": 1
+        "tokens": 815676,
+        "costUsd": 1.8315,
+        "pricesAsOf": "2026-11-03"
       }
     },
-    "totals": {
-      "sessions": 1,
-      "durationMinutes": 130,
-      "tokens": 815676,
-      "costUsd": 1.8315,
-      "pricesAsOf": "2026-11-03"
-    }
-  },
-  {
-    "pr": 41,
-    "url": "https://github.com/OtavioVB/ntix-backend/pull/41",
-    "branch": "feat/rq0002-refinamento-detalhe-pedido",
-    "recordedAt": "2026-12-05T17:01:53.536Z",
-    "commit": "9c80c28",
-    "sessions": [
-      {
-        "id": "66c7309e-d000-44be-85f3-f6ad6513c033",
-        "name": "Detalhes do pedido - Página produtor",
-        "startedAt": "2026-12-05T14:50:42.081Z",
-        "endedAt": "2026-12-05T17:01:52.594Z",
-        "closed": true,
+    {
+      "pr": 41,
+      "url": "https://github.com/OtavioVB/ntix-backend/pull/41",
+      "branch": "feat/rq0002-refinamento-detalhe-pedido",
+      "recordedAt": "2026-12-05T17:01:53.536Z",
+      "commit": "9c80c28",
+      "sessions": [
+        {
+          "id": "66c7309e-d000-44be-85f3-f6ad6513c033",
+          "name": "Detalhes do pedido - Página produtor",
+          "startedAt": "2026-12-05T14:50:42.081Z",
+          "endedAt": "2026-12-05T17:01:52.594Z",
+          "closed": true,
+          "durationMinutes": 131,
+          "models": {
+            "claude-haiku-5-5": {
+              "input": 492,
+              "output": 124978,
+              "cacheRead": 45409655,
+              "cacheCreate5m": 0,
+              "cacheCreate1h": 560312,
+              "tokens": 125470,
+              "costUsd": 0.6287
+            }
+          },
+          "subagents": [
+            {
+              "type": "architect",
+              "model": "claude-haiku-5-5",
+              "runs": 2,
+              "files": 0,
+              "tokens": 25001,
+              "costUsd": 0.0276
+            },
+            {
+              "type": "gateway-developer",
+              "model": "claude-haiku-5-5",
+              "runs": 1,
+              "files": 2,
+              "tokens": 24000,
+              "costUsd": 0.0294
+            },
+            {
+              "type": "docs-writer",
+              "model": "claude-haiku-5-5",
+              "runs": 2,
+              "files": 3,
+              "tokens": 45674,
+              "costUsd": 0.0572
+            },
+            {
+              "type": "harness-optimizer",
+              "model": "claude-haiku-5-5",
+              "runs": 3,
+              "files": 10,
+              "tokens": 133218,
+              "costUsd": 0.1842
+            },
+            {
+              "type": "react-developer",
+              "model": "claude-haiku-5-5",
+              "runs": 2,
+              "files": 8,
+              "tokens": 108245,
+              "costUsd": 0.1705
+            },
+            {
+              "type": "test-engineer",
+              "model": "claude-haiku-5-5",
+              "runs": 2,
+              "files": 0,
+              "tokens": 178989,
+              "costUsd": 0.4387
+            },
+            {
+              "type": "security-reviewer",
+              "model": "claude-haiku-5-5",
+              "runs": 1,
+              "files": 0,
+              "tokens": 11028,
+              "costUsd": 0.0108
+            },
+            {
+              "type": "dotnet-developer",
+              "model": "claude-haiku-5-5",
+              "runs": 2,
+              "files": 24,
+              "tokens": 148072,
+              "costUsd": 0.272
+            },
+            {
+              "type": "pipeline-creator",
+              "model": "claude-haiku-5-5",
+              "runs": 1,
+              "files": 2,
+              "tokens": 18468,
+              "costUsd": 0.0269
+            }
+          ]
+        }
+      ],
+      "lines": {
+        ".claude": {
+          "add": 136,
+          "del": 0,
+          "files": 2
+        },
+        "docs": {
+          "add": 103,
+          "del": 30,
+          "files": 2
+        },
+        "src": {
+          "add": 267,
+          "del": 17,
+          "files": 11
+        },
+        "tsts": {
+          "add": 657,
+          "del": 19,
+          "files": 8
+        },
+        "web": {
+          "add": 445,
+          "del": 127,
+          "files": 10
+        }
+      },
+      "totals": {
+        "sessions": 1,
         "durationMinutes": 131,
-        "models": {
-          "claude-haiku-5-5": {
-            "input": 492,
-            "output": 124978,
-            "cacheRead": 45409655,
-            "cacheCreate5m": 0,
-            "cacheCreate1h": 560312,
-            "tokens": 125470,
-            "costUsd": 0.6287
-          }
-        },
-        "subagents": [
-          {
-            "type": "architect",
-            "model": "claude-haiku-5-5",
-            "runs": 2,
-            "files": 0,
-            "tokens": 25001,
-            "costUsd": 0.0276
-          },
-          {
-            "type": "gateway-developer",
-            "model": "claude-haiku-5-5",
-            "runs": 1,
-            "files": 2,
-            "tokens": 24000,
-            "costUsd": 0.0294
-          },
-          {
-            "type": "docs-writer",
-            "model": "claude-haiku-5-5",
-            "runs": 2,
-            "files": 3,
-            "tokens": 45674,
-            "costUsd": 0.0572
-          },
-          {
-            "type": "harness-optimizer",
-            "model": "claude-haiku-5-5",
-            "runs": 3,
-            "files": 10,
-            "tokens": 133218,
-            "costUsd": 0.1842
-          },
-          {
-            "type": "react-developer",
-            "model": "claude-haiku-5-5",
-            "runs": 2,
-            "files": 8,
-            "tokens": 108245,
-            "costUsd": 0.1705
-          },
-          {
-            "type": "test-engineer",
-            "model": "claude-haiku-5-5",
-            "runs": 2,
-            "files": 0,
-            "tokens": 178989,
-            "costUsd": 0.4387
-          },
-          {
-            "type": "security-reviewer",
-            "model": "claude-haiku-5-5",
-            "runs": 1,
-            "files": 0,
-            "tokens": 11028,
-            "costUsd": 0.0108
-          },
-          {
-            "type": "dotnet-developer",
-            "model": "claude-haiku-5-5",
-            "runs": 2,
-            "files": 24,
-            "tokens": 148072,
-            "costUsd": 0.272
-          },
-          {
-            "type": "pipeline-creator",
-            "model": "claude-haiku-5-5",
-            "runs": 1,
-            "files": 2,
-            "tokens": 18468,
-            "costUsd": 0.0269
-          }
-        ]
-      }
-    ],
-    "lines": {
-      ".claude": {
-        "add": 136,
-        "del": 0,
-        "files": 2
-      },
-      "docs": {
-        "add": 103,
-        "del": 30,
-        "files": 2
-      },
-      "src": {
-        "add": 267,
-        "del": 17,
-        "files": 11
-      },
-      "tsts": {
-        "add": 657,
-        "del": 19,
-        "files": 8
-      },
-      "web": {
-        "add": 445,
-        "del": 127,
-        "files": 10
+        "tokens": 818165,
+        "costUsd": 1.846,
+        "pricesAsOf": "2026-11-03"
       }
     },
-    "totals": {
-      "sessions": 1,
-      "durationMinutes": 131,
-      "tokens": 818165,
-      "costUsd": 1.846,
-      "pricesAsOf": "2026-11-03"
-    }
-  },
-  {
-    "pr": 43,
-    "url": "https://github.com/OtavioVB/ntix-backend/pull/43",
-    "branch": "feat/rq0002-contrato-v4-detalhe-pedido",
-    "recordedAt": "2026-12-05T19:10:11.580Z",
-    "commit": "911d672",
-    "sessions": [
-      {
-        "id": "66c7309e-d000-44be-85f3-f6ad6513c033",
-        "name": "Detalhes do pedido - Página produtor",
-        "startedAt": "2026-12-05T14:50:42.081Z",
-        "endedAt": "2026-12-05T19:10:10.610Z",
-        "closed": true,
+    {
+      "pr": 43,
+      "url": "https://github.com/OtavioVB/ntix-backend/pull/43",
+      "branch": "feat/rq0002-contrato-v4-detalhe-pedido",
+      "recordedAt": "2026-12-05T19:10:11.580Z",
+      "commit": "911d672",
+      "sessions": [
+        {
+          "id": "66c7309e-d000-44be-85f3-f6ad6513c033",
+          "name": "Detalhes do pedido - Página produtor",
+          "startedAt": "2026-12-05T14:50:42.081Z",
+          "endedAt": "2026-12-05T19:10:10.610Z",
+          "closed": true,
+          "durationMinutes": 259,
+          "models": {
+            "claude-haiku-5-5": {
+              "input": 872,
+              "output": 223727,
+              "cacheRead": 86485722,
+              "cacheCreate5m": 0,
+              "cacheCreate1h": 823771,
+              "tokens": 224599,
+              "costUsd": 1.1416
+            },
+            "claude-opus-5-5": {
+              "input": 222,
+              "output": 50732,
+              "cacheRead": 21939411,
+              "cacheCreate5m": 0,
+              "cacheCreate1h": 283207,
+              "tokens": 50954,
+              "costUsd": 7.6691
+            }
+          },
+          "subagents": [
+            {
+              "type": "architect",
+              "model": "claude-haiku-5-5",
+              "runs": 4,
+              "files": 0,
+              "tokens": 71793,
+              "costUsd": 0.0764
+            },
+            {
+              "type": "gateway-developer",
+              "model": "claude-haiku-5-5",
+              "runs": 1,
+              "files": 2,
+              "tokens": 24000,
+              "costUsd": 0.0294
+            },
+            {
+              "type": "docs-writer",
+              "model": "claude-haiku-5-5",
+              "runs": 3,
+              "files": 3,
+              "tokens": 69143,
+              "costUsd": 0.079
+            },
+            {
+              "type": "harness-optimizer",
+              "model": "claude-haiku-5-5",
+              "runs": 4,
+              "files": 15,
+              "tokens": 174319,
+              "costUsd": 0.2293
+            },
+            {
+              "type": "react-developer",
+              "model": "claude-haiku-5-5",
+              "runs": 4,
+              "files": 14,
+              "tokens": 251111,
+              "costUsd": 0.3951
+            },
+            {
+              "type": "test-engineer",
+              "model": "claude-haiku-5-5",
+              "runs": 4,
+              "files": 10,
+              "tokens": 299640,
+              "costUsd": 0.6211
+            },
+            {
+              "type": "security-reviewer",
+              "model": "claude-haiku-5-5",
+              "runs": 1,
+              "files": 0,
+              "tokens": 11028,
+              "costUsd": 0.0108
+            },
+            {
+              "type": "dotnet-developer",
+              "model": "claude-haiku-5-5",
+              "runs": 4,
+              "files": 29,
+              "tokens": 257469,
+              "costUsd": 0.4395
+            },
+            {
+              "type": "pipeline-creator",
+              "model": "claude-haiku-5-5",
+              "runs": 1,
+              "files": 2,
+              "tokens": 18468,
+              "costUsd": 0.0269
+            }
+          ]
+        }
+      ],
+      "lines": {
+        ".claude": {
+          "add": 6004,
+          "del": 1,
+          "files": 29
+        },
+        "docs": {
+          "add": 165,
+          "del": 76,
+          "files": 3
+        },
+        "src": {
+          "add": 680,
+          "del": 147,
+          "files": 21
+        },
+        "tsts": {
+          "add": 1617,
+          "del": 162,
+          "files": 12
+        },
+        "web": {
+          "add": 1312,
+          "del": 200,
+          "files": 13
+        }
+      },
+      "totals": {
+        "sessions": 1,
         "durationMinutes": 259,
-        "models": {
-          "claude-haiku-5-5": {
-            "input": 872,
-            "output": 223727,
-            "cacheRead": 86485722,
-            "cacheCreate5m": 0,
-            "cacheCreate1h": 823771,
-            "tokens": 224599,
-            "costUsd": 1.1416
-          },
-          "claude-opus-5-5": {
-            "input": 222,
-            "output": 50732,
-            "cacheRead": 21939411,
-            "cacheCreate5m": 0,
-            "cacheCreate1h": 283207,
-            "tokens": 50954,
-            "costUsd": 7.6691
-          }
-        },
-        "subagents": [
-          {
-            "type": "architect",
-            "model": "claude-haiku-5-5",
-            "runs": 4,
-            "files": 0,
-            "tokens": 71793,
-            "costUsd": 0.0764
-          },
-          {
-            "type": "gateway-developer",
-            "model": "claude-haiku-5-5",
-            "runs": 1,
-            "files": 2,
-            "tokens": 24000,
-            "costUsd": 0.0294
-          },
-          {
-            "type": "docs-writer",
-            "model": "claude-haiku-5-5",
-            "runs": 3,
-            "files": 3,
-            "tokens": 69143,
-            "costUsd": 0.079
-          },
-          {
-            "type": "harness-optimizer",
-            "model": "claude-haiku-5-5",
-            "runs": 4,
-            "files": 15,
-            "tokens": 174319,
-            "costUsd": 0.2293
-          },
-          {
-            "type": "react-developer",
-            "model": "claude-haiku-5-5",
-            "runs": 4,
-            "files": 14,
-            "tokens": 251111,
-            "costUsd": 0.3951
-          },
-          {
-            "type": "test-engineer",
-            "model": "claude-haiku-5-5",
-            "runs": 4,
-            "files": 10,
-            "tokens": 299640,
-            "costUsd": 0.6211
-          },
-          {
-            "type": "security-reviewer",
-            "model": "claude-haiku-5-5",
-            "runs": 1,
-            "files": 0,
-            "tokens": 11028,
-            "costUsd": 0.0108
-          },
-          {
-            "type": "dotnet-developer",
-            "model": "claude-haiku-5-5",
-            "runs": 4,
-            "files": 29,
-            "tokens": 257469,
-            "costUsd": 0.4395
-          },
-          {
-            "type": "pipeline-creator",
-            "model": "claude-haiku-5-5",
-            "runs": 1,
-            "files": 2,
-            "tokens": 18468,
-            "costUsd": 0.0269
-          }
-        ]
-      }
-    ],
-    "lines": {
-      ".claude": {
-        "add": 6004,
-        "del": 1,
-        "files": 29
-      },
-      "docs": {
-        "add": 165,
-        "del": 76,
-        "files": 3
-      },
-      "src": {
-        "add": 680,
-        "del": 147,
-        "files": 21
-      },
-      "tsts": {
-        "add": 1617,
-        "del": 162,
-        "files": 12
-      },
-      "web": {
-        "add": 1312,
-        "del": 200,
-        "files": 13
+        "tokens": 1452524,
+        "costUsd": 10.718,
+        "pricesAsOf": "2026-11-03"
       }
     },
-    "totals": {
-      "sessions": 1,
-      "durationMinutes": 259,
-      "tokens": 1452524,
-      "costUsd": 10.718,
-      "pricesAsOf": "2026-11-03"
-    }
-  },
-  {
-    "pr": 45,
-    "url": "https://github.com/OtavioVB/ntix-backend/pull/45",
-    "branch": "docs/personas-e-jornadas",
-    "recordedAt": "2026-12-20T14:36:07.284Z",
-    "commit": "d841ab1",
-    "sessions": [
-      {
-        "id": "8b2fc2d4-4716-4ec9-b8ae-d77acb5757fd",
-        "name": "Documentação de jornadas e personas",
-        "startedAt": "2026-12-20T14:24:43.945Z",
-        "endedAt": "2026-12-20T14:36:06.484Z",
-        "closed": false,
+    {
+      "pr": 45,
+      "url": "https://github.com/OtavioVB/ntix-backend/pull/45",
+      "branch": "docs/personas-e-jornadas",
+      "recordedAt": "2026-12-20T14:36:07.284Z",
+      "commit": "d841ab1",
+      "sessions": [
+        {
+          "id": "8b2fc2d4-4716-4ec9-b8ae-d77acb5757fd",
+          "name": "Documentação de jornadas e personas",
+          "startedAt": "2026-12-20T14:24:43.945Z",
+          "endedAt": "2026-12-20T14:36:06.484Z",
+          "closed": false,
+          "durationMinutes": 11,
+          "models": {
+            "claude-opus-5-5": {
+              "input": 64,
+              "output": 22664,
+              "cacheRead": 3877567,
+              "cacheCreate5m": 0,
+              "cacheCreate1h": 183190,
+              "tokens": 22728,
+              "costUsd": 2.6946
+            }
+          },
+          "subagents": [
+            {
+              "type": "harness-optimizer",
+              "model": "claude-haiku-5-5",
+              "runs": 1,
+              "files": 0,
+              "tokens": 13515,
+              "costUsd": 0.0183
+            },
+            {
+              "type": "docs-writer",
+              "model": "claude-haiku-5-5",
+              "runs": 1,
+              "files": 14,
+              "tokens": 62543,
+              "costUsd": 0.0932
+            }
+          ]
+        }
+      ],
+      "lines": {
+        ".claude": {
+          "add": 15,
+          "del": 7,
+          "files": 6
+        },
+        "outros": {
+          "add": 10,
+          "del": 10,
+          "files": 10
+        },
+        "docs": {
+          "add": 1357,
+          "del": 157,
+          "files": 16
+        }
+      },
+      "totals": {
+        "sessions": 1,
         "durationMinutes": 11,
-        "models": {
-          "claude-opus-5-5": {
-            "input": 64,
-            "output": 22664,
-            "cacheRead": 3877567,
-            "cacheCreate5m": 0,
-            "cacheCreate1h": 183190,
-            "tokens": 22728,
-            "costUsd": 2.6946
-          }
-        },
-        "subagents": [
-          {
-            "type": "harness-optimizer",
-            "model": "claude-haiku-5-5",
-            "runs": 1,
-            "files": 0,
-            "tokens": 13515,
-            "costUsd": 0.0183
-          },
-          {
-            "type": "docs-writer",
-            "model": "claude-haiku-5-5",
-            "runs": 1,
-            "files": 14,
-            "tokens": 62543,
-            "costUsd": 0.0932
-          }
-        ]
+        "tokens": 98786,
+        "costUsd": 2.8061,
+        "pricesAsOf": "2026-11-03"
       }
-    ],
-    "lines": {
-      ".claude": {
-        "add": 15,
-        "del": 7,
-        "files": 6
-      },
-      "outros": {
-        "add": 10,
-        "del": 10,
-        "files": 10
-      },
-      "docs": {
-        "add": 1357,
-        "del": 157,
-        "files": 16
-      }
-    },
-    "totals": {
-      "sessions": 1,
-      "durationMinutes": 11,
-      "tokens": 98786,
-      "costUsd": 2.8061,
-      "pricesAsOf": "2026-11-03"
     }
-  }
-]
+  ]
+}
