@@ -1,10 +1,10 @@
 {
   "pricesAsOf": "2026-11-03",
   "totals": {
-    "sessions": 24,
-    "tokens": 6107201,
-    "costUsd": 267.7302,
-    "updatedAt": "2026-12-20T15:11:38.667Z"
+    "sessions": 25,
+    "tokens": 6636174,
+    "costUsd": 273.354,
+    "updatedAt": "2026-12-20T16:26:54.505Z"
   },
   "sessions": {
     "02932cfd-6c34-432c-91a3-1f9e0c51667f": {
@@ -624,6 +624,32 @@
       },
       "tokens": 345233,
       "costUsd": 1.3042
+    },
+    "75b0ae6d-4d32-4844-af07-a7baacdd29c0": {
+      "name": "Check-in de ingressos via QR Code",
+      "startedAt": "2026-12-20T15:51:26.906Z",
+      "endedAt": "2026-12-20T16:26:53.679Z",
+      "prs": [
+        46
+      ],
+      "models": {
+        "claude-opus-5-5": {
+          "input": 124,
+          "output": 43699,
+          "cacheRead": 10372196,
+          "cacheCreate5m": 0,
+          "cacheCreate1h": 236270,
+          "tokens": 43823,
+          "costUsd": 4.8391
+        }
+      },
+      "subagents": {
+        "runs": 8,
+        "tokens": 485150,
+        "costUsd": 0.7847
+      },
+      "tokens": 528973,
+      "costUsd": 5.6238
     }
   },
   "prs": [
@@ -1593,6 +1619,144 @@
         "durationMinutes": 11,
         "tokens": 98786,
         "costUsd": 2.8061,
+        "pricesAsOf": "2026-11-03"
+      }
+    },
+    {
+      "pr": 46,
+      "url": "https://github.com/OtavioVB/ntix-backend/pull/46",
+      "branch": "feat/req18-checkin-portaria",
+      "recordedAt": "2026-12-20T16:26:54.470Z",
+      "commit": "55f5094",
+      "sessions": [
+        {
+          "id": "75b0ae6d-4d32-4844-af07-a7baacdd29c0",
+          "name": "Check-in de ingressos via QR Code",
+          "startedAt": "2026-12-20T15:51:26.906Z",
+          "endedAt": "2026-12-20T16:26:53.679Z",
+          "closed": false,
+          "durationMinutes": 35,
+          "models": {
+            "claude-opus-5-5": {
+              "input": 124,
+              "output": 43699,
+              "cacheRead": 10372196,
+              "cacheCreate5m": 0,
+              "cacheCreate1h": 236270,
+              "tokens": 43823,
+              "costUsd": 4.8391
+            }
+          },
+          "subagents": [
+            {
+              "type": "architect",
+              "model": "claude-haiku-5-5",
+              "runs": 1,
+              "files": 0,
+              "tokens": 44384,
+              "costUsd": 0.039
+            },
+            {
+              "type": "docs-writer",
+              "model": "claude-haiku-5-5",
+              "runs": 1,
+              "files": 5,
+              "tokens": 35454,
+              "costUsd": 0.058
+            },
+            {
+              "type": "gateway-developer",
+              "model": "claude-haiku-5-5",
+              "runs": 1,
+              "files": 2,
+              "tokens": 8225,
+              "costUsd": 0.0123
+            },
+            {
+              "type": "test-engineer",
+              "model": "claude-haiku-5-5",
+              "runs": 1,
+              "files": 13,
+              "tokens": 169927,
+              "costUsd": 0.3283
+            },
+            {
+              "type": "harness-optimizer",
+              "model": "claude-haiku-5-5",
+              "runs": 1,
+              "files": 3,
+              "tokens": 6363,
+              "costUsd": 0.0245
+            },
+            {
+              "type": "react-developer",
+              "model": "claude-haiku-5-5",
+              "runs": 1,
+              "files": 12,
+              "tokens": 77523,
+              "costUsd": 0.101
+            },
+            {
+              "type": "dotnet-developer",
+              "model": "claude-haiku-5-5",
+              "runs": 1,
+              "files": 11,
+              "tokens": 129569,
+              "costUsd": 0.2031
+            },
+            {
+              "type": "security-reviewer",
+              "model": "claude-haiku-5-5",
+              "runs": 1,
+              "files": 0,
+              "tokens": 13705,
+              "costUsd": 0.0184
+            }
+          ]
+        }
+      ],
+      "lines": {
+        ".claude": {
+          "add": 39,
+          "del": 5,
+          "files": 4
+        },
+        "outros": {
+          "add": 260,
+          "del": 0,
+          "files": 3
+        },
+        "data": {
+          "add": 36,
+          "del": 0,
+          "files": 2
+        },
+        "docs": {
+          "add": 274,
+          "del": 36,
+          "files": 6
+        },
+        "src": {
+          "add": 1691,
+          "del": 0,
+          "files": 31
+        },
+        "tsts": {
+          "add": 2818,
+          "del": 0,
+          "files": 14
+        },
+        "web": {
+          "add": 1073,
+          "del": 14,
+          "files": 12
+        }
+      },
+      "totals": {
+        "sessions": 1,
+        "durationMinutes": 35,
+        "tokens": 528973,
+        "costUsd": 5.6238,
         "pricesAsOf": "2026-11-03"
       }
     }
