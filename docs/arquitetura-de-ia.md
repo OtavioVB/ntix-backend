@@ -367,6 +367,8 @@ flowchart LR
 
 O grafo não vê injeção de dependência, SQL em string, bindings do Reqnroll, rotas chamadas pelo front nem yml. Para isso, o Grep continua permitido, e o briefing avisa.
 
+Para ver o grafo, `node .claude/skills/codegraph/scripts/codegraph.mjs ui` instala e indexa se preciso, e abre o visualizador web em `127.0.0.1` (somente leitura, sem enviar nada para fora da máquina). Mapa de arquitetura, símbolos e fluxo ficam no navegador.
+
 ## 7. Autoaperfeiçoamento: o mesmo erro não acontece duas vezes
 
 Cada correção sua é tratada como **defeito do processo**, não só do código.
