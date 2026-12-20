@@ -6,6 +6,7 @@ import { ApprovalPage } from "./ApprovalPage";
 import { isRealApi } from "../../api/mode";
 import { EventsPage } from "./EventsPage";
 import { ProducerEventCreatePage, ProducerEventDetailPage, ProducerEventEditPage, ProducerEventsListPage } from "./RealEventsPages";
+import { RealEntryPage } from "./RealEntryPages";
 import { IntegrationsPage } from "./IntegrationsPage";
 import { LOCKED_DOMAINS, LockedPage } from "./LockedPage";
 import { OverviewPage } from "./OverviewPage";
@@ -50,6 +51,8 @@ export default function PanelRoutes() {
             <Route path="vendas/:orderCode/detalhes" element={<SalesOrderDetailPage />} />
             {/* Ingresso emitido, aberto pelo link do pedido (contrato v3). */}
             <Route path="vendas/:orderCode/ingressos/:ticketId" element={<SalesTicketPage />} />
+            {/* Portaria com a API (REQ18): cada leitura chama o check-in e só segue depois do OK da equipe. */}
+            <Route path="portaria" element={<RealEntryPage />} />
           </>
         ) : (
           <>
@@ -60,9 +63,9 @@ export default function PanelRoutes() {
             {/* Detalhe do pedido na demonstração: mesma visão da API, com os pedidos locais. */}
             <Route path="vendas/:orderCode/detalhes" element={<SalesOrderDetailDemoPage />} />
             <Route path="vendas/:orderCode/ingressos/:ticketId" element={<SalesTicketDemoPage />} />
+            <Route path="portaria" element={<ByStatus rehearsal={<LockedPage domain={LOCKED_DOMAINS.portaria} />} production={<EntryPage />} />} />
           </>
         )}
-        <Route path="portaria" element={<ByStatus rehearsal={<LockedPage domain={LOCKED_DOMAINS.portaria} />} production={<EntryPage />} />} />
         <Route path="clientes" element={<ByStatus rehearsal={<LockedPage domain={LOCKED_DOMAINS.clientes} />} production={<CustomersPage />} />} />
         <Route path="afiliados" element={<ByStatus rehearsal={<LockedPage domain={LOCKED_DOMAINS.afiliados} />} production={<AffiliatesPage />} />} />
         <Route path="carteira" element={<ByStatus rehearsal={<LockedPage domain={LOCKED_DOMAINS.carteira} />} production={<WalletPage />} />} />

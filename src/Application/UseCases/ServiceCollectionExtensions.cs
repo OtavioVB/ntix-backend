@@ -73,6 +73,12 @@ using Application.UseCases.GetTicketBatches.Inputs;
 using Application.UseCases.GetTicketBatches.Outputs;
 using Application.UseCases.PublishEvent;
 using Application.UseCases.PublishEvent.Inputs;
+using Application.UseCases.CheckInTicket;
+using Application.UseCases.CheckInTicket.Inputs;
+using Application.UseCases.CheckInTicket.Outputs;
+using Application.UseCases.GetEventCheckInSummary;
+using Application.UseCases.GetEventCheckInSummary.Inputs;
+using Application.UseCases.GetEventCheckInSummary.Outputs;
 using Application.UseCases.UpdateTicketBatch;
 using Application.UseCases.UpdateTicketBatch.Inputs;
 using Application.UseCases.GetPublicEvent;
@@ -159,6 +165,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IUseCase<UpdateTicketBatchUseCaseInput, TicketBatchOutput>, UpdateTicketBatchUseCase>();
         services.AddSingleton<PublishEventDiagnostics>();
         services.AddScoped<IUseCase<PublishEventUseCaseInput, ProducerEventOutput>, PublishEventUseCase>();
+        services.AddScoped<IUseCase<CheckInTicketUseCaseInput, CheckInTicketOutput>, CheckInTicketUseCase>();
+        services.AddScoped<IUseCase<GetEventCheckInSummaryUseCaseInput, EventCheckInSummaryOutput>, GetEventCheckInSummaryUseCase>();
 
         services.AddSingleton(configuration.GetSection("OrderConfiguration").Get<OrderConfiguration>() ?? new OrderConfiguration());
         services.AddSingleton<SearchPublicEventsDiagnostics>();

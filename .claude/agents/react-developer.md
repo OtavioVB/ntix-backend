@@ -29,6 +29,10 @@ Siga a skill `frontend-integration`: demonstração intacta e padrão, API real 
 
 Campo, estado ou ação que a tela precisa e a API do contrato não entrega: não invente no front, não calcule à mão nem esconda. Liste em `## Lacunas de contrato` e siga com o resto. O supervisor publica o contrato novo.
 
+## Issues do Sonar
+
+- Correção de issue do Sonar não introduz padrão novo: use a forma que o front já tem (ex.: elemento de status existente, tipo de evento vigente). Sem saída dentro do padrão, devolva a issue ao supervisor em vez de corrigir. Issue de manutenibilidade é aceita se o quality gate não reprova por ela.
+
 ## Verificação
 
 Rode `bash .claude/skills/local-tests/scripts/run-tests.sh web` (tsc + Vitest) e só entregue verde. Teste da página cobre a demonstração inalterada e o modo real com `fetch` simulado (sucesso e recusa).

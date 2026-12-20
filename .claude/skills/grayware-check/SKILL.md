@@ -16,6 +16,14 @@ bash .claude/skills/grayware-check/scripts/check.sh produtores.ntix.com.br
 
 Uma linha por sinal (`OK`, `AVISO`, `FALHA`); sai 1 se houver falha. Leia só as linhas de `FALHA`.
 
+## 1b. Cabeçalhos no arquivo do gateway (sem HTTP)
+
+```bash
+bash .claude/skills/grayware-check/scripts/headers-conf.sh gateway/ntix-web.conf
+```
+
+Lista os `add_header` efetivos de cada `location`, com os `include /etc/nginx/ntix/X.inc` resolvidos em `gateway/snippets/X.inc`. Linha `NÃO VERIFICADO` = include que não resolveu: não conclua ausência. Sai 1 nesse caso.
+
 ## 2. Veredito dos motores (manual, pelo navegador)
 
 O script não consulta motores de terceiros (exigiria chave de API e dependência nova). Para confirmar o veredito:

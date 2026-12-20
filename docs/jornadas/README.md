@@ -28,7 +28,7 @@ Além das jornadas, a Plataforma tem dois requisitos transversais, que valem par
 | # | Jornada | Personas | Status | Documento |
 |---|---|---|---|---|
 | 1 | Compra do ingresso pelo cliente | Cliente, Produtora, Plataforma | Implementada Parcialmente | [01-compra-do-ingresso.md](01-compra-do-ingresso.md) |
-| 2 | Check-in do ingresso na entrada | Cliente, Produtora, Plataforma | Não implementada | [02-check-in-do-ingresso.md](02-check-in-do-ingresso.md) |
+| 2 | Check-in do ingresso na entrada | Cliente, Produtora, Plataforma | Implementada | [02-check-in-do-ingresso.md](02-check-in-do-ingresso.md) |
 | 3 | Recebimento da produtora (integrações e rotas de pagamento) | Produtora, Plataforma | Implementada | [03-recebimento-da-produtora.md](03-recebimento-da-produtora.md) |
 | 4 | Criação e publicação de eventos e lotes | Produtora | Implementada | [04-criacao-e-publicacao-de-eventos.md](04-criacao-e-publicacao-de-eventos.md) |
 | 5 | Acompanhamento de vendas da produtora | Produtora, Cliente | Implementada Parcialmente | [05-acompanhamento-de-vendas.md](05-acompanhamento-de-vendas.md) |

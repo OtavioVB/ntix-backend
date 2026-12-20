@@ -21,3 +21,4 @@ node .claude/skills/pipeline-status/scripts/ci-report.mjs [pr]
 - `gh run view --log` e `--log-failed` são bloqueados pelo hook `.claude/hooks/bash-guard.mjs`. Precisou de mais contexto que o relatório dá: reproduza com `local-tests` e o filtro do teste.
 - Não fique consultando a esteira em loop: a esteira leva minutos e o app avisa quando o PR muda. Rode o relatório quando o PR terminar ou quando o usuário pedir.
 - Falha mostrada aqui segue a seção 4.3 do `full-cycle`: reproduza, corrija, rode `run-tests.sh all` e envie.
+- Correção de issue do Sonar não introduz padrão novo. Sem saída dentro do padrão do repositório, a frente devolve a issue ao supervisor em vez de corrigir. Issue de manutenibilidade (ex.: S107 em action com headers auditáveis) é aceita se o quality gate não reprova por ela.

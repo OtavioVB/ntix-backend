@@ -74,7 +74,17 @@ export async function postJson(path: string, body: unknown, options: { execution
  */
 export type ApiDataResult<T> =
   | { ok: true; status: number; data: T; headers?: Headers }
-  | { ok: false; status: number; notifications: ApiNotification[]; retryAfterSeconds?: number };
+  | { ok: false; status: number; notifications: ApiNotification[]; retryAfterSeconds?: number; refusal?: unknown };
+
+/** Corpo de erro é `Notification[]` na maioria dos casos e `{ notifications, refusal? }` no check-in (REQ18). */
+function notificationsOf(body: unknown): unknown {
+  return body && typeof body === "object" && !Array.isArray(body) && "notifications" in body ? (body as { notifications: unknown }).notifications : body;
+}
+
+/** `refusal` do corpo de erro (só com `keepRefusal`, ex.: check-in na portaria, REQ18). A quem chama cabe validar o formato. */
+function refusalOf(body: unknown): unknown {
+  return body && typeof body === "object" && !Array.isArray(body) ? (body as { refusal?: unknown }).refusal : undefined;
+}
 
 export const UNAUTHORIZED_CODE = "UNAUTHORIZED";
 const UNAUTHORIZED_MESSAGE = "Sua sessão expirou. Entre de novo para continuar.";
@@ -90,7 +100,7 @@ const FORBIDDEN_MESSAGE = "Você não tem acesso a esta produtora.";
 export async function requestJson<T>(
   method: "GET" | "POST" | "PUT",
   path: string,
-  options: { body?: unknown; accessToken?: string; signal?: AbortSignal; keepHeaders?: boolean } = {},
+  options: { body?: unknown; accessToken?: string; signal?: AbortSignal; keepHeaders?: boolean; keepRefusal?: boolean } = {},
 ): Promise<ApiDataResult<T>> {
   const headers: Record<string, string> = { ...auditableHeaders() };
   if (options.body !== undefined) headers["Content-Type"] = "application/json";
@@ -113,7 +123,7 @@ export async function requestJson<T>(
     return { ok: true, status: response.status, data: body as T, ...(options.keepHeaders ? { headers: response.headers } : {}) };
   }
 
-  const notifications = toNotifications(body);
+  const notifications = toNotifications(notificationsOf(body));
   if (!notifications.length && response.status === 401) return { ok: false, status: 401, notifications: [{ code: UNAUTHORIZED_CODE, message: UNAUTHORIZED_MESSAGE }] };
   if (!notifications.length && response.status === 403) return { ok: false, status: 403, notifications: [{ code: FORBIDDEN_CODE, message: FORBIDDEN_MESSAGE }] };
 
@@ -123,5 +133,6 @@ export async function requestJson<T>(
     status: response.status,
     notifications: notifications.length ? notifications : [{ code: NETWORK_ERROR_CODE, message: NETWORK_ERROR_MESSAGE }],
     ...(response.status === 429 && retryAfter > 0 ? { retryAfterSeconds: retryAfter } : {}),
+    ...(options.keepRefusal ? { refusal: refusalOf(body) } : {}),
   };
 }

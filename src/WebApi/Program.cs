@@ -38,6 +38,7 @@ public class Program
         builder.Services.AddCorsConfiguration(builder.Configuration);
         builder.Services.AddProducerAuthentication(builder.Configuration);
         builder.Services.AddSingleton<WebApi.RateLimit.SalesOrderDetailRateLimiter>();
+        builder.Services.AddSingleton<WebApi.RateLimit.CheckInRateLimiter>();
 
         builder.Services
             .AddPostgreSqlConfiguration(builder.Configuration)

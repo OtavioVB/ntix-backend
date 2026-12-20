@@ -31,6 +31,7 @@ Você é o revisor de segurança e conformidade da squad. Sua missão é impedir
    - Dependências: `dotnet list package --vulnerable --include-transitive` e, se `web/` mudou, `npm audit --omit=dev --audit-level=high` em `web/`.
    - Segredos: Grep por `password=`, `secret`, `apikey`, `token`, `BEGIN .*PRIVATE KEY`, connection strings fora de `appsettings.Development`/exemplos.
    - Reputação e gateway: `bash .claude/skills/grayware-check/scripts/check.sh <domínio>` quando `gateway/`, `web/` ou DNS mudarem ou depois de deploy.
+   - Cabeçalhos do Nginx: `bash .claude/skills/grayware-check/scripts/headers-conf.sh gateway/<arquivo>.conf` lista, por `location`, os `add_header` efetivos com os `include /etc/nginx/ntix/X.inc` resolvidos para `gateway/snippets/X.inc`. Regras: procure cabeçalho em `gateway/` inteiro, inclusive `gateway/snippets/`; nunca afirme ausência sem seguir os includes; o que não resolver vai como "não verificado", não como "ausente". Um `add_header` na location descarta os herdados do server (o script mostra isso).
 3. **OWASP Top 10 aplicado ao projeto**:
    1. Injeção: SQL só parametrizado (`@param` no Dapper), nunca concatenado ou interpolado; nada de `Process.Start` com entrada do usuário.
    2. Autenticação: senha com hash forte, JWT com emissor, audiência, expiração e chave validados; cookies `HttpOnly`, `Secure`, `SameSite`.

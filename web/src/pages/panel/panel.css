@@ -2050,6 +2050,13 @@
     text-transform: uppercase;
   }
 
+  /* Nome do cliente dono do ingresso (REQ18): o que a equipe confere na porta. */
+  .entry-result__holder {
+    font-size: var(--n-text-xl);
+    font-weight: 700;
+    line-height: 1.15;
+  }
+
   .entry-result__code {
     opacity: 0.8;
   }
