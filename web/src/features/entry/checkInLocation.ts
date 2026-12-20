@@ -3,10 +3,13 @@ import type { CheckInLocation } from "../../api/checkIns";
 /** Parte do `navigator.geolocation` usada pela coleta. Tipo próprio para o teste trocar por um dublê. */
 export type GeolocationLike = Pick<Geolocation, "getCurrentPosition">;
 
-/** Leitura da posição: baixa precisão, cache de 1 minuto e 3 s no máximo (a portaria não espera). */
-const LOCATION_OPTIONS: PositionOptions = { enableHighAccuracy: false, timeout: 3000, maximumAge: 60000 };
+/**
+ * Leitura da posição: baixa precisão, cache de 1 minuto e 15 s no máximo. O celular pode levar vários segundos para o
+ * primeiro fix de GPS e para o pedido de permissão; a leitura da portaria não espera por ela (ver `RealEntryPages`).
+ */
+const LOCATION_TIMEOUT_MS = 15000;
+const LOCATION_OPTIONS: PositionOptions = { enableHighAccuracy: false, timeout: LOCATION_TIMEOUT_MS, maximumAge: 60000 };
 /** Guarda própria: o navegador pode demorar a abrir o pedido de permissão e não chamar de volta. */
-const LOCATION_TIMEOUT_MS = 3000;
 const COORDINATE_DECIMALS = 5;
 const MAX_ACCURACY_METERS = 100000;
 

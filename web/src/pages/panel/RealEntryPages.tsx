@@ -153,6 +153,7 @@ export function RealEntryPage() {
   const deviceRef = useRef<Promise<CheckInDevice> | undefined>(undefined);
   // Última localização já resolvida: a leitura usa esta, sem esperar a geolocalização.
   const locationRef = useRef<CheckInLocation | undefined>(undefined);
+  const locationPendingRef = useRef(false);
 
   function showCard(next?: Card) {
     cardRef.current = next;
@@ -164,11 +165,20 @@ export function RealEntryPage() {
     deviceRef.current ??= collectCheckInDevice();
   }, []);
 
-  /** Atualiza a localização em segundo plano (mount e a cada leitura). Não é aguardada: o que resolver primeiro vale. */
+  /**
+   * Coleta a localização em segundo plano, uma vez por página aberta. Só tenta de novo enquanto não houver uma posição
+   * guardada, e nunca troca a posição guardada por uma falha. Não é aguardada: a leitura segue sem ela se ainda não chegou.
+   */
   function refreshLocation() {
-    void collectCheckInLocation(typeof navigator === "undefined" ? undefined : navigator.geolocation).then((location) => {
-      locationRef.current = location;
-    });
+    if (locationRef.current || locationPendingRef.current) return;
+    locationPendingRef.current = true;
+    void collectCheckInLocation(typeof navigator === "undefined" ? undefined : navigator.geolocation)
+      .then((location) => {
+        if (location) locationRef.current = location;
+      })
+      .finally(() => {
+        locationPendingRef.current = false;
+      });
   }
 
   useEffect(() => {
@@ -227,7 +237,6 @@ export function RealEntryPage() {
 
     busyRef.current = true;
     setBusy(true);
-    refreshLocation();
     void checkIn(code)
       .then((result) => {
         const next = cardFor(code, result);
