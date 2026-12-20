@@ -592,6 +592,7 @@ timeline
         REQ17 : agente gateway-developer (raia gateway/)
         2026-12-20 : histórico de uso de IA com custo acumulado por sessão e total do projeto (ai-usage ledger)
         2026-12-20 : raia do docs-writer inclui docs/jornadas/ (personas e jornadas com status, endpoints e pontos faltantes)
+        2026-12-20 : REQ18 : padrão de erro com refusal em code-patterns.md e keepRefusal/notificationsOf na skill frontend-integration
         2026-12-05 : agente pipeline-creator (esteira), skill rest-routes, planos RQ em docs/planos/ com uso de IA a cada turno
         2026-12-05 : regras de ambiente viram hook (bash-guard: branch mergeada, dependência sem RFC, npx na esteira); ai-memory guarda só o porquê
         2026-12-01 : squad inteira em Haiku 5.5 com esforço baixo (pedido do usuário)
@@ -611,6 +612,7 @@ timeline
 | REQ17 | `gateway-developer` | O gateway Nginx não tinha dono: rotas, rate limit e cabeçalhos ficavam com o supervisor |
 | REQ17 | `bash-guard` (comando da esteira local) | A IA narrava a rodada da esteira e lia o log inteiro; agora recebe uma linha com o comando que grava o log e devolve só `exit=` e os resumos |
 | RQ#0001 | `pipeline-creator`, skill `rest-routes`, `docs/planos/`, uso de IA no plano (`ai-usage`) | A esteira não tinha dono nem documento por job, rotas saíam com verbo da tela, e o custo do trabalho ficava só no PR |
+| REQ18 | Erro com `refusal` em `code-patterns.md`; `keepRefusal`/`notificationsOf` em `frontend-integration` | Recusa de check-in precisava de dados (outro evento, quem validou) que a notificação só code/message não carrega, e a tela inventava texto |
 | 2026-12-05 | `hooks/lib/locks.mjs` (trava no `bash-guard` e preflight do `run-tests.sh`), stamp do `npm ci` | Vite em `web/` ou WebApi local deixavam `node_modules` e `src/WebApi/bin` pela metade; a falha aparecia só depois, em tsc, vitest ou build |
 
 ## 11. Diferenciais

@@ -40,6 +40,15 @@ Regras de fluxo não usam exceção: tudo retorna `MethodResult` ou `MethodResul
 - Código e mensagem são constantes privadas da classe que os emite: `<REGRA>_NOTIFICATION_CODE` e `<REGRA>_NOTIFICATION_MESSAGE`.
 - `MethodResult.Factory(params MethodResult[])` agrega resultados e suas notificações.
 
+### Erro com dado de recusa (exceção aprovada)
+
+Padrão é o corpo de erro ser o array puro de notificações. Desvie só quando a recusa de regra tem dado que a tela precisa mostrar e a notificação (só `code` e `message`) não carrega, como nome de outro evento ou horário e autor de um check-in já feito.
+
+- Corpo: `{ "notifications": [{ "code", "message" }], "refusal"?: { "code", ... } }`.
+- `refusal.code` é igual ao código da notificação. Os demais campos são os dados da recusa, em camelCase.
+- Campo nulo ou ausente é omitido (`WhenWritingNull`), como nos demais corpos.
+- Só para o endpoint e a regra que declararem o desvio no contrato (ex.: `POST .../check-ins`, `TICKET_FROM_OTHER_EVENT` e `TICKET_ALREADY_USED`). Os demais endpoints continuam com `BadRequest(result.Notifications)`.
+
 ## Value objects
 
 `readonly struct <Nome>ValueObject`, construído por `Build`, que devolve o objeto válido ou inválido em vez de lançar exceção:
@@ -97,7 +106,7 @@ Agrega `CorrelationId`, `OriginService`, `ExecutionUser` e `RequestedAt`. `Build
 - Caso de uso injetado no método: `[FromServices] IUseCase<Input> useCase`.
 - Headers auditáveis com `[FromHeader]`, convertidos em `AuditableInfoValueObject.Build(...)` e passados ao caso de uso.
 - Payload `sealed record <Acao>V1Request` em `Controllers/Payloads`.
-- O controller só converte payload em input, chama o caso de uso e traduz: notificação de cancelamento vira 499; `IsError` vira `BadRequest(result.Notifications)`; sucesso vira `Ok(result.Notifications)`. Exceção não é capturada no controller e vira 500.
+- O controller só converte payload em input, chama o caso de uso e traduz: notificação de cancelamento vira 499; `IsError` vira `BadRequest(result.Notifications)` (exceção de corpo com `refusal` em "Resultado e erros"); sucesso vira `Ok(result.Notifications)`. Exceção não é capturada no controller e vira 500.
 - `SuppressImplicitRequiredAttributeForNonNullableReferenceTypes` fica ligado no `Program`: campo ausente chega ao value object e vira notificação, em vez de `ProblemDetails` do framework.
 - O JSON da API omite propriedades nulas (`JsonIgnoreCondition.WhenWritingNull`): campo opcional ausente fica fora da resposta.
 - Endpoint do painel do produtor: `[Authorize(Policy = AuthenticationExtensions.PRODUCER_USER_POLICY)]` no controller, rota com `{slug}` (o `ProducerSlugRequirement` compara com o `producer_slug` do token), sem `X-Execution-User`: o `ExecutionUser` é `User.GetProducerUserId()` (ex.: `ProducerPaymentsV1Controller`).
