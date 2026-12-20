@@ -10,7 +10,7 @@ export const LANES = {
   "react-developer": ["web/"],
   "gateway-developer": ["gateway/"],
   "pipeline-creator": [".github/workflows/", "docs/pipeline/"],
-  "docs-writer": ["docs/funcionalidades/", "docs/seguranca/", "docs/README.md"],
+  "docs-writer": ["docs/funcionalidades/", "docs/seguranca/", "docs/jornadas/", "docs/README.md"],
   "harness-optimizer": [".claude/", "CLAUDE.md", "docs/arquitetura-de-ia.md", "docs/rfcs/", "docs/planos/"],
 };
 

@@ -2,7 +2,7 @@
 
 > **Documento vivo.** Toda mudança na estrutura de IA (agentes, skills, hooks, memória, grafo, permissões) atualiza este guia no mesmo PR: o diagrama afetado, o glossário e a [linha do tempo](#10-linha-do-tempo-da-evolução). O hook `bash-guard` barra o push que mexe na estrutura de IA sem mexer aqui.
 >
-> Última atualização: 2026-12-05, travas de execução local (`bash-guard` e preflight do `run-tests.sh` barram `npm ci` em `web/` e as suítes com Vite ou a WebApi local rodando, e o `npm ci` pula quando `web/node_modules` já bate com o lock), harness-optimizer (regras de ambiente que estavam só como guardrail no ai-memory viraram hook no `bash-guard`: branch já mergeada, dependência sem RFC e `npx` na esteira; o ai-memory passa a guardar só o porquê, com link para o artefato), agente `pipeline-creator` (única mão na esteira do GitHub Actions, raia `.github/workflows/` e `docs/pipeline/`), skill `rest-routes` (convenção de rotas REST, aplicada por `architect` e `gateway-developer`), planos de trabalho em `docs/planos/` com numeração `RQ` de quatro dígitos, e o hook `ai-usage` (modo `stop`) atualizando a seção de uso de IA do plano da branch a cada fim de turno. Antes, 2026-12-01, regra "sem tipo primitivo sem objeto de valor" e consulta sem `IUnitOfWork` nem contagem total no padrão de `full-cycle` e nos agentes `dotnet-developer`, `test-engineer` e `architect`; squad inteira em Haiku 5.5 com esforço baixo (pedido do usuário; antes Opus em architect, orchestrator, harness-optimizer, security-reviewer e gateway-developer), agente gateway-developer (raia gateway/ garantida pelo lane-guard) funil de métricas só com motivação de negócio (consulta de leitura sem funil nem painel) e `bash-guard` devolvendo o comando exato da esteira local (log em arquivo, só veredito e resumos).
+> Última atualização: 2026-12-20, raia do `docs-writer` inclui `docs/jornadas/` (personas e jornadas com status, endpoints e pontos faltantes). Antes, 2026-12-05, travas de execução local (`bash-guard` e preflight do `run-tests.sh` barram `npm ci` em `web/` e as suítes com Vite ou a WebApi local rodando, e o `npm ci` pula quando `web/node_modules` já bate com o lock), harness-optimizer (regras de ambiente que estavam só como guardrail no ai-memory viraram hook no `bash-guard`: branch já mergeada, dependência sem RFC e `npx` na esteira; o ai-memory passa a guardar só o porquê, com link para o artefato), agente `pipeline-creator` (única mão na esteira do GitHub Actions, raia `.github/workflows/` e `docs/pipeline/`), skill `rest-routes` (convenção de rotas REST, aplicada por `architect` e `gateway-developer`), planos de trabalho em `docs/planos/` com numeração `RQ` de quatro dígitos, e o hook `ai-usage` (modo `stop`) atualizando a seção de uso de IA do plano da branch a cada fim de turno. Antes, 2026-12-01, regra "sem tipo primitivo sem objeto de valor" e consulta sem `IUnitOfWork` nem contagem total no padrão de `full-cycle` e nos agentes `dotnet-developer`, `test-engineer` e `architect`; squad inteira em Haiku 5.5 com esforço baixo (pedido do usuário; antes Opus em architect, orchestrator, harness-optimizer, security-reviewer e gateway-developer), agente gateway-developer (raia gateway/ garantida pelo lane-guard) funil de métricas só com motivação de negócio (consulta de leitura sem funil nem painel) e `bash-guard` devolvendo o comando exato da esteira local (log em arquivo, só veredito e resumos).
 
 Este guia explica como a inteligência artificial trabalha neste repositório. Ele começa pelo básico, para quem nunca usou um agente de IA, e vai se aprofundando. Se um termo não fizer sentido, ele está no [glossário](#12-glossário).
 
@@ -70,7 +70,7 @@ flowchart TB
         DEV[dotnet-developer<br/>Haiku 5.5 · src/ e data/]
         TE[test-engineer<br/>Haiku 5.5 · tsts/]
         RE[react-developer<br/>Haiku 5.5 · web/]
-        DW[docs-writer<br/>Haiku 5.5 · docs/funcionalidades/]
+        DW[docs-writer<br/>Haiku 5.5 · docs/funcionalidades/ · docs/jornadas/]
         HO[harness-optimizer<br/>Haiku 5.5 · melhora a squad]
         SR[security-reviewer<br/>Haiku 5.5 · segurança e grayware]
         GW[gateway-developer<br/>Haiku 5.5 · gateway/ Nginx]
@@ -158,7 +158,7 @@ flowchart TB
         DEV[dotnet-developer<br/>src/ · data/]
         TE[test-engineer<br/>tsts/]
         RE[react-developer<br/>web/]
-        DW[docs-writer<br/>docs/funcionalidades/ · docs/seguranca/]
+        DW[docs-writer<br/>docs/funcionalidades/ · docs/seguranca/ · docs/jornadas/]
         GW[gateway-developer<br/>gateway/]
         PC[pipeline-creator<br/>.github/workflows/ · docs/pipeline/]
     end
@@ -185,7 +185,7 @@ flowchart TB
 | `dotnet-developer` | Código de produção .NET seguindo o caso mais parecido | `src/`, `data/` | Fan-out |
 | `test-engineer` | Unitários, integrados, funcionais e k6 escritos contra o contrato; roda as suítes quando o supervisor avisa | `tsts/` | Fan-out, junto com o código |
 | `react-developer` | Telas e integração com a API pelo Design System; aponta o que falta no contrato | `web/` | Fan-out, quando há tela |
-| `docs-writer` | Documento da funcionalidade em linguagem de negócio, com diagramas; passada de consonância no fim | `docs/funcionalidades/`, `docs/seguranca/`, `docs/README.md` | Fan-out e fechamento |
+| `docs-writer` | Documento da funcionalidade em linguagem de negócio, com diagramas; jornadas (personas, status, endpoints, pontos faltantes); passada de consonância no fim | `docs/funcionalidades/`, `docs/seguranca/`, `docs/jornadas/`, `docs/README.md` | Fan-out e fechamento |
 | `security-reviewer` | Revisão de segurança, conformidade e reputação; CRÍTICA bloqueia | Só lê | Mudança sensível, antes do PR |
 | `gateway-developer` | Mapeia rotas do OpenAPI para `location` do Nginx, rate limit, cabeçalhos e Retry-After; devolve situação crítica ao supervisor | `gateway/` | Fan-out, quando um endpoint é exposto ou a política de borda muda |
 | `harness-optimizer` | Transforma desvio e atrito em skill, hook ou regra; consulta o catálogo antes de criar; cria o plano do trabalho em `docs/planos/` | `.claude/`, `CLAUDE.md`, `docs/arquitetura-de-ia.md`, `docs/rfcs/`, `docs/planos/` | Desvio, retro do fim do trabalho, plano aprovado |
@@ -590,6 +590,7 @@ timeline
         Supervisor Pattern : frentes em paralelo, react-developer, docs-writer, raias (lane-guard)
         Supervisor Pattern : testes sozinhos (agent-verify, stop-tests), uso de IA no PR (ai-usage), catálogo do harness
         REQ17 : agente gateway-developer (raia gateway/)
+        2026-12-20 : raia do docs-writer inclui docs/jornadas/ (personas e jornadas com status, endpoints e pontos faltantes)
         2026-12-05 : agente pipeline-creator (esteira), skill rest-routes, planos RQ em docs/planos/ com uso de IA a cada turno
         2026-12-05 : regras de ambiente viram hook (bash-guard: branch mergeada, dependência sem RFC, npx na esteira); ai-memory guarda só o porquê
         2026-12-01 : squad inteira em Haiku 5.5 com esforço baixo (pedido do usuário)
@@ -711,6 +712,7 @@ O que esta estrutura tem além de "abrir o Claude Code e pedir":
 | **Lacuna de contrato** | Algo que a tela de demonstração precisa e a API não entrega. Volta ao supervisor; não é contornada no front. |
 | **Design System** | Os componentes e tokens visuais do front, em `web/src/design-system/`. O `react-developer` só usa o que está lá. |
 | **Documento de funcionalidade** | `docs/funcionalidades/REQn-*.md`: a funcionalidade explicada para o negócio, com experiência, regras e diagramas de sequência e de arquitetura. |
+| **Jornada** | `docs/jornadas/`: o caminho de negócio que atravessa personas (Produtora, Cliente, Plataforma, Afiliado) e funcionalidades, com status (Implementada, Implementada Parcialmente, Não implementada) e pontos faltantes. |
 | **`Stop`** | Evento de fim de turno do agente principal. Aqui roda o `stop-tests` e fecha o registro de uso. |
 | **`SubagentStop`** | Evento de fim de um subagente. Aqui roda o `agent-verify` e registra o uso do subagente. |
 | **`SessionEnd`** | Evento de fim da sessão. Aqui marca a sessão como encerrada no registro de uso. |
