@@ -16,6 +16,7 @@ using Infra.PostgreSql.Repositories.Events.Models;
 using Infra.PostgreSql.Repositories.Orders.Interfaces;
 using Infra.PostgreSql.Repositories.Orders.Models;
 using Infra.PostgreSql.Repositories.Producers.Interfaces;
+using Infra.PostgreSql.Repositories.Producers.Models;
 using Microsoft.Extensions.Logging;
 using System.Diagnostics;
 
@@ -76,17 +77,9 @@ public sealed class CheckInTicketUseCase : IUseCase<CheckInTicketUseCaseInput, C
             var validationResult = MethodResult.Factory(input.GetInputValidation(), auditableInfo.MethodResult, producerUserId.MethodResult);
 
             if (validationResult.IsError)
-            {
-                RecordOutcome(CheckInTicketDiagnostics.OUTCOME_VALIDATION_FAILED);
+                return InvalidData(validationResult);
 
-                CheckInTicketLog.InvalidData(_logger, string.Join(", ", validationResult.Notifications.Select(notification => notification.Code)));
-
-                return MethodResult<CheckInTicketOutput>.Error(validationResult.Notifications);
-            }
-
-            // O PostgreSQL guarda microssegundos: o instante é truncado para a resposta ser igual ao que fica gravado.
-            var now = _timeProvider.GetUtcNow().UtcDateTime;
-            now = now.AddTicks(-(now.Ticks % 10));
+            var now = GetPersistedUtcNow();
 
             await _unitOfWork.BeginTransactionAsync(cancellationToken);
 
@@ -110,7 +103,7 @@ public sealed class CheckInTicketUseCase : IUseCase<CheckInTicketUseCaseInput, C
             }
 
             // Trava no ingresso (RN12): a segunda leitura simultânea espera e vê o ingresso já utilizado.
-            var ticketModel = await _ticketCheckInRepository.GetTicketForCheckInAsync(producerId!.Value, input.TicketCode.Value, cancellationToken);
+            var ticketModel = await _ticketCheckInRepository.GetTicketForCheckInAsync(producerId.Value, input.TicketCode.Value, cancellationToken);
 
             if (ticketModel is null)
                 return await RejectAsync(input.EventId.Value, CheckInTicketDiagnostics.OUTCOME_REFUSED, [Notification.Error(TICKET_NOT_FOUND_NOTIFICATION_CODE, TICKET_NOT_FOUND_NOTIFICATION_MESSAGE)]);
@@ -119,12 +112,7 @@ public sealed class CheckInTicketUseCase : IUseCase<CheckInTicketUseCaseInput, C
             var eventId = IdValueObject.Build(eventModel.Id.ToString());
             var ticket = ToTicket(ticketModel);
 
-            var checkInResult = ticket.CheckIn(
-                eventId: eventId,
-                eventStatus: eventEntity.Status,
-                startsAt: eventEntity.Details.Period.StartsAt,
-                endsAt: eventEntity.Details.Period.EndsAt,
-                now: now);
+            var checkInResult = ValidateCheckIn(ticket, eventId, eventEntity, now);
 
             if (checkInResult.IsError)
                 return await RejectCheckInAsync(checkInResult, ticketModel, eventModel.Id, cancellationToken);
@@ -134,40 +122,14 @@ public sealed class CheckInTicketUseCase : IUseCase<CheckInTicketUseCaseInput, C
             // Barreira condicional: se a baixa não mudou nenhuma linha, outra transação já marcou o ingresso.
             if (!await _ticketCheckInRepository.MarkAsUsedAsync(ticketModel.Id, cancellationToken))
             {
-                var usedTicketResult = (ticket with { Status = TicketStatus.USED }).CheckIn(
-                    eventId: eventId,
-                    eventStatus: eventEntity.Status,
-                    startsAt: eventEntity.Details.Period.StartsAt,
-                    endsAt: eventEntity.Details.Period.EndsAt,
-                    now: now);
+                var usedTicketResult = ValidateCheckIn(ticket with { Status = TicketStatus.USED }, eventId, eventEntity, now);
 
                 return await RejectCheckInAsync(usedTicketResult, ticketModel, eventModel.Id, cancellationToken);
             }
 
-            var device = input.Device;
-
-            await _ticketCheckInRepository.InsertAsync(new TicketCheckInModel(
-                Id: checkIn.Id.Value,
-                TicketId: ticketModel.Id,
-                TicketCode: ticketModel.Code,
-                EventId: eventModel.Id,
-                ProducerId: producerId.Value,
-                EventTitle: eventModel.Title,
-                ProducerUserId: producerUser.Id,
-                ProducerUserName: producerUser.Name,
-                CustomerId: ticketModel.CustomerId,
-                CustomerName: ticketModel.CustomerName,
-                BatchName: ticketModel.BatchName,
-                CheckedInAt: checkIn.CheckedInAt.Value,
-                IpAddress: device.IpAddress.IsValid ? device.IpAddress.Value : null,
-                UserAgent: device.UserAgent.IsValid ? device.UserAgent.Value : null,
-                BrowserName: device.BrowserName.IsValid ? device.BrowserName.Value : null,
-                BrowserVersion: device.BrowserVersion.IsValid ? device.BrowserVersion.Value : null,
-                OperatingSystem: device.OperatingSystem.IsValid ? device.OperatingSystem.Value : null,
-                OperatingSystemVersion: device.OperatingSystemVersion.IsValid ? device.OperatingSystemVersion.Value : null,
-                DeviceBrand: device.DeviceBrand.IsValid ? device.DeviceBrand.Value : null,
-                DeviceModel: device.DeviceModel.IsValid ? device.DeviceModel.Value : null,
-                CreatedCorrelationId: auditableInfo.CorrelationId), cancellationToken);
+            await _ticketCheckInRepository.InsertAsync(
+                BuildTicketCheckInModel(ticketModel, eventModel, producerUser, producerId.Value, checkIn, input.Device, auditableInfo.CorrelationId),
+                cancellationToken);
 
             await _unitOfWork.CommitAsync(cancellationToken);
 
@@ -181,36 +143,110 @@ public sealed class CheckInTicketUseCase : IUseCase<CheckInTicketUseCaseInput, C
                 producerId: producerId.Value,
                 producerUserId: producerUser.Id);
 
-            return MethodResult<CheckInTicketOutput>.Success(new CheckInTicketOutput(
-                TicketCode: TicketCodeValueObject.Build(ticketModel.Code),
-                CustomerName: FullNameValueObject.Build(ticketModel.CustomerName),
-                BatchName: BatchNameValueObject.Build(ticketModel.BatchName),
-                CheckedInAt: checkIn.CheckedInAt,
-                ValidatedBy: FullNameValueObject.Build(producerUser.Name)));
+            return MethodResult<CheckInTicketOutput>.Success(BuildOutput(ticketModel, producerUser, checkIn));
         }
         catch (Exception ex)
         {
             await RollbackAsync();
 
-            if (ex is OperationCanceledException || cancellationToken.IsCancellationRequested)
-            {
-                RecordOutcome(CheckInTicketDiagnostics.OUTCOME_CANCELED);
+            if (IsCanceled(ex, cancellationToken))
+                return CanceledResult(input);
 
-                CheckInTicketLog.Canceled(_logger, input.EventId.IsValid ? input.EventId.Value.ToString() : "inválido");
-
-                return MethodResult<CheckInTicketOutput>.Error([Notification.Error(CHECK_IN_TICKET_CANCELED_NOTIFICATION_CODE, CHECK_IN_TICKET_CANCELED_NOTIFICATION_MESSAGE)]);
-            }
-
-            // Só o tipo da exceção: a mensagem crua pode trazer parâmetros do banco.
-            CheckInTicketLog.Failed(_logger, input.EventId.IsValid ? input.EventId.Value.ToString() : "inválido", ex.GetType().Name);
-
-            Activity.Current?.SetStatus(ActivityStatusCode.Error, ex.GetType().Name);
-
-            RecordOutcome(CheckInTicketDiagnostics.OUTCOME_ERROR);
+            LogFailure(input, ex);
 
             throw;
         }
     }
+
+    // O PostgreSQL guarda microssegundos: o instante é truncado para a resposta ser igual ao que fica gravado.
+    private DateTime GetPersistedUtcNow()
+    {
+        var now = _timeProvider.GetUtcNow().UtcDateTime;
+
+        return now.AddTicks(-(now.Ticks % 10));
+    }
+
+    // Ingresso e evento conferidos pelo domínio, na ordem das regras (RN4 a RN9).
+    private static MethodResult<TicketCheckIn> ValidateCheckIn(Ticket ticket, IdValueObject eventId, Event eventEntity, DateTime now)
+        => ticket.CheckIn(
+            eventId: eventId,
+            eventStatus: eventEntity.Status,
+            startsAt: eventEntity.Details.Period.StartsAt,
+            endsAt: eventEntity.Details.Period.EndsAt,
+            now: now);
+
+    private static TicketCheckInModel BuildTicketCheckInModel(
+        TicketForCheckInModel ticketModel,
+        EventModel eventModel,
+        ProducerUserModel producerUser,
+        Guid producerId,
+        TicketCheckIn checkIn,
+        CheckInDeviceValueObject device,
+        Guid correlationId)
+        => new(
+            Id: checkIn.Id.Value,
+            TicketId: ticketModel.Id,
+            TicketCode: ticketModel.Code,
+            EventId: eventModel.Id,
+            ProducerId: producerId,
+            EventTitle: eventModel.Title,
+            ProducerUserId: producerUser.Id,
+            ProducerUserName: producerUser.Name,
+            CustomerId: ticketModel.CustomerId,
+            CustomerName: ticketModel.CustomerName,
+            BatchName: ticketModel.BatchName,
+            CheckedInAt: checkIn.CheckedInAt.Value,
+            IpAddress: device.IpAddress.IsValid ? device.IpAddress.Value : null,
+            UserAgent: device.UserAgent.IsValid ? device.UserAgent.Value : null,
+            BrowserName: device.BrowserName.IsValid ? device.BrowserName.Value : null,
+            BrowserVersion: device.BrowserVersion.IsValid ? device.BrowserVersion.Value : null,
+            OperatingSystem: device.OperatingSystem.IsValid ? device.OperatingSystem.Value : null,
+            OperatingSystemVersion: device.OperatingSystemVersion.IsValid ? device.OperatingSystemVersion.Value : null,
+            DeviceBrand: device.DeviceBrand.IsValid ? device.DeviceBrand.Value : null,
+            DeviceModel: device.DeviceModel.IsValid ? device.DeviceModel.Value : null,
+            CreatedCorrelationId: correlationId);
+
+    private static CheckInTicketOutput BuildOutput(TicketForCheckInModel ticketModel, ProducerUserModel producerUser, TicketCheckIn checkIn)
+        => new(
+            TicketCode: TicketCodeValueObject.Build(ticketModel.Code),
+            CustomerName: FullNameValueObject.Build(ticketModel.CustomerName),
+            BatchName: BatchNameValueObject.Build(ticketModel.BatchName),
+            CheckedInAt: checkIn.CheckedInAt,
+            ValidatedBy: FullNameValueObject.Build(producerUser.Name));
+
+    private MethodResult<CheckInTicketOutput> InvalidData(MethodResult validationResult)
+    {
+        RecordOutcome(CheckInTicketDiagnostics.OUTCOME_VALIDATION_FAILED);
+
+        CheckInTicketLog.InvalidData(_logger, string.Join(", ", validationResult.Notifications.Select(notification => notification.Code)));
+
+        return MethodResult<CheckInTicketOutput>.Error(validationResult.Notifications);
+    }
+
+    private MethodResult<CheckInTicketOutput> CanceledResult(CheckInTicketUseCaseInput input)
+    {
+        RecordOutcome(CheckInTicketDiagnostics.OUTCOME_CANCELED);
+
+        CheckInTicketLog.Canceled(_logger, EventIdForLog(input));
+
+        return MethodResult<CheckInTicketOutput>.Error([Notification.Error(CHECK_IN_TICKET_CANCELED_NOTIFICATION_CODE, CHECK_IN_TICKET_CANCELED_NOTIFICATION_MESSAGE)]);
+    }
+
+    private void LogFailure(CheckInTicketUseCaseInput input, Exception ex)
+    {
+        // Só o tipo da exceção: a mensagem crua pode trazer parâmetros do banco.
+        CheckInTicketLog.Failed(_logger, EventIdForLog(input), ex.GetType().Name);
+
+        Activity.Current?.SetStatus(ActivityStatusCode.Error, ex.GetType().Name);
+
+        RecordOutcome(CheckInTicketDiagnostics.OUTCOME_ERROR);
+    }
+
+    private static bool IsCanceled(Exception ex, CancellationToken cancellationToken)
+        => ex is OperationCanceledException || cancellationToken.IsCancellationRequested;
+
+    private static string EventIdForLog(CheckInTicketUseCaseInput input)
+        => input.EventId.IsValid ? input.EventId.Value.ToString() : "inválido";
 
     private static Ticket ToTicket(TicketForCheckInModel model)
         => new(
@@ -260,7 +296,7 @@ public sealed class CheckInTicketUseCase : IUseCase<CheckInTicketUseCaseInput, C
             : MethodResult<CheckInTicketOutput>.Error(notifications, new CheckInTicketOutput(Refusal: refusal));
     }
 
-    private void RecordOutcome(string outcome)
+    private static void RecordOutcome(string outcome)
         => Activity.Current?.SetTag("ntix.outcome", outcome);
 
     private async Task RollbackAsync()

@@ -24,16 +24,41 @@ const BROWSERS: [RegExp, string][] = [
   [/FxiOS\/(\d[\d.]*)/, "Firefox"],
   [/CriOS\/(\d[\d.]*)/, "Chrome"],
   [/Chrome\/(\d[\d.]*)/, "Chrome"],
-  [/Version\/(\d[\d.]*).*Safari/, "Safari"],
 ];
+
+/** Safari escreve "Version/<versão>" antes de "Safari". Lido sem regex: o texto é curto e a ordem é fixa. */
+function safariFromUserAgent(userAgent: string): { name: string; version: string } | undefined {
+  const label = "Version/";
+  const start = userAgent.indexOf(label);
+  if (start < 0) return undefined;
+  const version = userAgent.slice(start + label.length).split(/[^\d.]/, 1)[0];
+  if (!/^\d/.test(version) || !userAgent.includes("Safari", start)) return undefined;
+  return { name: "Safari", version };
+}
+
+function browserFromUserAgent(userAgent: string): { name: string; version: string } | undefined {
+  const known = BROWSERS.map(([pattern, name]) => ({ name, match: pattern.exec(userAgent) })).find((item) => item.match);
+  if (known?.match) return { name: known.name, version: known.match[1] };
+  return safariFromUserAgent(userAgent);
+}
+
+/** Modelo do Android: o texto entre "Android <versão>; " e "Build/" ou ")". Sem esse fim, não há modelo. */
+function androidModel(userAgent: string): string | undefined {
+  const semi = userAgent.indexOf(";", userAgent.indexOf("Android "));
+  if (semi < 0) return undefined;
+  const rest = userAgent.slice(semi + 1);
+  const stop = rest.search(/Build\/|\)|;/);
+  if (stop < 0 || rest[stop] === ";") return undefined;
+  return rest.slice(0, stop).trim() || undefined;
+}
 
 /** Queda para quando não há `userAgentData`: só o que o texto do user-agent diz com segurança. */
 export function deviceFromUserAgent(userAgent: string): CheckInDevice {
   const device: CheckInDevice = {};
-  const browser = BROWSERS.map(([pattern, name]) => ({ name, match: pattern.exec(userAgent) })).find((item) => item.match);
-  if (browser?.match) {
+  const browser = browserFromUserAgent(userAgent);
+  if (browser) {
     device.browserName = browser.name;
-    device.browserVersion = browser.match[1];
+    device.browserVersion = browser.version;
   }
 
   const android = /Android (\d[\d.]*)/.exec(userAgent);
@@ -43,16 +68,16 @@ export function deviceFromUserAgent(userAgent: string): CheckInDevice {
   if (android) {
     device.operatingSystem = "Android";
     device.operatingSystemVersion = android[1];
-    const model = /Android [^;]*;\s*([^;)]+?)\s*(?:Build\/|\))/.exec(userAgent)?.[1];
+    const model = androidModel(userAgent);
     if (model && model !== GENERIC_MODEL) device.deviceModel = model;
   } else if (ios) {
     device.operatingSystem = "iOS";
-    device.operatingSystemVersion = ios[1].replace(/_/g, ".");
+    device.operatingSystemVersion = ios[1].replaceAll("_", ".");
     device.deviceBrand = "Apple";
     device.deviceModel = /iPad/.test(userAgent) ? "iPad" : "iPhone";
   } else if (mac) {
     device.operatingSystem = "macOS";
-    device.operatingSystemVersion = mac[1].replace(/_/g, ".");
+    device.operatingSystemVersion = mac[1].replaceAll("_", ".");
   } else if (windows) {
     device.operatingSystem = "Windows";
     device.operatingSystemVersion = windows[1];

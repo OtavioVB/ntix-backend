@@ -4,8 +4,20 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { clearSessionTokens, storeSessionTokens } from "../../api/auth";
 import type { ProducerEvent } from "../../api/events";
+import * as checkIns from "../../api/checkIns";
+import * as events from "../../api/events";
 import { ProducerSessionProvider, type ProducerSession } from "../../producer/session";
 import PanelRoutes from "./PanelRoutes";
+
+/** As funções de API seguem reais; só ficam espiáveis para simular a rejeição que o client não captura. */
+vi.mock("../../api/events", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../api/events")>();
+  return { ...actual, getProducerEvents: vi.fn(actual.getProducerEvents) };
+});
+vi.mock("../../api/checkIns", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../api/checkIns")>();
+  return { ...actual, getEventCheckInSummary: vi.fn(actual.getEventCheckInSummary) };
+});
 
 const ADMIN = { id: "admin", name: "Pessoa Administradora", email: "admin@exemplo.test", isAdmin: true, invited: false };
 const LOGGED_IN: Partial<ProducerSession> = { name: "Maré Cultural", slug: "mare-cultural", loggedIn: true, adminEmail: ADMIN.email, team: [ADMIN] };
@@ -249,6 +261,24 @@ describe("portaria com a API (REQ18)", () => {
     renderAt("/painel/portaria");
 
     expect(await screen.findByRole("alert")).toBeInTheDocument();
+  });
+
+  it("rejeição da lista de eventos mostra a mensagem de carregamento", async () => {
+    routeFetch(baseHandlers(() => jsonResponse(200, SUCCESS)));
+    vi.mocked(events.getProducerEvents).mockRejectedValueOnce(new Error("falha inesperada"));
+
+    renderAt("/painel/portaria");
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Não foi possível carregar os eventos.");
+  });
+
+  it("rejeição do resumo mostra o erro do resumo no lugar da contagem", async () => {
+    routeFetch(baseHandlers(() => jsonResponse(200, SUCCESS)));
+    vi.mocked(checkIns.getEventCheckInSummary).mockRejectedValueOnce(new Error("falha inesperada"));
+
+    renderAt("/painel/portaria");
+
+    expect(await screen.findByText("Não foi possível carregar o resumo agora.")).toBeInTheDocument();
   });
 
   it("sem evento publicado, convida a publicar", async () => {

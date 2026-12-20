@@ -58,7 +58,7 @@ public sealed class CheckInRateLimiter
 
     private sealed class Window
     {
-        private readonly object _lock = new();
+        private readonly System.Threading.Lock _lock = new();
         private long _windowStartUtcTicks;
         private int _count;
 

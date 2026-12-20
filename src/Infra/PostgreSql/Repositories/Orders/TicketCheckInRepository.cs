@@ -24,7 +24,6 @@ public sealed class TicketCheckInRepository : ITicketCheckInRepository
     private const int OPERATING_SYSTEM_VERSION_MAX_LENGTH = 32;
     private const int DEVICE_BRAND_MAX_LENGTH = 64;
     private const int DEVICE_MODEL_MAX_LENGTH = 64;
-    private const int STATUS_MAX_LENGTH = 16;
 
     // FOR UPDATE OF t: a trava cai só no ingresso; evento, lote e cliente são lidos sem trava.
     private const string SELECT_TICKET_FOR_CHECK_IN_SQL = """

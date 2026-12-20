@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type ReactNode, type SubmitEvent } from "react";
 import { Button, Icon, Meter, Scene, TextField } from "../../design-system";
 import { checkInTicket, getEventCheckInSummary, type CheckInDevice, type CheckInResult, type EventCheckInSummaryResponse } from "../../api/checkIns";
 import { getProducerEvents, type ProducerEvent } from "../../api/events";
 import { NETWORK_ERROR_CODE } from "../../api/client";
 import { collectCheckInDevice } from "../../features/entry/checkInDevice";
-import { signal, useQrScanner } from "../../features/entry/useQrScanner";
+import { signal, useQrScanner, type ScannerState } from "../../features/entry/useQrScanner";
 import { useProducerSession } from "../../producer/session";
 
 /** Mesmo QR lido de novo pela câmera em seguida é ignorado. Código digitado, vale sempre. */
@@ -65,6 +65,43 @@ function defaultEvent(events: ProducerEvent[], now: number): string {
   return (current ?? latest)?.id ?? "";
 }
 
+/** Texto de abertura do leitor, por estado da câmera. Cada estado mostra uma orientação diferente ao porteiro. */
+function ScannerIntro({ state, onStart }: Readonly<{ state: ScannerState; onStart: () => void }>) {
+  let body: ReactNode;
+  if (state === "DENIED") {
+    body = (
+      <>
+        <span className="entry-scanner__title">A câmera foi bloqueada</span>
+        <span>Libere a câmera para este site nas configurações do navegador e toque de novo. Enquanto isso, dá para digitar o código abaixo.</span>
+        <Button onClick={onStart}>Tentar de novo</Button>
+      </>
+    );
+  } else if (state === "UNAVAILABLE") {
+    body = (
+      <>
+        <span className="entry-scanner__title">Câmera indisponível aqui</span>
+        <span>A leitura precisa de um aparelho com câmera e do site em conexão segura (https). Digite o código do ingresso abaixo.</span>
+      </>
+    );
+  } else {
+    body = (
+      <>
+        <span className="entry-scanner__title">Aponte para o QR Code do ingresso</span>
+        <span>O navegador vai pedir para usar a câmera. A imagem não é gravada nem enviada: só o código lido é conferido.</span>
+        <Button size="lg" arrow disabled={state === "STARTING"} onClick={onStart}>
+          {state === "STARTING" ? "Abrindo a câmera…" : "Abrir câmera"}
+        </Button>
+      </>
+    );
+  }
+  return (
+    <div className="entry-scanner__intro">
+      <span className="entry-scanner__glyph"><Icon name="scan" /></span>
+      {body}
+    </div>
+  );
+}
+
 function ResultCard({ card, onNext }: Readonly<{ card: Card; onNext: () => void }>) {
   return (
     <div className={card.ok ? "entry-result is-ok" : "entry-result is-refused"} role="alert">
@@ -123,6 +160,9 @@ export function RealEntryPage() {
         }
         setEvents(result.data);
         setEventId(defaultEvent(result.data, Date.now()));
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setLoadError(LOAD_ERROR);
       });
     return () => controller.abort();
   }, [slug]);
@@ -131,17 +171,22 @@ export function RealEntryPage() {
   useEffect(() => {
     if (!eventId) return;
     const controller = new AbortController();
-    getEventCheckInSummary(slug, eventId, controller.signal).then((result) => {
-      if (controller.signal.aborted) return;
-      setSummaryError(!result.ok);
-      if (result.ok) setSummary(result.data);
-    });
+    getEventCheckInSummary(slug, eventId, controller.signal)
+      .then((result) => {
+        if (controller.signal.aborted) return;
+        setSummaryError(!result.ok);
+        if (result.ok) setSummary(result.data);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setSummaryError(true);
+      });
     return () => controller.abort();
   }, [slug, eventId, version]);
 
   async function checkIn(code: string): Promise<CheckInResult> {
     try {
-      const device = await (deviceRef.current ??= collectCheckInDevice());
+      deviceRef.current ??= collectCheckInDevice();
+      const device = await deviceRef.current;
       return await checkInTicket(slug, eventId, { ticketCode: code, device });
     } catch {
       return { ok: false, status: 0, notifications: [{ code: NETWORK_ERROR_CODE, message: UNEXPECTED_ERROR }] };
@@ -182,7 +227,7 @@ export function RealEntryPage() {
 
   const scanner = useQrScanner(videoRef, validateScanned, busy || Boolean(card));
 
-  function handleTyped(formEvent: FormEvent) {
+  function handleTyped(formEvent: SubmitEvent<HTMLFormElement>) {
     formEvent.preventDefault();
     if (validate(typed)) setTyped("");
   }
@@ -191,7 +236,7 @@ export function RealEntryPage() {
     setEventId(value);
     setSummary(undefined);
     setSummaryError(false);
-    showCard(undefined);
+    showCard();
   }
 
   if (loadError) {
@@ -266,44 +311,20 @@ export function RealEntryPage() {
             <video ref={videoRef} className="entry-scanner__video" muted playsInline hidden={scanner.state !== "SCANNING"} />
             {scanner.state === "SCANNING" && !locked && <div className="entry-scanner__frame" aria-hidden="true"><span /></div>}
 
-            {scanner.state !== "SCANNING" && !busy && (
-              <div className="entry-scanner__intro">
-                <span className="entry-scanner__glyph"><Icon name="scan" /></span>
-                {scanner.state === "DENIED" ? (
-                  <>
-                    <p className="entry-scanner__title">A câmera foi bloqueada</p>
-                    <p>Libere a câmera para este site nas configurações do navegador e toque de novo. Enquanto isso, dá para digitar o código abaixo.</p>
-                    <Button onClick={scanner.start}>Tentar de novo</Button>
-                  </>
-                ) : scanner.state === "UNAVAILABLE" ? (
-                  <>
-                    <p className="entry-scanner__title">Câmera indisponível aqui</p>
-                    <p>A leitura precisa de um aparelho com câmera e do site em conexão segura (https). Digite o código do ingresso abaixo.</p>
-                  </>
-                ) : (
-                  <>
-                    <p className="entry-scanner__title">Aponte para o QR Code do ingresso</p>
-                    <p>O navegador vai pedir para usar a câmera. A imagem não é gravada nem enviada: só o código lido é conferido.</p>
-                    <Button size="lg" arrow disabled={scanner.state === "STARTING"} onClick={scanner.start}>
-                      {scanner.state === "STARTING" ? "Abrindo a câmera…" : "Abrir câmera"}
-                    </Button>
-                  </>
-                )}
-              </div>
-            )}
+            {scanner.state !== "SCANNING" && !busy && <ScannerIntro state={scanner.state} onStart={scanner.start} />}
 
             {busy && (
-              <div className="entry-scanner__intro" role="status">
+              <output className="entry-scanner__intro">
                 <span className="entry-scanner__glyph"><Icon name="scan" /></span>
-                <p className="entry-scanner__title">Conferindo…</p>
-                <p>Aguarde a resposta. A próxima leitura só começa depois do OK.</p>
-              </div>
+                <span className="entry-scanner__title">Conferindo…</span>
+                <span>Aguarde a resposta. A próxima leitura só começa depois do OK.</span>
+              </output>
             )}
 
             {scanner.state === "SCANNING" && !locked && (
               <Button variant="ghost" className="entry-scanner__stop" onClick={scanner.stop}>Fechar câmera</Button>
             )}
-            {card && <ResultCard card={card} onNext={() => showCard(undefined)} />}
+            {card && <ResultCard card={card} onNext={() => showCard()} />}
           </Scene>
 
           <form className="entry-manual tile" onSubmit={handleTyped}>
