@@ -23,11 +23,11 @@ describe("collectCheckInLocation (REQ18, melhor esforço)", () => {
     await expect(collectCheckInLocation(geo)).resolves.toBeUndefined();
   });
 
-  it("sem resposta nenhuma, a guarda de 3 s devolve undefined", async () => {
+  it("sem resposta nenhuma, a guarda de 15 s devolve undefined", async () => {
     vi.useFakeTimers();
     const geo = { getCurrentPosition: vi.fn() } as unknown as GeolocationLike;
     const pending = collectCheckInLocation(geo);
-    await vi.advanceTimersByTimeAsync(3000);
+    await vi.advanceTimersByTimeAsync(15000);
     await expect(pending).resolves.toBeUndefined();
   });
 
@@ -69,12 +69,12 @@ describe("collectCheckInLocation (REQ18, melhor esforço)", () => {
     }
   });
 
-  it("usa enableHighAccuracy false, timeout 3000 e maximumAge 60000", async () => {
+  it("usa enableHighAccuracy false, timeout 15000 e maximumAge 60000", async () => {
     const geo = geoAnswering({ latitude: 1, longitude: 2 });
     await collectCheckInLocation(geo);
     expect(geo.getCurrentPosition).toHaveBeenCalledWith(expect.any(Function), expect.any(Function), {
       enableHighAccuracy: false,
-      timeout: 3000,
+      timeout: 15000,
       maximumAge: 60000,
     });
   });
