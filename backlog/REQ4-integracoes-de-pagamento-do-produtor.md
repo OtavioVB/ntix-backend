@@ -17,7 +17,7 @@ O domínio de pagamentos fica dividido em quatro requisitos. Este (REQ4) é a fu
 | REQ7 | Pagamento de pedidos | Cobrança no fornecedor eleito pelo ranqueamento do REQ4, com troca para a próxima integração quando a primeira estiver indisponível |
 | REQ8 | Efetivação dos pagamentos | Confirmação pelo fornecedor (webhook), pedido `PAID`, ingressos emitidos e `OrderPaid` na outbox (o extrato fica para o requisito de carteira) |
 
-A jornada completa de compra, com os domínios de eventos, lotes, vitrine e login do cliente (REQ9 a REQ13), está em [docs/jornada-de-compra.md](../docs/jornada-de-compra.md).
+A jornada completa de compra, com os domínios de eventos, lotes, vitrine e login do cliente (REQ9 a REQ13), está em [docs/jornadas/01-compra-do-ingresso.md](../docs/jornadas/01-compra-do-ingresso.md).
 
 ```mermaid
 sequenceDiagram

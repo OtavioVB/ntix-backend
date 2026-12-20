@@ -4,7 +4,7 @@
 - **Área**: comprador / plataforma
 - **Depende de**: cadastro do cliente (`POST /api/v1/customers`, já entregue); REQ5 (infraestrutura de JWT e sessões, reaproveitada)
 - **Habilita**: REQ6 (pedidos), REQ7 (pagamento), REQ13 (pedidos e ingressos do cliente)
-- **Jornada**: passo 3 de 7 da [jornada de compra](../docs/jornada-de-compra.md), em paralelo com REQ9-REQ11
+- **Jornada**: passo 3 de 7 da [jornada de compra](../docs/jornadas/01-compra-do-ingresso.md), em paralelo com REQ9-REQ11
 
 ## Objetivo de Negócio
 

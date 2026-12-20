@@ -4,7 +4,7 @@
 - **Área**: produtor / catálogo
 - **Depende de**: REQ9 (eventos do produtor); REQ4 (ranqueamento de integrações, usado na publicação)
 - **Habilita**: REQ11 (vitrine), REQ6 (pedidos)
-- **Jornada**: passo 2 de 7 da [jornada de compra](../docs/jornada-de-compra.md)
+- **Jornada**: passo 2 de 7 da [jornada de compra](../docs/jornadas/01-compra-do-ingresso.md)
 
 ## Objetivo de Negócio
 

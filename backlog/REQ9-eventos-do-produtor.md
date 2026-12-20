@@ -4,7 +4,7 @@
 - **Área**: produtor / catálogo
 - **Depende de**: REQ5 (autenticação do usuário do produtor)
 - **Habilita**: REQ10 (lotes e publicação), REQ11 (vitrine), REQ6 (pedidos)
-- **Jornada**: passo 1 de 7 da [jornada de compra](../docs/jornada-de-compra.md)
+- **Jornada**: passo 1 de 7 da [jornada de compra](../docs/jornadas/01-compra-do-ingresso.md)
 
 ## Objetivo de Negócio
 

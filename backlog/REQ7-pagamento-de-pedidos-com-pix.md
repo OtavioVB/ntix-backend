@@ -4,7 +4,7 @@
 - **Área**: comprador / pagamentos
 - **Depende de**: REQ6 (criação de pedidos); REQ4 (integrações e ranqueamento); REQ12 (autenticação do cliente)
 - **Habilita**: REQ8 (efetivação)
-- **Jornada**: passo 5 de 7 da [jornada de compra](../docs/jornada-de-compra.md)
+- **Jornada**: passo 5 de 7 da [jornada de compra](../docs/jornadas/01-compra-do-ingresso.md)
 
 ## Objetivo de Negócio
 

@@ -4,7 +4,7 @@
 - **Área**: pagamentos / vendas
 - **Depende de**: REQ7 (pagamento de pedidos com Pix)
 - **Habilita**: REQ13 (pedidos e ingressos do cliente); requisito futuro de carteira e extrato (consome `OrderPaid`)
-- **Jornada**: passo 6 de 7 da [jornada de compra](../docs/jornada-de-compra.md)
+- **Jornada**: passo 6 de 7 da [jornada de compra](../docs/jornadas/01-compra-do-ingresso.md)
 
 ## Objetivo de Negócio
 

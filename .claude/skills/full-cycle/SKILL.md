@@ -90,6 +90,8 @@ Se o requisito tiver tela em `web/` ou o usuário pedir a integração, siga a s
 
 Todo requisito ganha `docs/funcionalidades/REQ<n>-titulo.md`, no modelo de `docs/funcionalidades/README.md` (objetivo, impacto para o cliente, experiência, regras, Mermaid de sequência e de arquitetura), com a linha no índice de `docs/README.md`. É do `docs-writer`: primeira passada pelo requisito e contrato, segunda de consonância com o diff final.
 
+Requisito que expõe ou altera endpoint, ou muda o status de uma jornada (`docs/jornadas/`: personas, status Implementada / Implementada Parcialmente / Não implementada, endpoints, funcionalidades e pontos faltantes), atualiza a jornada afetada no mesmo PR, também pelo `docs-writer`.
+
 ## 5. Entrega
 
 Reporte de forma curta:
