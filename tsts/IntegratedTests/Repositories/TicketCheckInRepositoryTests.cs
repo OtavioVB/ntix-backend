@@ -5,6 +5,7 @@ using IntegratedTests.Support;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using NpgsqlTypes;
+using System.IO;
 
 namespace IntegratedTests.Repositories;
 
@@ -51,6 +52,17 @@ public sealed class TicketCheckInRepositoryTests
         """;
 
     private const string DEVICE_MODEL_SQL = "SELECT device_model FROM orders.ticket_check_in WHERE id_ticket = @id;";
+
+    // TODO(confirmar com dotnet-developer): nomes das colunas de localização do snapshot e da tabela de recusas (REQ18 v2, 013).
+    private const string LOCATION_SQL = "SELECT latitude FROM orders.ticket_check_in WHERE id_ticket = @id;";
+    private const string REFUSAL_WITHOUT_IDS_SQL = """
+        SELECT COUNT(*) FROM orders.ticket_check_in_refusal
+        WHERE refusal_code = @code AND id_ticket IS NULL AND id_event IS NULL AND ticket_code IS NULL;
+        """;
+    private const string REFUSAL_COUNT_BY_TICKET_SQL = "SELECT COUNT(*) FROM orders.ticket_check_in_refusal WHERE id_ticket = @id;";
+    private const string CHECK_IN_COUNT_BY_TICKET_SQL = "SELECT COUNT(*) FROM orders.ticket_check_in WHERE id_ticket = @id;";
+    private const string TICKET_STATUS_BY_ID_SQL = "SELECT status FROM orders.ticket WHERE id_ticket = @id;";
+    private const string MIGRATION_13_FILE = "013-create-ticket-check-in-refusal-and-location.sql";
 
     private readonly PostgreSqlFixture _fixture;
 
@@ -141,7 +153,21 @@ public sealed class TicketCheckInRepositoryTests
             OperatingSystemVersion: "14",
             DeviceBrand: "Samsung",
             DeviceModel: deviceModel,
+            // TODO(confirmar com dotnet-developer): campos novos do snapshot (REQ18 v2), sem localização por padrão.
+            Latitude: null,
+            Longitude: null,
+            AccuracyMeters: null,
             CreatedCorrelationId: Guid.NewGuid());
+    }
+
+    private async Task<object?> ScalarAsync(string sql, params NpgsqlParameter[] parameters)
+    {
+        await using var connection = await _fixture.OpenConnectionAsync();
+        await using var command = new NpgsqlCommand(sql, connection);
+
+        command.Parameters.AddRange(parameters);
+
+        return await command.ExecuteScalarAsync();
     }
 
     private async Task InsertAsync(TicketCheckInModel snapshot)
@@ -326,4 +352,157 @@ public sealed class TicketCheckInRepositoryTests
         // Assert (mesmo 404 de evento inexistente)
         Assert.Null(summary);
     }
+
+    [Fact]
+    public async Task Given_NoLocation_When_Inserting_Should_PersistNullLocationColumns()
+    {
+        // Arrange (REQ18 v2: a localização é opcional e a coluna aceita nulo)
+        var seeded = await GivenTicketAsync();
+        var snapshot = SnapshotOf(seeded, deviceModel: "SM-S918B");
+
+        // Act
+        await InsertAsync(snapshot);
+
+        // Assert
+        var latitude = await ScalarAsync(LOCATION_SQL, new NpgsqlParameter("@id", NpgsqlDbType.Uuid) { Value = seeded.TicketId });
+        Assert.True(latitude is null or DBNull);
+    }
+
+    [Fact]
+    public async Task Given_Location_When_Inserting_Should_PersistCoordinatesAndAccuracy()
+    {
+        // Arrange (valores já arredondados pelo value object no caso de uso)
+        var seeded = await GivenTicketAsync();
+        var snapshot = SnapshotOf(seeded, deviceModel: "SM-S918B") with { Latitude = -8.05428m, Longitude = -34.8813m, AccuracyMeters = 12.5m };
+
+        // Act
+        await InsertAsync(snapshot);
+
+        // Assert (o que foi gravado: lido de volta da coluna)
+        var latitude = await ScalarAsync(LOCATION_SQL, new NpgsqlParameter("@id", NpgsqlDbType.Uuid) { Value = seeded.TicketId });
+
+        Assert.Equal(-8.05428m, Convert.ToDecimal(latitude));
+    }
+
+    [Fact]
+    public async Task Given_RefusalWithoutIds_When_Inserting_Should_PersistNullIdsAndCode()
+    {
+        // Arrange (REQ18 v2: TICKET_CODE_INVALID e TICKET_NOT_FOUND não têm ingresso; a linha existe mesmo assim)
+        var refusal = new TicketCheckInRefusalModel(
+            Id: Guid.NewGuid(),
+            RefusalCode: "TICKET_CODE_INVALID",
+            RefusedAt: DateTime.UtcNow,
+            TicketId: null,
+            TicketCode: null,
+            EventId: null,
+            ProducerId: Guid.NewGuid(),
+            EventTitle: null,
+            TicketEventTitle: null,
+            ProducerUserId: Guid.NewGuid(),
+            ProducerUserName: "João da Portaria",
+            CustomerId: null,
+            CustomerName: null,
+            BatchName: null,
+            IpAddress: null,
+            UserAgent: null,
+            BrowserName: null,
+            BrowserVersion: null,
+            OperatingSystem: null,
+            OperatingSystemVersion: null,
+            DeviceBrand: null,
+            DeviceModel: null,
+            Latitude: null,
+            Longitude: null,
+            AccuracyMeters: null,
+            CreatedCorrelationId: Guid.NewGuid());
+
+        // Act
+        using var scope = _fixture.Services.CreateScope();
+        var unitOfWork = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
+        var repository = scope.ServiceProvider.GetRequiredService<ITicketCheckInRepository>();
+
+        await unitOfWork.BeginTransactionAsync();
+        await repository.InsertRefusalAsync(refusal);
+        await unitOfWork.CommitAsync();
+
+        // Assert (a linha sem ingresso nem evento foi gravada)
+        var count = await ScalarAsync(REFUSAL_WITHOUT_IDS_SQL, new NpgsqlParameter("@code", NpgsqlDbType.Varchar) { Value = "TICKET_CODE_INVALID" });
+        Assert.True(Convert.ToInt64(count) >= 1);
+    }
+
+    [Fact]
+    public async Task Given_CheckInRolledBackAfterRefusal_When_RecordingRefusalInNewTransaction_Should_SurviveAndKeepTicketValid()
+    {
+        // Arrange (REQ18 v2: a recusa é gravada depois do rollback da transação de check-in, em transação própria)
+        var seeded = await GivenTicketAsync();
+
+        using var scope = _fixture.Services.CreateScope();
+        var unitOfWork = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
+        var repository = scope.ServiceProvider.GetRequiredService<ITicketCheckInRepository>();
+
+        await unitOfWork.BeginTransactionAsync();
+        await repository.GetTicketForCheckInAsync(seeded.ProducerId, seeded.TicketCode);
+        await repository.MarkAsUsedAsync(seeded.TicketId);
+        await repository.InsertAsync(SnapshotOf(seeded, "SM-S918B"));
+        await unitOfWork.RollbackAsync();
+
+        // Act
+        await unitOfWork.BeginTransactionAsync();
+        await repository.InsertRefusalAsync(RefusalOf(seeded, "TICKET_ALREADY_USED"));
+        await unitOfWork.CommitAsync();
+
+        // Assert
+        var status = await ScalarAsync(TICKET_STATUS_BY_ID_SQL, new NpgsqlParameter("@id", NpgsqlDbType.Uuid) { Value = seeded.TicketId });
+        var checkIns = await ScalarAsync(CHECK_IN_COUNT_BY_TICKET_SQL, new NpgsqlParameter("@id", NpgsqlDbType.Uuid) { Value = seeded.TicketId });
+        var refusals = await ScalarAsync(REFUSAL_COUNT_BY_TICKET_SQL, new NpgsqlParameter("@id", NpgsqlDbType.Uuid) { Value = seeded.TicketId });
+
+        Assert.Equal("VALID", status);
+        Assert.Equal(0L, Convert.ToInt64(checkIns));
+        Assert.Equal(1L, Convert.ToInt64(refusals));
+    }
+
+    [Fact]
+    public async Task Given_MigrationThirteen_When_RunningItTwice_Should_NotFail()
+    {
+        // Arrange (a 013 é idempotente: IF NOT EXISTS nas tabelas, índices e colunas novas)
+        var script = await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "data", "orders", MIGRATION_13_FILE));
+
+        // Act
+        var firstRun = await Record.ExceptionAsync(() => _fixture.ExecuteAsync(script));
+        var secondRun = await Record.ExceptionAsync(() => _fixture.ExecuteAsync(script));
+
+        // Assert
+        Assert.Null(firstRun);
+        Assert.Null(secondRun);
+    }
+
+    /// <summary>Recusa desnormalizada de um ingresso conhecido (REQ18 v2).</summary>
+    private static TicketCheckInRefusalModel RefusalOf(Seeded seeded, string refusalCode)
+        => new(
+            Id: Guid.NewGuid(),
+            RefusalCode: refusalCode,
+            RefusedAt: DateTime.UtcNow,
+            TicketId: seeded.TicketId,
+            TicketCode: seeded.TicketCode,
+            EventId: seeded.EventId,
+            ProducerId: seeded.ProducerId,
+            EventTitle: "Festival Horizonte",
+            TicketEventTitle: "Festival Horizonte",
+            ProducerUserId: Guid.NewGuid(),
+            ProducerUserName: "João da Portaria",
+            CustomerId: seeded.CustomerId,
+            CustomerName: "Maria Souza",
+            BatchName: "Pista - 1º lote",
+            IpAddress: null,
+            UserAgent: null,
+            BrowserName: null,
+            BrowserVersion: null,
+            OperatingSystem: null,
+            OperatingSystemVersion: null,
+            DeviceBrand: null,
+            DeviceModel: null,
+            Latitude: null,
+            Longitude: null,
+            AccuracyMeters: null,
+            CreatedCorrelationId: Guid.NewGuid());
 }

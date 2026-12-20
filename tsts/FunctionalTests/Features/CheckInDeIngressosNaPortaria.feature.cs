@@ -119,7 +119,7 @@ namespace FunctionalTests.Features
         
         private static global::Reqnroll.Formatters.RuntimeSupport.FeatureLevelCucumberMessages InitializeCucumberMessages()
         {
-            return new global::Reqnroll.Formatters.RuntimeSupport.FeatureLevelCucumberMessages("Features/CheckInDeIngressosNaPortaria.feature.ndjson", 11);
+            return new global::Reqnroll.Formatters.RuntimeSupport.FeatureLevelCucumberMessages("Features/CheckInDeIngressosNaPortaria.feature.ndjson", 16);
         }
         
         async global::System.Threading.Tasks.Task global::Xunit.IAsyncLifetime.InitializeAsync()
@@ -484,6 +484,195 @@ namespace FunctionalTests.Features
 #line hidden
 #line 56
     await testRunner.ThenAsync("vê 2 ingressos emitidos e 1 entrada", ((string)(null)), ((global::Reqnroll.Table)(null)), "Então ");
+#line hidden
+            }
+            await this.ScenarioCleanupAsync();
+        }
+        
+        [global::Xunit.SkippableFactAttribute(DisplayName="Entrada liberada sem a localização de quem lê")]
+        [global::Xunit.TraitAttribute("FeatureTitle", "Check-in de ingressos na portaria")]
+        [global::Xunit.TraitAttribute("Description", "Entrada liberada sem a localização de quem lê")]
+        public async global::System.Threading.Tasks.Task EntradaLiberadaSemALocalizacaoDeQuemLe()
+        {
+            string[] tagsOfScenario = ((string[])(null));
+            global::System.Collections.Specialized.OrderedDictionary argumentsOfScenario = new global::System.Collections.Specialized.OrderedDictionary();
+            string pickleIndex = "9";
+            global::Reqnroll.ScenarioInfo scenarioInfo = new global::Reqnroll.ScenarioInfo("Entrada liberada sem a localização de quem lê", null, tagsOfScenario, argumentsOfScenario, featureTags, pickleIndex);
+            string[] tagsOfRule = ((string[])(null));
+            global::Reqnroll.RuleInfo ruleInfo = null;
+#line 58
+  this.ScenarioInitialize(scenarioInfo, ruleInfo);
+#line hidden
+            if ((global::Reqnroll.TagHelper.ContainsIgnoreTag(scenarioInfo.CombinedTags) || global::Reqnroll.TagHelper.ContainsIgnoreTag(featureTags)))
+            {
+                await testRunner.SkipScenarioAsync();
+            }
+            else
+            {
+                await this.ScenarioStartAsync();
+#line 7
+  await this.FeatureBackgroundAsync();
+#line hidden
+#line 59
+    await testRunner.WhenAsync("a portaria da \"Maré Portaria\" valida o primeiro ingresso do pedido \"PRTNX7K2QH\" s" +
+                        "em a localização de quem lê", ((string)(null)), ((global::Reqnroll.Table)(null)), "Quando ");
+#line hidden
+#line 60
+    await testRunner.ThenAsync("a entrada é liberada para \"Maria da Silva\"", ((string)(null)), ((global::Reqnroll.Table)(null)), "Então ");
+#line hidden
+#line 61
+    await testRunner.AndAsync("a entrada fica registrada sem localização", ((string)(null)), ((global::Reqnroll.Table)(null)), "E ");
+#line hidden
+            }
+            await this.ScenarioCleanupAsync();
+        }
+        
+        [global::Xunit.SkippableFactAttribute(DisplayName="Entrada liberada registra a localização de quem leu")]
+        [global::Xunit.TraitAttribute("FeatureTitle", "Check-in de ingressos na portaria")]
+        [global::Xunit.TraitAttribute("Description", "Entrada liberada registra a localização de quem leu")]
+        public async global::System.Threading.Tasks.Task EntradaLiberadaRegistraALocalizacaoDeQuemLeu()
+        {
+            string[] tagsOfScenario = ((string[])(null));
+            global::System.Collections.Specialized.OrderedDictionary argumentsOfScenario = new global::System.Collections.Specialized.OrderedDictionary();
+            string pickleIndex = "10";
+            global::Reqnroll.ScenarioInfo scenarioInfo = new global::Reqnroll.ScenarioInfo("Entrada liberada registra a localização de quem leu", null, tagsOfScenario, argumentsOfScenario, featureTags, pickleIndex);
+            string[] tagsOfRule = ((string[])(null));
+            global::Reqnroll.RuleInfo ruleInfo = null;
+#line 63
+  this.ScenarioInitialize(scenarioInfo, ruleInfo);
+#line hidden
+            if ((global::Reqnroll.TagHelper.ContainsIgnoreTag(scenarioInfo.CombinedTags) || global::Reqnroll.TagHelper.ContainsIgnoreTag(featureTags)))
+            {
+                await testRunner.SkipScenarioAsync();
+            }
+            else
+            {
+                await this.ScenarioStartAsync();
+#line 7
+  await this.FeatureBackgroundAsync();
+#line hidden
+#line 64
+    await testRunner.WhenAsync("a portaria da \"Maré Portaria\" valida o primeiro ingresso do pedido \"PRTNX7K2QH\" c" +
+                        "om a localização de quem lê", ((string)(null)), ((global::Reqnroll.Table)(null)), "Quando ");
+#line hidden
+#line 65
+    await testRunner.ThenAsync("a entrada é liberada para \"Maria da Silva\"", ((string)(null)), ((global::Reqnroll.Table)(null)), "Então ");
+#line hidden
+#line 66
+    await testRunner.AndAsync("a entrada fica registrada com a localização de quem leu", ((string)(null)), ((global::Reqnroll.Table)(null)), "E ");
+#line hidden
+            }
+            await this.ScenarioCleanupAsync();
+        }
+        
+        [global::Xunit.SkippableFactAttribute(DisplayName="Recusa de ingresso já utilizado fica registrada na portaria")]
+        [global::Xunit.TraitAttribute("FeatureTitle", "Check-in de ingressos na portaria")]
+        [global::Xunit.TraitAttribute("Description", "Recusa de ingresso já utilizado fica registrada na portaria")]
+        public async global::System.Threading.Tasks.Task RecusaDeIngressoJaUtilizadoFicaRegistradaNaPortaria()
+        {
+            string[] tagsOfScenario = ((string[])(null));
+            global::System.Collections.Specialized.OrderedDictionary argumentsOfScenario = new global::System.Collections.Specialized.OrderedDictionary();
+            string pickleIndex = "11";
+            global::Reqnroll.ScenarioInfo scenarioInfo = new global::Reqnroll.ScenarioInfo("Recusa de ingresso já utilizado fica registrada na portaria", null, tagsOfScenario, argumentsOfScenario, featureTags, pickleIndex);
+            string[] tagsOfRule = ((string[])(null));
+            global::Reqnroll.RuleInfo ruleInfo = null;
+#line 68
+  this.ScenarioInitialize(scenarioInfo, ruleInfo);
+#line hidden
+            if ((global::Reqnroll.TagHelper.ContainsIgnoreTag(scenarioInfo.CombinedTags) || global::Reqnroll.TagHelper.ContainsIgnoreTag(featureTags)))
+            {
+                await testRunner.SkipScenarioAsync();
+            }
+            else
+            {
+                await this.ScenarioStartAsync();
+#line 7
+  await this.FeatureBackgroundAsync();
+#line hidden
+#line 69
+    await testRunner.GivenAsync("que o primeiro ingresso do pedido \"PRTNX7K2QH\" já entrou", ((string)(null)), ((global::Reqnroll.Table)(null)), "Dado ");
+#line hidden
+#line 70
+    await testRunner.WhenAsync("a portaria da \"Maré Portaria\" valida o primeiro ingresso do pedido \"PRTNX7K2QH\"", ((string)(null)), ((global::Reqnroll.Table)(null)), "Quando ");
+#line hidden
+#line 71
+    await testRunner.ThenAsync("a entrada é recusada porque o ingresso já foi utilizado", ((string)(null)), ((global::Reqnroll.Table)(null)), "Então ");
+#line hidden
+#line 72
+    await testRunner.AndAsync("a recusa fica registrada na portaria", ((string)(null)), ((global::Reqnroll.Table)(null)), "E ");
+#line hidden
+            }
+            await this.ScenarioCleanupAsync();
+        }
+        
+        [global::Xunit.SkippableFactAttribute(DisplayName="Código com caractere de controle é recusado e não fica registrado")]
+        [global::Xunit.TraitAttribute("FeatureTitle", "Check-in de ingressos na portaria")]
+        [global::Xunit.TraitAttribute("Description", "Código com caractere de controle é recusado e não fica registrado")]
+        public async global::System.Threading.Tasks.Task CodigoComCaractereDeControleERecusadoENaoFicaRegistrado()
+        {
+            string[] tagsOfScenario = ((string[])(null));
+            global::System.Collections.Specialized.OrderedDictionary argumentsOfScenario = new global::System.Collections.Specialized.OrderedDictionary();
+            string pickleIndex = "12";
+            global::Reqnroll.ScenarioInfo scenarioInfo = new global::Reqnroll.ScenarioInfo("Código com caractere de controle é recusado e não fica registrado", null, tagsOfScenario, argumentsOfScenario, featureTags, pickleIndex);
+            string[] tagsOfRule = ((string[])(null));
+            global::Reqnroll.RuleInfo ruleInfo = null;
+#line 74
+  this.ScenarioInitialize(scenarioInfo, ruleInfo);
+#line hidden
+            if ((global::Reqnroll.TagHelper.ContainsIgnoreTag(scenarioInfo.CombinedTags) || global::Reqnroll.TagHelper.ContainsIgnoreTag(featureTags)))
+            {
+                await testRunner.SkipScenarioAsync();
+            }
+            else
+            {
+                await this.ScenarioStartAsync();
+#line 7
+  await this.FeatureBackgroundAsync();
+#line hidden
+#line 75
+    await testRunner.WhenAsync("a portaria da \"Maré Portaria\" valida o primeiro ingresso do pedido \"PRTNX7K2QH\" c" +
+                        "om caractere de controle no código", ((string)(null)), ((global::Reqnroll.Table)(null)), "Quando ");
+#line hidden
+#line 76
+    await testRunner.ThenAsync("a entrada é recusada porque o código do ingresso não é válido", ((string)(null)), ((global::Reqnroll.Table)(null)), "Então ");
+#line hidden
+#line 77
+    await testRunner.AndAsync("o código lido não fica registrado na portaria", ((string)(null)), ((global::Reqnroll.Table)(null)), "E ");
+#line hidden
+            }
+            await this.ScenarioCleanupAsync();
+        }
+        
+        [global::Xunit.SkippableFactAttribute(DisplayName="Leitura grande demais é recusada")]
+        [global::Xunit.TraitAttribute("FeatureTitle", "Check-in de ingressos na portaria")]
+        [global::Xunit.TraitAttribute("Description", "Leitura grande demais é recusada")]
+        public async global::System.Threading.Tasks.Task LeituraGrandeDemaisERecusada()
+        {
+            string[] tagsOfScenario = ((string[])(null));
+            global::System.Collections.Specialized.OrderedDictionary argumentsOfScenario = new global::System.Collections.Specialized.OrderedDictionary();
+            string pickleIndex = "13";
+            global::Reqnroll.ScenarioInfo scenarioInfo = new global::Reqnroll.ScenarioInfo("Leitura grande demais é recusada", null, tagsOfScenario, argumentsOfScenario, featureTags, pickleIndex);
+            string[] tagsOfRule = ((string[])(null));
+            global::Reqnroll.RuleInfo ruleInfo = null;
+#line 79
+  this.ScenarioInitialize(scenarioInfo, ruleInfo);
+#line hidden
+            if ((global::Reqnroll.TagHelper.ContainsIgnoreTag(scenarioInfo.CombinedTags) || global::Reqnroll.TagHelper.ContainsIgnoreTag(featureTags)))
+            {
+                await testRunner.SkipScenarioAsync();
+            }
+            else
+            {
+                await this.ScenarioStartAsync();
+#line 7
+  await this.FeatureBackgroundAsync();
+#line hidden
+#line 80
+    await testRunner.WhenAsync("a portaria da \"Maré Portaria\" envia uma leitura de 5 KB para o primeiro ingresso " +
+                        "do pedido \"PRTNX7K2QH\"", ((string)(null)), ((global::Reqnroll.Table)(null)), "Quando ");
+#line hidden
+#line 81
+    await testRunner.ThenAsync("a leitura é recusada por ser grande demais", ((string)(null)), ((global::Reqnroll.Table)(null)), "Então ");
 #line hidden
             }
             await this.ScenarioCleanupAsync();

@@ -13,6 +13,8 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using NSubstitute;
 using System.Security.Claims;
+using System.Text;
+using System.Text.Json;
 using UnitTests.Support;
 using WebApi.Controllers;
 using WebApi.Controllers.Payloads;
@@ -80,8 +82,20 @@ public sealed class ProducerCheckInsV1ControllerTests
         => _checkInUseCase.ExecuteAsync(Arg.Any<CheckInTicketUseCaseInput>(), Arg.Any<AuditableInfoValueObject>(), Arg.Any<CancellationToken>())
             .Returns(result);
 
+    /// <summary>Corpo JSON válido da leitura, enviado pelo HttpContext como o servidor faz (a ação lê o corpo à mão).</summary>
     private Task<IActionResult> CheckInAsync(string ticketCode = CheckInTestData.TICKET_CODE)
-        => _controller.CheckInTicketAsync(
+        => CheckInWithRawBodyAsync(JsonSerializer.Serialize(
+            new CheckInTicketV1Request(ticketCode, new CheckInDeviceV1Request(BrowserName: "Chrome", DeviceModel: "SM-S918B")),
+            JsonSerializerOptions.Web));
+
+    private Task<IActionResult> CheckInWithRawBodyAsync(string json)
+    {
+        var bytes = Encoding.UTF8.GetBytes(json);
+
+        _httpContext.Request.Body = new MemoryStream(bytes);
+        _httpContext.Request.ContentLength = bytes.Length;
+
+        return _controller.CheckInTicketAsync(
             _checkInUseCase,
             _rateLimiter,
             ProducerSessionTestData.PRODUCER_SLUG,
@@ -89,8 +103,8 @@ public sealed class ProducerCheckInsV1ControllerTests
             ProducerSessionTestData.CORRELATION_ID,
             ProducerSessionTestData.ORIGIN_SERVICE,
             ProducerSessionTestData.REQUESTED_AT,
-            "203.0.113.10",
-            new CheckInTicketV1Request(ticketCode, new CheckInDeviceV1Request(BrowserName: "Chrome", DeviceModel: "SM-S918B")));
+            "203.0.113.10");
+    }
 
     [Fact]
     public async Task Given_EntryReleased_When_CheckingIn_Should_RespondOkWithOwnerNameAndNoStore()
@@ -105,6 +119,46 @@ public sealed class ProducerCheckInsV1ControllerTests
         Assert.Equal(200, StatusOf(result));
         Assert.Equal(CheckInTestData.CUSTOMER_NAME, Assert.IsType<CheckInTicketOutput>(BodyOf(result)).CustomerName!.Value.Value);
         Assert.Equal(NO_STORE, _httpContext.Response.Headers[CACHE_CONTROL].ToString());
+    }
+
+    [Fact]
+    public async Task Given_BodyLargerThan4096Bytes_When_CheckingIn_Should_Respond413WithoutBodyAndNotCallUseCase()
+    {
+        // Arrange (teto de 4 KB: o excedente é recusado antes do caso de uso, sem corpo JSON na resposta)
+        var json = JsonSerializer.Serialize(new CheckInTicketV1Request(new string('A', 5000)), JsonSerializerOptions.Web);
+
+        // Act
+        var result = await CheckInWithRawBodyAsync(json);
+
+        // Assert
+        Assert.Equal(413, StatusOf(result));
+        Assert.Null(BodyOf(result));
+        await _checkInUseCase.DidNotReceiveWithAnyArgs().ExecuteAsync(default!, default!, default);
+    }
+
+    [Fact]
+    public async Task Given_MalformedBody_When_CheckingIn_Should_Respond400InvalidCodeWithoutEchoingTheValue()
+    {
+        // Arrange (corpo quebrado vira requisição sem código; a validação recusa como código inválido)
+        const string malformed = "{\"ticketCode\": <script>alert(1)</script>";
+        ReturnsCheckIn(Error("TICKET_CODE_INVALID"));
+
+        // Act
+        var result = await CheckInWithRawBodyAsync(malformed);
+
+        // Assert
+        Assert.Equal(400, StatusOf(result));
+        await _checkInUseCase.Received(1).ExecuteAsync(
+            Arg.Is<CheckInTicketUseCaseInput>(input => !input.TicketCode.IsValid),
+            Arg.Any<AuditableInfoValueObject>(),
+            Arg.Any<CancellationToken>());
+
+        // O valor recebido não volta na resposta
+        var notifications = Property(BodyOf(result), "Notifications") as System.Collections.IEnumerable;
+        var serialized = JsonSerializer.Serialize(BodyOf(result), JsonSerializerOptions.Web);
+
+        Assert.DoesNotContain("<script>", serialized);
+        Assert.NotNull(notifications);
     }
 
     [Fact]

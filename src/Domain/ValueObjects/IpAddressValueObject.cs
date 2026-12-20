@@ -36,7 +36,7 @@ public readonly struct IpAddressValueObject
     {
         var normalized = value?.Trim();
 
-        if (string.IsNullOrEmpty(normalized) || normalized.Length > MAX_LENGTH || !IPAddress.TryParse(normalized, out _))
+        if (string.IsNullOrEmpty(normalized) || normalized.Length > MAX_LENGTH || normalized.Contains('%') || !IPAddress.TryParse(normalized, out _))
         {
             var notification = Notification.Error(code: IP_ADDRESS_INVALID_NOTIFICATION_CODE, message: IP_ADDRESS_INVALID_NOTIFICATION_MESSAGE);
 

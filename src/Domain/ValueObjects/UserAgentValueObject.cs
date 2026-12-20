@@ -34,7 +34,7 @@ public readonly struct UserAgentValueObject
     {
         var normalized = value?.Trim();
 
-        if (string.IsNullOrEmpty(normalized))
+        if (string.IsNullOrEmpty(normalized) || !CheckInTextRules.HasOnlyUserAgentCharacters(normalized))
         {
             var notification = Notification.Error(code: USER_AGENT_INVALID_NOTIFICATION_CODE, message: USER_AGENT_INVALID_NOTIFICATION_MESSAGE);
 

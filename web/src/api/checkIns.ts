@@ -11,8 +11,11 @@ export type CheckInDevice = {
   deviceModel?: string;
 };
 
-/** `CheckInTicketV1Request` do OpenAPI. O código é normalizado pela API (trim e maiúsculas). */
-export type CheckInTicketRequest = { ticketCode: string; device?: CheckInDevice };
+/** Posição do operador na leitura (melhor esforço). `accuracyMeters` só vai quando o navegador informou. */
+export type CheckInLocation = { latitude: number; longitude: number; accuracyMeters?: number };
+
+/** `CheckInTicketV1Request` do OpenAPI. O código é normalizado pela API (trim e maiúsculas). `location` só vai quando houver. */
+export type CheckInTicketRequest = { ticketCode: string; device?: CheckInDevice; location?: CheckInLocation };
 
 /** Sucesso (200): o dono do ingresso e quem validou. `customerName` é o nome do perfil do cliente. */
 export type CheckInTicketResponse = { ticketCode: string; customerName: string; batchName: string; checkedInAt: string; validatedBy: string };

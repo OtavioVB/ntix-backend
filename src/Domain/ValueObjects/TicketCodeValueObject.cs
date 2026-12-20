@@ -30,21 +30,42 @@ public readonly struct TicketCodeValueObject
     public const int LENGTH = 12;
     public const string ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
 
-    private const string TICKET_CODE_INVALID_NOTIFICATION_CODE = "TICKET_CODE_INVALID";
+    public const string TICKET_CODE_INVALID_NOTIFICATION_CODE = "TICKET_CODE_INVALID";
     private const string TICKET_CODE_INVALID_NOTIFICATION_MESSAGE = "O código do ingresso não segue o formato gravado.";
 
     public static TicketCodeValueObject Generate()
         => new(isValid: true, methodResult: MethodResult.Success(), value: new string(RandomNumberGenerator.GetItems<char>(ALPHABET, LENGTH)));
 
+    // Teto antes de varrer: o texto do QR vem de fora e não pode custar leitura longa nem chegar a uma coluna.
+    private const int INPUT_MAX_LENGTH = 64;
+
+    /// <summary>
+    /// Lê o código lido do QR. Recusa texto longo demais antes de qualquer varredura, faz trim e maiúsculas e só aceita o alfabeto e
+    /// o tamanho do código. O valor bruto nunca sai daqui: erro e log trazem só o código de notificação.
+    /// </summary>
     public static TicketCodeValueObject Build(string? value)
     {
-        if (value is null || value.Length != LENGTH || !value.All(character => ALPHABET.Contains(character)))
-        {
-            var notification = Notification.Error(TICKET_CODE_INVALID_NOTIFICATION_CODE, TICKET_CODE_INVALID_NOTIFICATION_MESSAGE);
+        if (value is null || value.Length > INPUT_MAX_LENGTH)
+            return Invalid();
 
-            return new TicketCodeValueObject(isValid: false, methodResult: MethodResult.Error([notification]));
-        }
+        var trimmed = value.Trim();
 
-        return new TicketCodeValueObject(isValid: true, methodResult: MethodResult.Success(), value: value);
+        // ASCII antes de maiusculizar: caracteres como 'ſ' viram letras do alfabeto no ToUpperInvariant.
+        if (trimmed.Length != LENGTH || !trimmed.All(character => character is < '\u0080' and (>= '0' and <= '9' or >= 'A' and <= 'Z' or >= 'a' and <= 'z')))
+            return Invalid();
+
+        var normalized = trimmed.ToUpperInvariant();
+
+        if (!normalized.All(character => ALPHABET.Contains(character)))
+            return Invalid();
+
+        return new TicketCodeValueObject(isValid: true, methodResult: MethodResult.Success(), value: normalized);
+    }
+
+    private static TicketCodeValueObject Invalid()
+    {
+        var notification = Notification.Error(TICKET_CODE_INVALID_NOTIFICATION_CODE, TICKET_CODE_INVALID_NOTIFICATION_MESSAGE);
+
+        return new TicketCodeValueObject(isValid: false, methodResult: MethodResult.Error([notification]));
     }
 }

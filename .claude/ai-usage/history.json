@@ -2,9 +2,9 @@
   "pricesAsOf": "2026-11-03",
   "totals": {
     "sessions": 25,
-    "tokens": 6636174,
-    "costUsd": 273.354,
-    "updatedAt": "2026-12-20T16:26:54.505Z"
+    "tokens": 7104479,
+    "costUsd": 277.0794,
+    "updatedAt": "2026-12-20T22:08:44.355Z"
   },
   "sessions": {
     "02932cfd-6c34-432c-91a3-1f9e0c51667f": {
@@ -628,28 +628,38 @@
     "75b0ae6d-4d32-4844-af07-a7baacdd29c0": {
       "name": "Check-in de ingressos via QR Code",
       "startedAt": "2026-12-20T15:51:26.906Z",
-      "endedAt": "2026-12-20T16:26:53.679Z",
+      "endedAt": "2026-12-20T22:08:43.392Z",
       "prs": [
-        46
+        46,
+        47
       ],
       "models": {
         "claude-opus-5-5": {
-          "input": 124,
-          "output": 43699,
-          "cacheRead": 10372196,
+          "input": 222,
+          "output": 65362,
+          "cacheRead": 18745507,
           "cacheCreate5m": 0,
-          "cacheCreate1h": 236270,
-          "tokens": 43823,
-          "costUsd": 4.8391
+          "cacheCreate1h": 343341,
+          "tokens": 65584,
+          "costUsd": 7.804
+        },
+        "claude-haiku-5-5": {
+          "input": 84,
+          "output": 34144,
+          "cacheRead": 7845926,
+          "cacheCreate5m": 0,
+          "cacheCreate1h": 226939,
+          "tokens": 34228,
+          "costUsd": 0.1409
         }
       },
       "subagents": {
-        "runs": 8,
-        "tokens": 485150,
-        "costUsd": 0.7847
+        "runs": 19,
+        "tokens": 897466,
+        "costUsd": 1.4043
       },
-      "tokens": 528973,
-      "costUsd": 5.6238
+      "tokens": 997278,
+      "costUsd": 9.3492
     }
   },
   "prs": [
@@ -1757,6 +1767,148 @@
         "durationMinutes": 35,
         "tokens": 528973,
         "costUsd": 5.6238,
+        "pricesAsOf": "2026-11-03"
+      }
+    },
+    {
+      "pr": 47,
+      "url": "https://github.com/OtavioVB/ntix-backend/pull/47",
+      "branch": "feat/req18-ajustes-geo-erros",
+      "recordedAt": "2026-12-20T22:08:44.279Z",
+      "commit": "9a4ba94",
+      "sessions": [
+        {
+          "id": "75b0ae6d-4d32-4844-af07-a7baacdd29c0",
+          "name": "Check-in de ingressos via QR Code",
+          "startedAt": "2026-12-20T15:51:26.906Z",
+          "endedAt": "2026-12-20T22:08:43.392Z",
+          "closed": false,
+          "durationMinutes": 377,
+          "models": {
+            "claude-opus-5-5": {
+              "input": 222,
+              "output": 65362,
+              "cacheRead": 18745507,
+              "cacheCreate5m": 0,
+              "cacheCreate1h": 343341,
+              "tokens": 65584,
+              "costUsd": 7.804
+            },
+            "claude-haiku-5-5": {
+              "input": 84,
+              "output": 34144,
+              "cacheRead": 7845926,
+              "cacheCreate5m": 0,
+              "cacheCreate1h": 226939,
+              "tokens": 34228,
+              "costUsd": 0.1409
+            }
+          },
+          "subagents": [
+            {
+              "type": "architect",
+              "model": "claude-haiku-5-5",
+              "runs": 2,
+              "files": 0,
+              "tokens": 85158,
+              "costUsd": 0.0786
+            },
+            {
+              "type": "docs-writer",
+              "model": "claude-haiku-5-5",
+              "runs": 2,
+              "files": 5,
+              "tokens": 67934,
+              "costUsd": 0.0866
+            },
+            {
+              "type": "gateway-developer",
+              "model": "claude-haiku-5-5",
+              "runs": 2,
+              "files": 2,
+              "tokens": 14423,
+              "costUsd": 0.0213
+            },
+            {
+              "type": "test-engineer",
+              "model": "claude-haiku-5-5",
+              "runs": 2,
+              "files": 19,
+              "tokens": 272983,
+              "costUsd": 0.5725
+            },
+            {
+              "type": "harness-optimizer",
+              "model": "claude-haiku-5-5",
+              "runs": 3,
+              "files": 3,
+              "tokens": 25098,
+              "costUsd": 0.0507
+            },
+            {
+              "type": "react-developer",
+              "model": "claude-haiku-5-5",
+              "runs": 3,
+              "files": 12,
+              "tokens": 126232,
+              "costUsd": 0.1636
+            },
+            {
+              "type": "dotnet-developer",
+              "model": "claude-haiku-5-5",
+              "runs": 3,
+              "files": 16,
+              "tokens": 279795,
+              "costUsd": 0.3963
+            },
+            {
+              "type": "security-reviewer",
+              "model": "claude-haiku-5-5",
+              "runs": 2,
+              "files": 0,
+              "tokens": 25843,
+              "costUsd": 0.0349
+            }
+          ]
+        }
+      ],
+      "lines": {
+        ".claude": {
+          "add": 24,
+          "del": 15,
+          "files": 2
+        },
+        "data": {
+          "add": 44,
+          "del": 0,
+          "files": 1
+        },
+        "docs": {
+          "add": 85,
+          "del": 36,
+          "files": 2
+        },
+        "src": {
+          "add": 574,
+          "del": 62,
+          "files": 22
+        },
+        "tsts": {
+          "add": 1387,
+          "del": 12,
+          "files": 14
+        },
+        "web": {
+          "add": 258,
+          "del": 7,
+          "files": 5
+        }
+      },
+      "totals": {
+        "sessions": 1,
+        "durationMinutes": 377,
+        "tokens": 997278,
+        "costUsd": 9.3492,
         "pricesAsOf": "2026-11-03"
       }
     }

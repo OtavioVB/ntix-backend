@@ -13,6 +13,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using WebApi.Authentication;
 using WebApi.Controllers.Payloads;
+using System.Text.Json;
 using WebApi.RateLimit;
 
 namespace WebApi.Controllers;
@@ -29,6 +30,9 @@ public sealed class ProducerCheckInsV1Controller : RateLimitedApiController
 {
     private const int CLIENT_CLOSED_REQUEST_STATUS_CODE = 499;
 
+    // Corpo do check-in limitado a 4 KB (contrato v2); o gateway já limita no mesmo tamanho.
+    private const int CHECK_IN_REQUEST_MAX_BYTES = 4096;
+
     private const string CACHE_CONTROL_HEADER = "Cache-Control";
     private const string NO_STORE_CACHE_CONTROL = "no-store";
 
@@ -39,6 +43,9 @@ public sealed class ProducerCheckInsV1Controller : RateLimitedApiController
 
     /// <summary>Valida a entrada de um ingresso no evento. 200 com o dono do ingresso; recusas de regra em 409, com o <c>refusal</c> quando há. 429 ao passar de 5 por segundo por sessão.</summary>
     [HttpPost]
+    [RequestSizeLimit(CHECK_IN_REQUEST_MAX_BYTES)]
+    // Corpo lido à mão (ver ReadBodyAsync), então o tipo é declarado aqui para o OpenAPI montar o requestBody.
+    [Consumes(typeof(CheckInTicketV1Request), "application/json")]
     public async Task<IActionResult> CheckInTicketAsync(
         [FromServices] IUseCase<CheckInTicketUseCaseInput, CheckInTicketOutput> useCase,
         [FromServices] CheckInRateLimiter rateLimiter,
@@ -48,7 +55,6 @@ public sealed class ProducerCheckInsV1Controller : RateLimitedApiController
         [FromHeader(Name = AuditableInfoValueObject.ORIGIN_SERVICE_HEADER_KEY)] string? originService,
         [FromHeader(Name = AuditableInfoValueObject.REQUESTED_AT_HEADER_KEY)] string? requestedAt,
         [FromHeader(Name = REAL_IP_HEADER_KEY)] string? realIp,
-        [FromBody] CheckInTicketV1Request request,
         CancellationToken cancellationToken = default)
     {
         // Dado do cliente (nome do perfil) na resposta: no-store vale também nas respostas de erro.
@@ -60,7 +66,15 @@ public sealed class ProducerCheckInsV1Controller : RateLimitedApiController
         if (!rateLimit.IsAllowed)
             return RateLimitExceeded(rateLimit.RetryAfterSeconds);
 
+        // Corpo lido aqui, e não por [FromBody]: o estouro do limite vira 413 sem corpo, e não 400 do model binding (mesmo padrão do webhook).
+        var body = await ReadBodyAsync(cancellationToken);
+
+        if (body is null)
+            return StatusCode(StatusCodes.Status413RequestEntityTooLarge);
+
+        var request = DeserializeRequest(body);
         var device = request.Device;
+        var location = request.Location;
 
         var result = await useCase.ExecuteAsync(
             input: CheckInTicketUseCaseInput.Create(
@@ -75,7 +89,11 @@ public sealed class ProducerCheckInsV1Controller : RateLimitedApiController
                     deviceBrand: device?.DeviceBrand,
                     deviceModel: device?.DeviceModel,
                     ipAddress: realIp,
-                    userAgent: Request.Headers.UserAgent.ToString())),
+                    userAgent: Request.Headers.UserAgent.ToString()),
+                location: OperatorLocationValueObject.Build(
+                    latitude: location?.Latitude,
+                    longitude: location?.Longitude,
+                    accuracyMeters: location?.AccuracyMeters)),
             auditableInfo: AuditableInfoValueObject.Build(
                 correlationId: correlationId,
                 originService: originService,
@@ -116,6 +134,41 @@ public sealed class ProducerCheckInsV1Controller : RateLimitedApiController
             return ToSummaryErrorResult(result.Notifications);
 
         return Ok(result.Output!);
+    }
+
+    // Lê até o limite + 1 byte: acima do limite devolve nulo, sem guardar o corpo inteiro.
+    private async Task<byte[]?> ReadBodyAsync(CancellationToken cancellationToken)
+    {
+        if (Request.ContentLength is > CHECK_IN_REQUEST_MAX_BYTES)
+            return null;
+
+        var buffer = new byte[CHECK_IN_REQUEST_MAX_BYTES + 1];
+        var total = 0;
+
+        while (total < buffer.Length)
+        {
+            var read = await Request.Body.ReadAsync(buffer.AsMemory(total), cancellationToken);
+
+            if (read == 0)
+                break;
+
+            total += read;
+        }
+
+        return total > CHECK_IN_REQUEST_MAX_BYTES ? null : buffer[..total];
+    }
+
+    // Corpo malformado não vaza detalhe: vira requisição sem código, que a validação recusa como código inválido.
+    private static CheckInTicketV1Request DeserializeRequest(byte[] body)
+    {
+        try
+        {
+            return JsonSerializer.Deserialize<CheckInTicketV1Request>(body, JsonSerializerOptions.Web) ?? new CheckInTicketV1Request(TicketCode: null);
+        }
+        catch (JsonException)
+        {
+            return new CheckInTicketV1Request(TicketCode: null);
+        }
     }
 
     private ObjectResult ToCheckInErrorResult(INotification[] notifications, CheckInRefusalOutput? refusal)
