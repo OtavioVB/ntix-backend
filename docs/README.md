@@ -157,6 +157,10 @@ Logs, traces, métricas e dashboards ficam no Grafana, em <http://localhost:3000
 
 As justificativas das dependências estão em [rfcs](rfcs).
 
+## Personas e jornadas
+
+Quem usa a Ntix (Produtora, Cliente, Plataforma e Afiliado), o status de cada persona e as jornadas da plataforma, da mais crítica para a menos crítica, com o que já funciona e o que falta: [jornadas](jornadas/README.md).
+
 ## Funcionalidades
 
 Cada requisito entregue tem um documento em linguagem de negócio, com a experiência de quem usa e diagramas de sequência e de arquitetura: [funcionalidades](funcionalidades/README.md).

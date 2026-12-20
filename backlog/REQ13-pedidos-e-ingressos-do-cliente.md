@@ -3,7 +3,7 @@
 - **Status**: Proposto
 - **Área**: comprador / pós-venda
 - **Depende de**: REQ8 (efetivação e emissão dos ingressos); REQ12 (autenticação do cliente)
-- **Jornada**: passo 7 de 7 da [jornada de compra](../docs/jornada-de-compra.md), o último
+- **Jornada**: passo 7 de 7 da [jornada de compra](../docs/jornadas/01-compra-do-ingresso.md), o último
 
 ## Objetivo de Negócio
 

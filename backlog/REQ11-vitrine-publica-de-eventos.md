@@ -4,7 +4,7 @@
 - **Área**: comprador / catálogo
 - **Depende de**: REQ10 (lotes e publicação)
 - **Habilita**: REQ6 (pedidos)
-- **Jornada**: passo 3 de 7 da [jornada de compra](../docs/jornada-de-compra.md)
+- **Jornada**: passo 3 de 7 da [jornada de compra](../docs/jornadas/01-compra-do-ingresso.md)
 
 ## Objetivo de Negócio
 

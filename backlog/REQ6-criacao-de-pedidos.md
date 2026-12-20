@@ -4,7 +4,7 @@
 - **Área**: comprador / vendas
 - **Depende de**: REQ11 (vitrine e lotes publicados); REQ12 (autenticação do cliente)
 - **Habilita**: REQ7 (pagamento), REQ8 (efetivação), REQ13 (pedidos do cliente)
-- **Jornada**: passo 4 de 7 da [jornada de compra](../docs/jornada-de-compra.md)
+- **Jornada**: passo 4 de 7 da [jornada de compra](../docs/jornadas/01-compra-do-ingresso.md)
 
 ## Objetivo de Negócio
 
