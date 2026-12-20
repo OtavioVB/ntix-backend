@@ -1,6 +1,7 @@
 // Automação do CodeGraph no ntix-backend (RFC 0012). Saídas curtas, pensadas para entrar no contexto da IA.
 //   node .claude/skills/codegraph/scripts/codegraph.mjs setup                  instala a versão fixada, desliga a telemetria e indexa
 //   node .claude/skills/codegraph/scripts/codegraph.mjs sync                   cria ou atualiza o índice (usado pelo hook SessionStart)
+//   node .claude/skills/codegraph/scripts/codegraph.mjs ui [--port <n>]       instala, indexa e abre o visualizador web (somente leitura, só localhost)
 //   node .claude/skills/codegraph/scripts/codegraph.mjs impact <símbolo> [--file <caminho>] [--depth <n>]
 //                                                                              arquivos afetados, prontos para o briefing de um subagente
 import { spawnSync } from "node:child_process";
@@ -15,9 +16,10 @@ const isWindows = process.platform === "win32";
 
 // No Windows o npm instala o CLI como .cmd, que só roda por shell. Os argumentos vindos de fora passam por safeArg,
 // que só aceita caracteres sem significado para o cmd e o sh.
-function run(command, args, { capture = false } = {}) {
+function run(command, args, { capture = false, env } = {}) {
   const result = spawnSync(isWindows ? [command, ...args].join(" ") : command, isWindows ? [] : args, {
     cwd: root,
+    env: env ? { ...process.env, ...env } : process.env,
     shell: isWindows,
     encoding: "utf8",
     stdio: capture ? ["ignore", "pipe", "pipe"] : "inherit",
@@ -125,11 +127,25 @@ function impact(args) {
   console.log("O grafo não vê injeção de dependência, SQL em string, bindings Reqnroll, rotas chamadas pelo web/ nem yml: complemente com Grep.");
 }
 
+// Visualizador web do CodeGraph (codegraph ui). Ainda não lançado pelo autor: exige CODEGRAPH_UI=1. Escuta só em
+// 127.0.0.1, com proteção contra DNS rebinding; --read-only impede gravar trilhas em .codegraph/ui/.
+function ui(args) {
+  const i = args.indexOf("--port");
+  const port = i >= 0 ? args[i + 1] : undefined;
+  if (port !== undefined && !/^\d{2,5}$/.test(port)) fail("--port precisa ser um número de porta");
+  setup();
+  const uiArgs = ["ui", root, "--read-only"];
+  if (port) uiArgs.push("--port", port);
+  console.log("[ntix] codegraph: iniciando o visualizador em 127.0.0.1 (Ctrl+C para parar).");
+  if (!run("codegraph", uiArgs, { env: { CODEGRAPH_UI: "1" } }).ok)
+    fail("o visualizador não subiu; veja a mensagem acima (porta ocupada? use --port <n>)");
+}
+
 export { sync };
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   const [command = "sync", ...rest] = process.argv.slice(2);
-  const commands = { setup, sync, impact: () => impact(rest) };
-  if (!commands[command]) fail(`comando desconhecido "${command}". Use setup, sync ou impact.`);
+  const commands = { setup, sync, ui: () => ui(rest), impact: () => impact(rest) };
+  if (!commands[command]) fail(`comando desconhecido "${command}". Use setup, sync, ui ou impact.`);
   commands[command]();
 }

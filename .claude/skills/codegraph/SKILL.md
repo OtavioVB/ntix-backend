@@ -29,6 +29,7 @@ Só o agente principal (`orchestrator`). Os subagentes da squad têm `tools` sem
 |---|---|
 | Máquina nova, versão diferente da fixada | `node .claude/skills/codegraph/scripts/codegraph.mjs setup` |
 | Índice ausente ou desatualizado | `node .claude/skills/codegraph/scripts/codegraph.mjs sync` |
+| Ver o grafo no navegador (mapa, símbolos, fluxo) | `node .claude/skills/codegraph/scripts/codegraph.mjs ui` (Ctrl+C para parar) |
 | Estado do índice | `codegraph status` |
 | Lock velho (processo morto) | `codegraph unlock` e `sync` |
 
