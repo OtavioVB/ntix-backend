@@ -54,3 +54,28 @@ Funcionalidade: Check-in de ingressos na portaria
     Dado que o primeiro ingresso do pedido "PRTNX7K2QH" já entrou
     Quando a portaria da "Maré Portaria" consulta o resumo do evento "Noite Horizonte"
     Então vê 2 ingressos emitidos e 1 entrada
+
+  Cenário: Entrada liberada sem a localização de quem lê
+    Quando a portaria da "Maré Portaria" valida o primeiro ingresso do pedido "PRTNX7K2QH" sem a localização de quem lê
+    Então a entrada é liberada para "Maria da Silva"
+    E a entrada fica registrada sem localização
+
+  Cenário: Entrada liberada registra a localização de quem leu
+    Quando a portaria da "Maré Portaria" valida o primeiro ingresso do pedido "PRTNX7K2QH" com a localização de quem lê
+    Então a entrada é liberada para "Maria da Silva"
+    E a entrada fica registrada com a localização de quem leu
+
+  Cenário: Recusa de ingresso já utilizado fica registrada na portaria
+    Dado que o primeiro ingresso do pedido "PRTNX7K2QH" já entrou
+    Quando a portaria da "Maré Portaria" valida o primeiro ingresso do pedido "PRTNX7K2QH"
+    Então a entrada é recusada porque o ingresso já foi utilizado
+    E a recusa fica registrada na portaria
+
+  Cenário: Código com caractere de controle é recusado e não fica registrado
+    Quando a portaria da "Maré Portaria" valida o primeiro ingresso do pedido "PRTNX7K2QH" com caractere de controle no código
+    Então a entrada é recusada porque o código do ingresso não é válido
+    E o código lido não fica registrado na portaria
+
+  Cenário: Leitura grande demais é recusada
+    Quando a portaria da "Maré Portaria" envia uma leitura de 5 KB para o primeiro ingresso do pedido "PRTNX7K2QH"
+    Então a leitura é recusada por ser grande demais

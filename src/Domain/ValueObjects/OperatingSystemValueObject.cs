@@ -34,7 +34,7 @@ public readonly struct OperatingSystemValueObject
     {
         var normalized = value?.Trim();
 
-        if (string.IsNullOrEmpty(normalized) || normalized.Length > MAX_LENGTH)
+        if (string.IsNullOrEmpty(normalized) || normalized.Length > MAX_LENGTH || !CheckInTextRules.HasOnlyDeviceCharacters(normalized))
         {
             var notification = Notification.Error(code: OPERATING_SYSTEM_INVALID_NOTIFICATION_CODE, message: OPERATING_SYSTEM_INVALID_NOTIFICATION_MESSAGE);
 

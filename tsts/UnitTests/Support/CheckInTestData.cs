@@ -32,7 +32,9 @@ public static class CheckInTestData
     public static readonly DateTime ENDS_AT = STARTS_AT.AddHours(9);
 
     /// <summary>Entrada com aparelho completo, como o controller monta a partir do corpo e dos cabeçalhos.</summary>
-    public static CheckInTicketUseCaseInput Input(string ticketCode = TICKET_CODE, string? userAgent = USER_AGENT, string? ip = IP)
+    /// <summary>Localização de quem lê (REQ18 v2): ausente por padrão, como quando o aparelho não dá a posição.</summary>
+    /// <remarks>TODO(confirmar com dotnet-developer): <c>CheckInTicketUseCaseInput.Create</c> recebe <c>location</c> do tipo <c>OperatorLocationValueObject</c> (nulável).</remarks>
+    public static CheckInTicketUseCaseInput Input(string ticketCode = TICKET_CODE, string? userAgent = USER_AGENT, string? ip = IP, OperatorLocationValueObject? location = null)
         => CheckInTicketUseCaseInput.Create(
             producerSlug: ProducerSessionTestData.PRODUCER_SLUG,
             eventId: EVENT_ID.ToString(),
@@ -45,7 +47,8 @@ public static class CheckInTestData
                 deviceBrand: "Samsung",
                 deviceModel: "SM-S918B",
                 ipAddress: ip,
-                userAgent: userAgent));
+                userAgent: userAgent),
+            location: location ?? OperatorLocationValueObject.Build(null, null, null));
 
     public static EventModel Event(string status = "PUBLISHED", string title = EVENT_TITLE)
         => new(
@@ -73,7 +76,8 @@ public static class CheckInTestData
             EventTitle: EVENT_TITLE, ProducerUserId: PRODUCER_USER_ID, ProducerUserName: PRODUCER_USER_NAME, CustomerId: CUSTOMER_ID,
             CustomerName: CUSTOMER_NAME, BatchName: BATCH_NAME, CheckedInAt: STARTS_AT.AddMinutes(5), IpAddress: IP, UserAgent: USER_AGENT,
             BrowserName: "Chrome", BrowserVersion: "131.0", OperatingSystem: "Android", OperatingSystemVersion: "14", DeviceBrand: "Samsung",
-            DeviceModel: "SM-S918B", CreatedCorrelationId: Guid.NewGuid());
+            DeviceModel: "SM-S918B", CreatedCorrelationId: Guid.NewGuid(),
+            Latitude: null, Longitude: null, AccuracyMeters: null);
 
     /// <summary>Saída do caso de uso numa entrada liberada: dono do ingresso e quem validou.</summary>
     public static CheckInTicketOutput Output()

@@ -24,6 +24,7 @@ public sealed class TicketCheckInRepository : ITicketCheckInRepository
     private const int OPERATING_SYSTEM_VERSION_MAX_LENGTH = 32;
     private const int DEVICE_BRAND_MAX_LENGTH = 64;
     private const int DEVICE_MODEL_MAX_LENGTH = 64;
+    private const int REFUSAL_CODE_MAX_LENGTH = 40;
 
     // FOR UPDATE OF t: a trava cai só no ingresso; evento, lote e cliente são lidos sem trava.
     private const string SELECT_TICKET_FOR_CHECK_IN_SQL = """
@@ -47,7 +48,7 @@ public sealed class TicketCheckInRepository : ITicketCheckInRepository
     private const string SELECT_BY_TICKET_SQL = """
         SELECT id_ticket_check_in, id_ticket, ticket_code, id_event, id_producer, event_title, id_producer_user, producer_user_name,
                id_customer, customer_name, batch_name, checked_in_at, ip_address, user_agent, browser_name, browser_version,
-               operating_system, operating_system_version, device_brand, device_model, created_correlation_id
+               operating_system, operating_system_version, device_brand, device_model, created_correlation_id, latitude, longitude, accuracy_meters
         FROM orders.ticket_check_in
         WHERE id_ticket = @id_ticket;
         """;
@@ -56,11 +57,22 @@ public sealed class TicketCheckInRepository : ITicketCheckInRepository
         INSERT INTO orders.ticket_check_in (
             id_ticket_check_in, id_ticket, ticket_code, id_event, id_producer, event_title, id_producer_user, producer_user_name,
             id_customer, customer_name, batch_name, checked_in_at, ip_address, user_agent, browser_name, browser_version,
-            operating_system, operating_system_version, device_brand, device_model, created_correlation_id)
+            operating_system, operating_system_version, device_brand, device_model, created_correlation_id, latitude, longitude, accuracy_meters)
         VALUES (
             @id_ticket_check_in, @id_ticket, @ticket_code, @id_event, @id_producer, @event_title, @id_producer_user, @producer_user_name,
             @id_customer, @customer_name, @batch_name, @checked_in_at, @ip_address, @user_agent, @browser_name, @browser_version,
-            @operating_system, @operating_system_version, @device_brand, @device_model, @created_correlation_id);
+            @operating_system, @operating_system_version, @device_brand, @device_model, @created_correlation_id, @latitude, @longitude, @accuracy_meters);
+        """;
+
+    private const string INSERT_REFUSAL_SQL = """
+        INSERT INTO orders.ticket_check_in_refusal (
+            id_ticket_check_in_refusal, refusal_code, refused_at, id_ticket, ticket_code, id_event, id_producer, event_title, ticket_event_title,
+            id_producer_user, producer_user_name, id_customer, customer_name, batch_name, ip_address, user_agent, browser_name, browser_version,
+            operating_system, operating_system_version, device_brand, device_model, latitude, longitude, accuracy_meters, created_correlation_id)
+        VALUES (
+            @id_ticket_check_in_refusal, @refusal_code, @refused_at, @id_ticket, @ticket_code, @id_event, @id_producer, @event_title, @ticket_event_title,
+            @id_producer_user, @producer_user_name, @id_customer, @customer_name, @batch_name, @ip_address, @user_agent, @browser_name, @browser_version,
+            @operating_system, @operating_system_version, @device_brand, @device_model, @latitude, @longitude, @accuracy_meters, @created_correlation_id);
         """;
 
     // Contagem por evento com o índice ix_ticket_check_in_id_event; a venda vem do contador do evento (REQ14), sem ler pedidos.
@@ -165,7 +177,10 @@ public sealed class TicketCheckInRepository : ITicketCheckInRepository
             OperatingSystemVersion: reader.IsDBNull(17) ? null : reader.GetString(17),
             DeviceBrand: reader.IsDBNull(18) ? null : reader.GetString(18),
             DeviceModel: reader.IsDBNull(19) ? null : reader.GetString(19),
-            CreatedCorrelationId: reader.GetGuid(20));
+            CreatedCorrelationId: reader.GetGuid(20),
+            Latitude: reader.IsDBNull(21) ? null : reader.GetDecimal(21),
+            Longitude: reader.IsDBNull(22) ? null : reader.GetDecimal(22),
+            AccuracyMeters: reader.IsDBNull(23) ? null : reader.GetDecimal(23));
     }
 
     public async Task InsertAsync(TicketCheckInModel checkIn, CancellationToken cancellationToken = default)
@@ -195,6 +210,45 @@ public sealed class TicketCheckInRepository : ITicketCheckInRepository
         command.Parameters.Add("@device_brand", NpgsqlDbType.Varchar, DEVICE_BRAND_MAX_LENGTH).Value = (object?)checkIn.DeviceBrand ?? DBNull.Value;
         command.Parameters.Add("@device_model", NpgsqlDbType.Varchar, DEVICE_MODEL_MAX_LENGTH).Value = (object?)checkIn.DeviceModel ?? DBNull.Value;
         command.Parameters.Add("@created_correlation_id", NpgsqlDbType.Uuid).Value = checkIn.CreatedCorrelationId;
+        command.Parameters.Add("@latitude", NpgsqlDbType.Numeric).Value = (object?)checkIn.Latitude ?? DBNull.Value;
+        command.Parameters.Add("@longitude", NpgsqlDbType.Numeric).Value = (object?)checkIn.Longitude ?? DBNull.Value;
+        command.Parameters.Add("@accuracy_meters", NpgsqlDbType.Numeric).Value = (object?)checkIn.AccuracyMeters ?? DBNull.Value;
+
+        await command.ExecuteNonQueryAsync(cancellationToken);
+    }
+
+    public async Task InsertRefusalAsync(TicketCheckInRefusalModel refusal, CancellationToken cancellationToken = default)
+    {
+        using var activity = StartDatabaseActivity(nameof(InsertRefusalAsync), "orders.ticket_check_in_refusal");
+
+        await using var command = _unitOfWork.CreateCommand(INSERT_REFUSAL_SQL);
+
+        command.Parameters.Add("@id_ticket_check_in_refusal", NpgsqlDbType.Uuid).Value = refusal.Id;
+        command.Parameters.Add("@refusal_code", NpgsqlDbType.Varchar, REFUSAL_CODE_MAX_LENGTH).Value = refusal.RefusalCode;
+        command.Parameters.Add("@refused_at", NpgsqlDbType.TimestampTz).Value = refusal.RefusedAt;
+        command.Parameters.Add("@id_ticket", NpgsqlDbType.Uuid).Value = (object?)refusal.TicketId ?? DBNull.Value;
+        command.Parameters.Add("@ticket_code", NpgsqlDbType.Varchar, TICKET_CODE_MAX_LENGTH).Value = (object?)refusal.TicketCode ?? DBNull.Value;
+        command.Parameters.Add("@id_event", NpgsqlDbType.Uuid).Value = (object?)refusal.EventId ?? DBNull.Value;
+        command.Parameters.Add("@id_producer", NpgsqlDbType.Uuid).Value = refusal.ProducerId;
+        command.Parameters.Add("@event_title", NpgsqlDbType.Varchar, EVENT_TITLE_MAX_LENGTH).Value = (object?)refusal.EventTitle ?? DBNull.Value;
+        command.Parameters.Add("@ticket_event_title", NpgsqlDbType.Varchar, EVENT_TITLE_MAX_LENGTH).Value = (object?)refusal.TicketEventTitle ?? DBNull.Value;
+        command.Parameters.Add("@id_producer_user", NpgsqlDbType.Uuid).Value = refusal.ProducerUserId;
+        command.Parameters.Add("@producer_user_name", NpgsqlDbType.Varchar, PRODUCER_USER_NAME_MAX_LENGTH).Value = refusal.ProducerUserName;
+        command.Parameters.Add("@id_customer", NpgsqlDbType.Uuid).Value = (object?)refusal.CustomerId ?? DBNull.Value;
+        command.Parameters.Add("@customer_name", NpgsqlDbType.Varchar, CUSTOMER_NAME_MAX_LENGTH).Value = (object?)refusal.CustomerName ?? DBNull.Value;
+        command.Parameters.Add("@batch_name", NpgsqlDbType.Varchar, BATCH_NAME_MAX_LENGTH).Value = (object?)refusal.BatchName ?? DBNull.Value;
+        command.Parameters.Add("@ip_address", NpgsqlDbType.Varchar, IP_ADDRESS_MAX_LENGTH).Value = (object?)refusal.IpAddress ?? DBNull.Value;
+        command.Parameters.Add("@user_agent", NpgsqlDbType.Varchar, USER_AGENT_MAX_LENGTH).Value = (object?)refusal.UserAgent ?? DBNull.Value;
+        command.Parameters.Add("@browser_name", NpgsqlDbType.Varchar, BROWSER_NAME_MAX_LENGTH).Value = (object?)refusal.BrowserName ?? DBNull.Value;
+        command.Parameters.Add("@browser_version", NpgsqlDbType.Varchar, BROWSER_VERSION_MAX_LENGTH).Value = (object?)refusal.BrowserVersion ?? DBNull.Value;
+        command.Parameters.Add("@operating_system", NpgsqlDbType.Varchar, OPERATING_SYSTEM_MAX_LENGTH).Value = (object?)refusal.OperatingSystem ?? DBNull.Value;
+        command.Parameters.Add("@operating_system_version", NpgsqlDbType.Varchar, OPERATING_SYSTEM_VERSION_MAX_LENGTH).Value = (object?)refusal.OperatingSystemVersion ?? DBNull.Value;
+        command.Parameters.Add("@device_brand", NpgsqlDbType.Varchar, DEVICE_BRAND_MAX_LENGTH).Value = (object?)refusal.DeviceBrand ?? DBNull.Value;
+        command.Parameters.Add("@device_model", NpgsqlDbType.Varchar, DEVICE_MODEL_MAX_LENGTH).Value = (object?)refusal.DeviceModel ?? DBNull.Value;
+        command.Parameters.Add("@latitude", NpgsqlDbType.Numeric).Value = (object?)refusal.Latitude ?? DBNull.Value;
+        command.Parameters.Add("@longitude", NpgsqlDbType.Numeric).Value = (object?)refusal.Longitude ?? DBNull.Value;
+        command.Parameters.Add("@accuracy_meters", NpgsqlDbType.Numeric).Value = (object?)refusal.AccuracyMeters ?? DBNull.Value;
+        command.Parameters.Add("@created_correlation_id", NpgsqlDbType.Uuid).Value = refusal.CreatedCorrelationId;
 
         await command.ExecuteNonQueryAsync(cancellationToken);
     }

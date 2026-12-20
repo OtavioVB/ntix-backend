@@ -297,4 +297,65 @@ describe("portaria com a API (REQ18)", () => {
 
     expect(screen.queryByText("Ingressos para testar")).not.toBeInTheDocument();
   });
+
+  it("sem geolocalização disponível, a leitura segue sem o campo location", async () => {
+    const fetchMock = routeFetch(baseHandlers(() => jsonResponse(200, SUCCESS)));
+
+    renderAt("/painel/portaria");
+    await screen.findByText("318");
+    await scanTyped("A1B2C3D4E5F6");
+    await screen.findByRole("alert");
+
+    const [sent] = calls(fetchMock, "POST", CHECK_IN_PATH);
+    expect(JSON.parse(sent.init.body as string)).not.toHaveProperty("location");
+  });
+
+  it("com a localização já resolvida, a leitura envia location arredondada", async () => {
+    const original = Object.getOwnPropertyDescriptor(navigator, "geolocation");
+    Object.defineProperty(navigator, "geolocation", {
+      configurable: true,
+      value: { getCurrentPosition: (success: PositionCallback) => success({ coords: { latitude: -8.0476123456, longitude: -34.877, accuracy: 15 } } as GeolocationPosition) },
+    });
+    try {
+      const fetchMock = routeFetch(baseHandlers(() => jsonResponse(200, SUCCESS)));
+
+      renderAt("/painel/portaria");
+      await screen.findByText("318");
+      await scanTyped("A1B2C3D4E5F6");
+      await screen.findByRole("alert");
+
+      const [sent] = calls(fetchMock, "POST", CHECK_IN_PATH);
+      expect(JSON.parse(sent.init.body as string).location).toEqual({ latitude: -8.04761, longitude: -34.877, accuracyMeters: 15 });
+    } finally {
+      if (original) Object.defineProperty(navigator, "geolocation", original);
+      else Reflect.deleteProperty(navigator, "geolocation");
+    }
+  });
+
+  it("código com caracteres de controle é limpo e cortado em 32 antes de enviar", async () => {
+    const fetchMock = routeFetch(baseHandlers(() => jsonResponse(404, [{ code: "TICKET_NOT_FOUND", message: "Ingresso não encontrado nesta produtora." }])));
+
+    renderAt("/painel/portaria");
+    await screen.findByText("318");
+    await scanTyped(`a1\u0007b2<script>${"x".repeat(40)}`);
+    await screen.findByRole("alert");
+
+    const [sent] = calls(fetchMock, "POST", CHECK_IN_PATH);
+    const body = JSON.parse(sent.init.body as string);
+    // O campo aceita 32 caracteres brutos (maxLength); o caractere de controle sai antes do envio.
+    expect(body.ticketCode).toBe(`A1B2<SCRIPT>${"X".repeat(19)}`);
+    expect(body.ticketCode).not.toMatch(/\p{Cc}/u);
+  });
+
+  it("código que não casa com o formato aparece como ilegível no cartão", async () => {
+    routeFetch(baseHandlers(() => jsonResponse(404, [{ code: "TICKET_NOT_FOUND", message: "Ingresso não encontrado nesta produtora." }])));
+
+    renderAt("/painel/portaria");
+    await screen.findByText("318");
+    await scanTyped("<img src=x onerror=alert(1)>");
+
+    const alert = await screen.findByRole("alert");
+    expect(within(alert).getByText("Código ilegível")).toBeInTheDocument();
+    expect(alert.querySelector("img")).toBeNull();
+  });
 });

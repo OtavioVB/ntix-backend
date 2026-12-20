@@ -32,6 +32,23 @@ public sealed class CheckInSteps
 
     private const string TICKET_STATUS_SQL = "SELECT t.status FROM orders.ticket AS t WHERE t.code = @code;";
 
+    // TODO(confirmar com dotnet-developer): colunas de localização do snapshot e da tabela de recusas (REQ18 v2, 013).
+    private const string CHECK_IN_LATITUDE_SQL = """
+        SELECT c.latitude FROM orders.ticket_check_in AS c JOIN orders.ticket AS t ON t.id_ticket = c.id_ticket
+        WHERE t.code = @code;
+        """;
+
+    private const string CHECK_IN_WITHOUT_LOCATION_SQL = """
+        SELECT COUNT(*) FROM orders.ticket_check_in AS c JOIN orders.ticket AS t ON t.id_ticket = c.id_ticket
+        WHERE t.code = @code AND c.latitude IS NULL;
+        """;
+
+    private const string REFUSAL_COUNT_SQL = "SELECT COUNT(*) FROM orders.ticket_check_in_refusal WHERE ticket_code = @code AND refusal_code = @refusal;";
+    private const string REFUSAL_WITHOUT_CODE_SQL = "SELECT COUNT(*) FROM orders.ticket_check_in_refusal WHERE refusal_code = 'TICKET_CODE_INVALID' AND ticket_code IS NULL;";
+    private const string REFUSAL_WITH_CONTROL_CHAR_SQL = "SELECT COUNT(*) FROM orders.ticket_check_in_refusal WHERE ticket_code LIKE '%' || chr(7) || '%';";
+    private const string CONTROL_CHARACTER = "\u0007";
+    private const int OVERSIZED_BODY_KB = 5;
+
     private const string CHECK_IN_COUNT_SQL = """
         SELECT COUNT(*) FROM orders.ticket_check_in AS c JOIN orders.ticket AS t ON t.id_ticket = c.id_ticket
         WHERE t.code = @code;
@@ -275,14 +292,22 @@ public sealed class CheckInSteps
     }
 
     /// <summary>Leitura da portaria: a rota leva o slug da produtora que valida e o evento informado.</summary>
-    private async Task ValidateAsync(ProducerContext producer, EventContext ev, string ticketCode, string? userAgent)
+    /// <summary>Localização é opcional (REQ18 v2): sem ela a leitura segue; o corpo só leva o que a portaria enviou.</summary>
+    private async Task ValidateAsync(ProducerContext producer, EventContext ev, string ticketCode, string? userAgent, object? location = null)
     {
-        var body = userAgent is null
-            ? (object)new { ticketCode }
-            : new { ticketCode, device = new { browserName = "Chrome", browserVersion = "131.0", operatingSystem = "Android", operatingSystemVersion = "14", deviceBrand = "Samsung", deviceModel = "SM-S918B" } };
+        var body = new Dictionary<string, object?> { ["ticketCode"] = ticketCode };
+
+        if (userAgent is not null)
+            body["device"] = new { browserName = "Chrome", browserVersion = "131.0", operatingSystem = "Android", operatingSystemVersion = "14", deviceBrand = "Samsung", deviceModel = "SM-S918B" };
+
+        if (location is not null)
+            body["location"] = location;
 
         await SendAsync(HttpMethod.Post, $"/api/v1/producers/{producer.Slug}/events/{ev.Id}/check-ins", producer.Token, body, userAgent);
     }
+
+    private static object OperatorLocation()
+        => new { latitude = -8.05428, longitude = -34.8813, accuracyMeters = 12.5 };
 
     private async Task<string> TicketOfOrderAsync(string orderCode)
         => await FirstTicketCodeAsync(orderCode);
@@ -471,6 +496,81 @@ public sealed class CheckInSteps
         Assert.Equal(issued, summary.IssuedQuantity);
         Assert.Equal(admitted, summary.AdmittedQuantity);
     }
+
+    [When(@"^a portaria da ""([^""]*)"" valida o primeiro ingresso do pedido ""([^""]*)"" sem a localização de quem lê$")]
+    public async Task WhenPorterValidatesFirstTicketWithoutLocation(string producerName, string orderCode)
+    {
+        var ticketCode = await TicketOfOrderAsync(orderCode);
+
+        await ValidateAsync(_producers[producerName], _producers[producerName].MainEvent, ticketCode, USER_AGENT);
+    }
+
+    [When(@"^a portaria da ""([^""]*)"" valida o primeiro ingresso do pedido ""([^""]*)"" com a localização de quem lê$")]
+    public async Task WhenPorterValidatesFirstTicketWithLocation(string producerName, string orderCode)
+    {
+        var ticketCode = await TicketOfOrderAsync(orderCode);
+
+        await ValidateAsync(_producers[producerName], _producers[producerName].MainEvent, ticketCode, USER_AGENT, OperatorLocation());
+    }
+
+    [When(@"^a portaria da ""([^""]*)"" valida o primeiro ingresso do pedido ""([^""]*)"" com caractere de controle no código$")]
+    public async Task WhenPorterValidatesTicketWithControlCharacter(string producerName, string orderCode)
+    {
+        var ticketCode = await TicketOfOrderAsync(orderCode);
+        var tampered = ticketCode[..6] + CONTROL_CHARACTER + ticketCode[6..];
+
+        await ValidateAsync(_producers[producerName], _producers[producerName].MainEvent, tampered, USER_AGENT);
+    }
+
+    [When(@"^a portaria da ""([^""]*)"" envia uma leitura de 5 KB para o primeiro ingresso do pedido ""([^""]*)""$")]
+    public async Task WhenPorterSendsOversizedRead(string producerName, string orderCode)
+    {
+        var ticketCode = await TicketOfOrderAsync(orderCode);
+
+        await ValidateAsync(_producers[producerName], _producers[producerName].MainEvent, new string('A', OVERSIZED_BODY_KB * 1024) + ticketCode, USER_AGENT);
+    }
+
+    [Then("a entrada fica registrada sem localização")]
+    public async Task ThenEntryIsRecordedWithoutLocation()
+    {
+        var ticketCode = await TicketOfOrderAsync("PRTNX7K2QH");
+
+        Assert.Equal(1L, await NtixApiHooks.Database.ScalarAsync<long>(CHECK_IN_WITHOUT_LOCATION_SQL, new NpgsqlParameter("@code", NpgsqlDbType.Varchar) { Value = ticketCode }));
+    }
+
+    [Then("a entrada fica registrada com a localização de quem leu")]
+    public async Task ThenEntryIsRecordedWithLocation()
+    {
+        var ticketCode = await TicketOfOrderAsync("PRTNX7K2QH");
+
+        Assert.Equal(-8.05428m, await NtixApiHooks.Database.ScalarAsync<decimal>(CHECK_IN_LATITUDE_SQL, new NpgsqlParameter("@code", NpgsqlDbType.Varchar) { Value = ticketCode }));
+    }
+
+    [Then("a recusa fica registrada na portaria")]
+    public async Task ThenRefusalIsRecorded()
+    {
+        var ticketCode = await TicketOfOrderAsync("PRTNX7K2QH");
+
+        Assert.Equal(1L, await NtixApiHooks.Database.ScalarAsync<long>(REFUSAL_COUNT_SQL,
+            new NpgsqlParameter("@code", NpgsqlDbType.Varchar) { Value = ticketCode },
+            new NpgsqlParameter("@refusal", NpgsqlDbType.Varchar) { Value = "TICKET_ALREADY_USED" }));
+    }
+
+    [Then("a entrada é recusada porque o código do ingresso não é válido")]
+    public void ThenRefusedBecauseTicketCodeInvalid()
+        => AssertRefusedWithCode(HttpStatusCode.BadRequest, "TICKET_CODE_INVALID");
+
+    [Then("o código lido não fica registrado na portaria")]
+    public async Task ThenRawCodeIsNotRecorded()
+    {
+        // Recusa de código inválido grava sem o código; nenhuma linha leva caractere de controle (valor bruto).
+        Assert.True(await NtixApiHooks.Database.ScalarAsync<long>(REFUSAL_WITHOUT_CODE_SQL) >= 1);
+        Assert.Equal(0L, await NtixApiHooks.Database.ScalarAsync<long>(REFUSAL_WITH_CONTROL_CHAR_SQL));
+    }
+
+    [Then("a leitura é recusada por ser grande demais")]
+    public void ThenOversizedReadIsRefused()
+        => Assert.Equal(HttpStatusCode.RequestEntityTooLarge, _response!.StatusCode);
 
     private void AssertRefusedWithCode(HttpStatusCode status, string code)
     {

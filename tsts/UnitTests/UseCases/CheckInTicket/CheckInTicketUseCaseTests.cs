@@ -250,7 +250,10 @@ public sealed class CheckInTicketUseCaseTests
         Assert.Equal(CheckInTestData.PRODUCER_USER_NAME, result.Output!.Refusal!.ValidatedBy!.Value.Value);
         await _repository.DidNotReceiveWithAnyArgs().InsertAsync(default!);
         await _unitOfWork.Received(1).RollbackAsync(Arg.Any<CancellationToken>());
-        await _unitOfWork.DidNotReceive().CommitAsync(Arg.Any<CancellationToken>());
+
+        // A única confirmação é a da recusa, em transação própria (REQ18 v2); a entrada nunca é confirmada.
+        await _repository.Received(1).InsertRefusalAsync(Arg.Any<TicketCheckInRefusalModel>(), Arg.Any<CancellationToken>());
+        await _unitOfWork.Received(1).CommitAsync(Arg.Any<CancellationToken>());
     }
 
     [Theory]

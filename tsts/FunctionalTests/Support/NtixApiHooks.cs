@@ -65,6 +65,7 @@ public sealed class NtixApiHooks
         => Database.ExecuteAsync("""
             DELETE FROM payments.payment_webhook_event;
             DELETE FROM payments.payment;
+            DELETE FROM orders.ticket_check_in_refusal;
             DELETE FROM orders.ticket_check_in;
             DELETE FROM orders.ticket;
             DELETE FROM orders.sale_entry;

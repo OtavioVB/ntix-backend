@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode, type SubmitEvent } from "react";
 import { Button, Icon, Meter, Scene, TextField } from "../../design-system";
-import { checkInTicket, getEventCheckInSummary, type CheckInDevice, type CheckInResult, type EventCheckInSummaryResponse } from "../../api/checkIns";
+import { checkInTicket, getEventCheckInSummary, type CheckInDevice, type CheckInLocation, type CheckInResult, type EventCheckInSummaryResponse } from "../../api/checkIns";
 import { getProducerEvents, type ProducerEvent } from "../../api/events";
 import { NETWORK_ERROR_CODE } from "../../api/client";
 import { collectCheckInDevice } from "../../features/entry/checkInDevice";
+import { collectCheckInLocation } from "../../features/entry/checkInLocation";
 import { signal, useQrScanner, type ScannerState } from "../../features/entry/useQrScanner";
 import { useProducerSession } from "../../producer/session";
 
@@ -29,8 +30,20 @@ const REFUSAL_TITLES: Record<string, string> = {
 /** Cartão de resultado: toda leitura mostra um, sucesso ou recusa. `holder` é o cliente dono do ingresso (só no sucesso). */
 type Card = { ok: boolean; code: string; title: string; holder?: string; detail: string };
 
+/** Tamanho máximo do código: a defesa do front não confia no campo nem no leitor. */
+const MAX_CODE_LENGTH = 32;
+/** Alfabeto do código do ingresso, só para exibir. O envio não filtra alfabeto: a API registra a recusa. */
+const TICKET_CODE_PATTERN = /^[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{12}$/;
+const ILLEGIBLE_CODE = "Código ilegível";
+
+/** Remove caracteres de controle e corta o tamanho antes de enviar. */
 function normalize(raw: string): string {
-  return raw.trim().toUpperCase();
+  return raw.replace(/\p{Cc}/gu, "").trim().toUpperCase().slice(0, MAX_CODE_LENGTH);
+}
+
+/** Código como aparece na tela: só o que casa com o formato do ingresso. React escapa o texto. */
+function shownCode(code: string): string {
+  return TICKET_CODE_PATTERN.test(code) ? code : ILLEGIBLE_CODE;
 }
 
 function time(iso: string) {
@@ -109,7 +122,7 @@ function ResultCard({ card, onNext }: Readonly<{ card: Card; onNext: () => void 
       <p className="entry-result__title">{card.title}</p>
       {card.holder && <p className="entry-result__holder">{card.holder}</p>}
       <p className="entry-result__detail">{card.detail}</p>
-      <p className="entry-result__code n-figure">{card.code}</p>
+      <p className="entry-result__code n-figure">{shownCode(card.code)}</p>
       <Button variant={card.ok ? "ghost" : "primary"} onClick={onNext}>{card.ok ? "Ler próximo" : "Entendi, ler próximo"}</Button>
     </div>
   );
@@ -138,6 +151,8 @@ export function RealEntryPage() {
   const cardRef = useRef<Card | undefined>(undefined);
   const lastScanRef = useRef({ code: "", at: 0 });
   const deviceRef = useRef<Promise<CheckInDevice> | undefined>(undefined);
+  // Última localização já resolvida: a leitura usa esta, sem esperar a geolocalização.
+  const locationRef = useRef<CheckInLocation | undefined>(undefined);
 
   function showCard(next?: Card) {
     cardRef.current = next;
@@ -147,6 +162,17 @@ export function RealEntryPage() {
   // O aparelho é coletado uma vez por página, sem esperar a primeira leitura.
   useEffect(() => {
     deviceRef.current ??= collectCheckInDevice();
+  }, []);
+
+  /** Atualiza a localização em segundo plano (mount e a cada leitura). Não é aguardada: o que resolver primeiro vale. */
+  function refreshLocation() {
+    void collectCheckInLocation(typeof navigator === "undefined" ? undefined : navigator.geolocation).then((location) => {
+      locationRef.current = location;
+    });
+  }
+
+  useEffect(() => {
+    refreshLocation();
   }, []);
 
   useEffect(() => {
@@ -186,8 +212,9 @@ export function RealEntryPage() {
   async function checkIn(code: string): Promise<CheckInResult> {
     try {
       deviceRef.current ??= collectCheckInDevice();
+      const location = locationRef.current;
       const device = await deviceRef.current;
-      return await checkInTicket(slug, eventId, { ticketCode: code, device });
+      return await checkInTicket(slug, eventId, { ticketCode: code, device, ...(location ? { location } : {}) });
     } catch {
       return { ok: false, status: 0, notifications: [{ code: NETWORK_ERROR_CODE, message: UNEXPECTED_ERROR }] };
     }
@@ -200,6 +227,7 @@ export function RealEntryPage() {
 
     busyRef.current = true;
     setBusy(true);
+    refreshLocation();
     void checkIn(code)
       .then((result) => {
         const next = cardFor(code, result);
@@ -336,6 +364,7 @@ export function RealEntryPage() {
               autoCapitalize="characters"
               spellCheck={false}
               placeholder="Ex.: NT-10001-01"
+              maxLength={MAX_CODE_LENGTH}
               value={typed}
               disabled={locked}
               onChange={(change) => setTyped(change.target.value)}
@@ -354,7 +383,7 @@ export function RealEntryPage() {
                 {history.map((item, index) => (
                   <li key={`${item.code}-${index}`} className={item.ok ? "is-ok" : "is-refused"}>
                     <Icon name={item.ok ? "check" : "close"} />
-                    <span><b className="n-figure">{item.code}</b>{item.title}</span>
+                    <span><b className="n-figure">{shownCode(item.code)}</b>{item.title}</span>
                   </li>
                 ))}
               </ul>

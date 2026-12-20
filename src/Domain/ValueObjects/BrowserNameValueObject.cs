@@ -34,7 +34,7 @@ public readonly struct BrowserNameValueObject
     {
         var normalized = value?.Trim();
 
-        if (string.IsNullOrEmpty(normalized) || normalized.Length > MAX_LENGTH)
+        if (string.IsNullOrEmpty(normalized) || normalized.Length > MAX_LENGTH || !CheckInTextRules.HasOnlyDeviceCharacters(normalized))
         {
             var notification = Notification.Error(code: BROWSER_NAME_INVALID_NOTIFICATION_CODE, message: BROWSER_NAME_INVALID_NOTIFICATION_MESSAGE);
 

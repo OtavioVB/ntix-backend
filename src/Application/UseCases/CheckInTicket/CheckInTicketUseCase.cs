@@ -25,7 +25,8 @@ namespace Application.UseCases.CheckInTicket;
 /// <summary>
 /// Check-in de um ingresso na portaria (REQ18, RN1 a RN12). Numa transação: confere o evento e o ingresso da produtora (com trava no ingresso),
 /// aplica as regras do domínio, marca o ingresso como utilizado e grava o snapshot. A recusa desfaz a transação e devolve a notificação,
-/// com o <c>refusal</c> quando a tela precisa dos dados.
+/// com o <c>refusal</c> quando a tela precisa dos dados. Recusa de produtora e usuário conferidos é gravada depois do rollback, em transação própria
+/// (contrato v2); cancelamento e erro inesperado não gravam recusa.
 /// </summary>
 public sealed class CheckInTicketUseCase : IUseCase<CheckInTicketUseCaseInput, CheckInTicketOutput>
 {
@@ -77,37 +78,33 @@ public sealed class CheckInTicketUseCase : IUseCase<CheckInTicketUseCaseInput, C
             var validationResult = MethodResult.Factory(input.GetInputValidation(), auditableInfo.MethodResult, producerUserId.MethodResult);
 
             if (validationResult.IsError)
-                return InvalidData(validationResult);
+                return await InvalidDataAsync(input, auditableInfo, producerUserId, validationResult, cancellationToken);
 
             var now = GetPersistedUtcNow();
 
             await _unitOfWork.BeginTransactionAsync(cancellationToken);
 
-            var producerId = await _producerRepository.GetIdBySlugAsync(input.ProducerSlug.Value, cancellationToken);
+            // Produtora e usuário são conferidos antes do evento: a recusa só é gravada quando eles existem e batem (contrato v2).
+            var context = await ResolveContextAsync(input, producerUserId.Value, cancellationToken);
 
-            var eventModel = producerId is null
-                ? null
-                : await _eventRepository.GetByIdAsync(producerId.Value, input.EventId.Value, cancellationToken);
-
-            if (eventModel is null)
-                return await RejectAsync(input.EventId.Value, CheckInTicketDiagnostics.OUTCOME_REFUSED, [Notification.Error(EVENT_NOT_FOUND_NOTIFICATION_CODE, EVENT_NOT_FOUND_NOTIFICATION_MESSAGE)]);
-
-            // Defesa em profundidade: o usuário do token precisa ser desta produtora. Outro caso responde como evento inexistente, sem vazar.
-            var producerUser = await _producerUserRepository.GetByIdAsync(producerUserId.Value, cancellationToken);
-
-            if (producerUser is null || producerUser.ProducerId != producerId!.Value)
+            if (context is null || context.Event is null)
             {
-                CheckInTicketLog.ExecutorOutsideProducer(_logger, producerUserId.Value, producerId!.Value);
+                INotification[] eventNotFound = [Notification.Error(EVENT_NOT_FOUND_NOTIFICATION_CODE, EVENT_NOT_FOUND_NOTIFICATION_MESSAGE)];
 
-                return await RejectAsync(input.EventId.Value, CheckInTicketDiagnostics.OUTCOME_REFUSED, [Notification.Error(EVENT_NOT_FOUND_NOTIFICATION_CODE, EVENT_NOT_FOUND_NOTIFICATION_MESSAGE)]);
+                return await RejectAsync(input, CheckInTicketDiagnostics.OUTCOME_REFUSED, eventNotFound, BuildRefusal(input, auditableInfo, context, eventNotFound, now, ticket: null));
             }
 
             // Trava no ingresso (RN12): a segunda leitura simultânea espera e vê o ingresso já utilizado.
-            var ticketModel = await _ticketCheckInRepository.GetTicketForCheckInAsync(producerId.Value, input.TicketCode.Value, cancellationToken);
+            var ticketModel = await _ticketCheckInRepository.GetTicketForCheckInAsync(context.ProducerId, input.TicketCode.Value, cancellationToken);
 
             if (ticketModel is null)
-                return await RejectAsync(input.EventId.Value, CheckInTicketDiagnostics.OUTCOME_REFUSED, [Notification.Error(TICKET_NOT_FOUND_NOTIFICATION_CODE, TICKET_NOT_FOUND_NOTIFICATION_MESSAGE)]);
+            {
+                INotification[] ticketNotFound = [Notification.Error(TICKET_NOT_FOUND_NOTIFICATION_CODE, TICKET_NOT_FOUND_NOTIFICATION_MESSAGE)];
 
+                return await RejectAsync(input, CheckInTicketDiagnostics.OUTCOME_REFUSED, ticketNotFound, BuildRefusal(input, auditableInfo, context, ticketNotFound, now, ticket: null));
+            }
+
+            var eventModel = context.Event;
             var eventEntity = EventConversions.ToEvent(eventModel);
             var eventId = IdValueObject.Build(eventModel.Id.ToString());
             var ticket = ToTicket(ticketModel);
@@ -115,7 +112,7 @@ public sealed class CheckInTicketUseCase : IUseCase<CheckInTicketUseCaseInput, C
             var checkInResult = ValidateCheckIn(ticket, eventId, eventEntity, now);
 
             if (checkInResult.IsError)
-                return await RejectCheckInAsync(checkInResult, ticketModel, eventModel.Id, cancellationToken);
+                return await RejectCheckInAsync(checkInResult, input, auditableInfo, context, ticketModel, now, cancellationToken);
 
             var checkIn = checkInResult.Output!;
 
@@ -124,11 +121,11 @@ public sealed class CheckInTicketUseCase : IUseCase<CheckInTicketUseCaseInput, C
             {
                 var usedTicketResult = ValidateCheckIn(ticket with { Status = TicketStatus.USED }, eventId, eventEntity, now);
 
-                return await RejectCheckInAsync(usedTicketResult, ticketModel, eventModel.Id, cancellationToken);
+                return await RejectCheckInAsync(usedTicketResult, input, auditableInfo, context, ticketModel, now, cancellationToken);
             }
 
             await _ticketCheckInRepository.InsertAsync(
-                BuildTicketCheckInModel(ticketModel, eventModel, producerUser, producerId.Value, checkIn, input.Device, auditableInfo.CorrelationId),
+                BuildTicketCheckInModel(ticketModel, eventModel, context.ProducerUser, context.ProducerId, checkIn, input.Device, input.Location, auditableInfo.CorrelationId),
                 cancellationToken);
 
             await _unitOfWork.CommitAsync(cancellationToken);
@@ -140,10 +137,10 @@ public sealed class CheckInTicketUseCase : IUseCase<CheckInTicketUseCaseInput, C
                 checkInId: checkIn.Id.Value,
                 ticketId: ticketModel.Id,
                 eventId: eventModel.Id,
-                producerId: producerId.Value,
-                producerUserId: producerUser.Id);
+                producerId: context.ProducerId,
+                producerUserId: context.ProducerUser.Id);
 
-            return MethodResult<CheckInTicketOutput>.Success(BuildOutput(ticketModel, producerUser, checkIn));
+            return MethodResult<CheckInTicketOutput>.Success(BuildOutput(ticketModel, context.ProducerUser, checkIn));
         }
         catch (Exception ex)
         {
@@ -175,6 +172,32 @@ public sealed class CheckInTicketUseCase : IUseCase<CheckInTicketUseCaseInput, C
             endsAt: eventEntity.Details.Period.EndsAt,
             now: now);
 
+    // Produtora da rota e usuário do token, com o evento quando existe. Nulo quando a produtora não existe ou o usuário não é dela (sem vazar).
+    // Exige transação aberta, porque as consultas de produtora e usuário usam a conexão da transação.
+    private async Task<CheckInContext?> ResolveContextAsync(CheckInTicketUseCaseInput input, Guid producerUserId, CancellationToken cancellationToken)
+    {
+        var producerId = await _producerRepository.GetIdBySlugAsync(input.ProducerSlug.Value, cancellationToken);
+
+        if (producerId is null)
+            return null;
+
+        // Defesa em profundidade: o usuário do token precisa ser desta produtora. Outro caso responde como evento inexistente, sem vazar.
+        var producerUser = await _producerUserRepository.GetByIdAsync(producerUserId, cancellationToken);
+
+        if (producerUser is null || producerUser.ProducerId != producerId.Value)
+        {
+            CheckInTicketLog.ExecutorOutsideProducer(_logger, producerUserId, producerId.Value);
+
+            return null;
+        }
+
+        var eventModel = input.EventId.IsValid
+            ? await _eventRepository.GetByIdAsync(producerId.Value, input.EventId.Value, cancellationToken)
+            : null;
+
+        return new CheckInContext(producerId.Value, producerUser, eventModel);
+    }
+
     private static TicketCheckInModel BuildTicketCheckInModel(
         TicketForCheckInModel ticketModel,
         EventModel eventModel,
@@ -182,6 +205,7 @@ public sealed class CheckInTicketUseCase : IUseCase<CheckInTicketUseCaseInput, C
         Guid producerId,
         TicketCheckIn checkIn,
         CheckInDeviceValueObject device,
+        OperatorLocationValueObject location,
         Guid correlationId)
         => new(
             Id: checkIn.Id.Value,
@@ -204,7 +228,54 @@ public sealed class CheckInTicketUseCase : IUseCase<CheckInTicketUseCaseInput, C
             OperatingSystemVersion: device.OperatingSystemVersion.IsValid ? device.OperatingSystemVersion.Value : null,
             DeviceBrand: device.DeviceBrand.IsValid ? device.DeviceBrand.Value : null,
             DeviceModel: device.DeviceModel.IsValid ? device.DeviceModel.Value : null,
+            Latitude: location.Latitude.IsValid ? (decimal)location.Latitude.Value : null,
+            Longitude: location.Longitude.IsValid ? (decimal)location.Longitude.Value : null,
+            AccuracyMeters: location.AccuracyMeters.IsValid ? (decimal)location.AccuracyMeters.Value : null,
             CreatedCorrelationId: correlationId);
+
+    // Recusa gravada com o que foi conferido. Código inválido vai com ticket_code nulo: só código validado chega a uma coluna.
+    private static TicketCheckInRefusalModel? BuildRefusal(
+        CheckInTicketUseCaseInput input,
+        AuditableInfoValueObject auditableInfo,
+        CheckInContext? context,
+        INotification[] notifications,
+        DateTime refusedAt,
+        TicketForCheckInModel? ticket)
+    {
+        if (context is null)
+            return null;
+
+        var device = input.Device;
+        var location = input.Location;
+
+        return new TicketCheckInRefusalModel(
+            Id: IdValueObject.Build().Value,
+            RefusalCode: notifications[0].Code,
+            RefusedAt: refusedAt,
+            TicketId: ticket?.Id,
+            TicketCode: input.TicketCode.IsValid ? input.TicketCode.Value : null,
+            EventId: context.Event?.Id,
+            ProducerId: context.ProducerId,
+            EventTitle: context.Event?.Title,
+            TicketEventTitle: ticket?.EventTitle,
+            ProducerUserId: context.ProducerUser.Id,
+            ProducerUserName: context.ProducerUser.Name,
+            CustomerId: ticket?.CustomerId,
+            CustomerName: ticket?.CustomerName,
+            BatchName: ticket?.BatchName,
+            IpAddress: device.IpAddress.IsValid ? device.IpAddress.Value : null,
+            UserAgent: device.UserAgent.IsValid ? device.UserAgent.Value : null,
+            BrowserName: device.BrowserName.IsValid ? device.BrowserName.Value : null,
+            BrowserVersion: device.BrowserVersion.IsValid ? device.BrowserVersion.Value : null,
+            OperatingSystem: device.OperatingSystem.IsValid ? device.OperatingSystem.Value : null,
+            OperatingSystemVersion: device.OperatingSystemVersion.IsValid ? device.OperatingSystemVersion.Value : null,
+            DeviceBrand: device.DeviceBrand.IsValid ? device.DeviceBrand.Value : null,
+            DeviceModel: device.DeviceModel.IsValid ? device.DeviceModel.Value : null,
+            Latitude: location.Latitude.IsValid ? (decimal)location.Latitude.Value : null,
+            Longitude: location.Longitude.IsValid ? (decimal)location.Longitude.Value : null,
+            AccuracyMeters: location.AccuracyMeters.IsValid ? (decimal)location.AccuracyMeters.Value : null,
+            CreatedCorrelationId: auditableInfo.CorrelationId);
+    }
 
     private static CheckInTicketOutput BuildOutput(TicketForCheckInModel ticketModel, ProducerUserModel producerUser, TicketCheckIn checkIn)
         => new(
@@ -213,6 +284,38 @@ public sealed class CheckInTicketUseCase : IUseCase<CheckInTicketUseCaseInput, C
             BatchName: BatchNameValueObject.Build(ticketModel.BatchName),
             CheckedInAt: checkIn.CheckedInAt,
             ValidatedBy: FullNameValueObject.Build(producerUser.Name));
+
+    private async Task<MethodResult<CheckInTicketOutput>> InvalidDataAsync(
+        CheckInTicketUseCaseInput input,
+        AuditableInfoValueObject auditableInfo,
+        IdValueObject producerUserId,
+        MethodResult validationResult,
+        CancellationToken cancellationToken)
+    {
+        var notifications = validationResult.Notifications;
+
+        // Só o código inválido com slug e usuário válidos é recusa gravada: sem eles não há produtora a quem atribuir.
+        var recordsRefusal = auditableInfo.IsValid
+            && input.ProducerSlug.IsValid
+            && notifications.Any(notification => notification.Code == TicketCodeValueObject.TICKET_CODE_INVALID_NOTIFICATION_CODE);
+
+        if (!recordsRefusal)
+            return InvalidData(validationResult);
+
+        await _unitOfWork.BeginTransactionAsync(cancellationToken);
+
+        var context = await ResolveContextAsync(input, producerUserId.Value, cancellationToken);
+        var refusal = BuildRefusal(input, auditableInfo, context, notifications, GetPersistedUtcNow(), ticket: null);
+
+        if (refusal is null)
+        {
+            await RollbackAsync();
+
+            return InvalidData(validationResult);
+        }
+
+        return await RejectAsync(input, CheckInTicketDiagnostics.OUTCOME_VALIDATION_FAILED, notifications, refusal);
+    }
 
     private MethodResult<CheckInTicketOutput> InvalidData(MethodResult validationResult)
     {
@@ -261,7 +364,14 @@ public sealed class CheckInTicketUseCase : IUseCase<CheckInTicketUseCaseInput, C
             CreatedAt: model.CreatedAt,
             CreatedCorrelationId: IdValueObject.Build(model.CreatedCorrelationId.ToString()));
 
-    private async Task<MethodResult<CheckInTicketOutput>> RejectCheckInAsync(MethodResult<TicketCheckIn> checkInResult, TicketForCheckInModel ticketModel, Guid eventId, CancellationToken cancellationToken)
+    private async Task<MethodResult<CheckInTicketOutput>> RejectCheckInAsync(
+        MethodResult<TicketCheckIn> checkInResult,
+        CheckInTicketUseCaseInput input,
+        AuditableInfoValueObject auditableInfo,
+        CheckInContext context,
+        TicketForCheckInModel ticketModel,
+        DateTime now,
+        CancellationToken cancellationToken)
     {
         CheckInRefusalOutput? refusal = null;
 
@@ -280,20 +390,51 @@ public sealed class CheckInTicketUseCase : IUseCase<CheckInTicketUseCaseInput, C
                 ValidatedBy: FullNameValueObject.Build(snapshot.ProducerUserName));
         }
 
-        return await RejectAsync(eventId, CheckInTicketDiagnostics.OUTCOME_REFUSED, checkInResult.Notifications, refusal);
+        return await RejectAsync(
+            input,
+            CheckInTicketDiagnostics.OUTCOME_REFUSED,
+            checkInResult.Notifications,
+            BuildRefusal(input, auditableInfo, context, checkInResult.Notifications, now, ticketModel),
+            refusal);
     }
 
-    private async Task<MethodResult<CheckInTicketOutput>> RejectAsync(Guid eventId, string outcome, INotification[] notifications, CheckInRefusalOutput? refusal = null)
+    private async Task<MethodResult<CheckInTicketOutput>> RejectAsync(
+        CheckInTicketUseCaseInput input,
+        string outcome,
+        INotification[] notifications,
+        TicketCheckInRefusalModel? refusal,
+        CheckInRefusalOutput? refusalOutput = null)
     {
         await RollbackAsync();
 
         RecordOutcome(outcome);
 
-        CheckInTicketLog.Refused(_logger, eventId, string.Join(", ", notifications.Select(notification => notification.Code)));
+        CheckInTicketLog.Refused(_logger, EventIdForLog(input), string.Join(", ", notifications.Select(notification => notification.Code)));
 
-        return refusal is null
+        // Gravação da recusa só depois do rollback, em transação própria (contrato v2).
+        if (refusal is not null)
+            await RecordRefusalAsync(refusal);
+
+        return refusalOutput is null
             ? MethodResult<CheckInTicketOutput>.Error(notifications)
-            : MethodResult<CheckInTicketOutput>.Error(notifications, new CheckInTicketOutput(Refusal: refusal));
+            : MethodResult<CheckInTicketOutput>.Error(notifications, new CheckInTicketOutput(Refusal: refusalOutput));
+    }
+
+    // Falha ao gravar a recusa não muda a resposta: loga só o tipo da exceção e devolve a recusa normalmente.
+    private async Task RecordRefusalAsync(TicketCheckInRefusalModel refusal)
+    {
+        try
+        {
+            await _unitOfWork.BeginTransactionAsync(CancellationToken.None);
+            await _ticketCheckInRepository.InsertRefusalAsync(refusal, CancellationToken.None);
+            await _unitOfWork.CommitAsync(CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            CheckInTicketLog.RefusalNotRecorded(_logger, ex.GetType().Name);
+
+            await RollbackAsync();
+        }
     }
 
     private static void RecordOutcome(string outcome)
@@ -310,4 +451,7 @@ public sealed class CheckInTicketUseCase : IUseCase<CheckInTicketUseCaseInput, C
             CheckInTicketLog.RollbackFailed(_logger, ex);
         }
     }
+
+    // Produtora, usuário conferido e evento (nulo quando a produtora não tem esse evento). Só existe quando a produtora e o usuário batem.
+    private sealed record CheckInContext(Guid ProducerId, ProducerUserModel ProducerUser, EventModel? Event);
 }

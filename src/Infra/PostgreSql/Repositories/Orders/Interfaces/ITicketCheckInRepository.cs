@@ -2,7 +2,7 @@ using Infra.PostgreSql.Repositories.Orders.Models;
 
 namespace Infra.PostgreSql.Repositories.Orders.Interfaces;
 
-/// <summary>Check-in dos ingressos na portaria (REQ18): leitura com trava, baixa condicional e snapshot do histórico.</summary>
+/// <summary>Check-in dos ingressos na portaria (REQ18): leitura com trava, baixa condicional, snapshot do histórico e recusas.</summary>
 public interface ITicketCheckInRepository
 {
     /// <summary>
@@ -21,6 +21,9 @@ public interface ITicketCheckInRepository
 
     /// <summary>Grava o snapshot do check-in na transação aberta (RN10, RN11). Exige transação aberta.</summary>
     Task InsertAsync(TicketCheckInModel checkIn, CancellationToken cancellationToken = default);
+
+    /// <summary>Grava a recusa do check-in (contrato v2) na transação aberta, que o caso de uso abre e fecha só para isso. Exige transação aberta.</summary>
+    Task InsertRefusalAsync(TicketCheckInRefusalModel refusal, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Resumo do evento da produtora: ingressos emitidos (venda) e entradas. Evento inexistente ou de outra produtora volta nulo.
