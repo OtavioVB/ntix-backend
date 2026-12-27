@@ -6,10 +6,8 @@ export const DAY_MS = 86_400_000;
 /** Valor de exemplo da ticketeria própria, enquanto a tabela real não existe. */
 export const TICKETERIA_MONTHLY_CENTS = 30_000;
 
-const FEE_PLAN_TIERS: FeePlan["tiers"] = [
-  { upToCents: 10_000, type: "FIXED", value: 100 },
-  { upToCents: null, type: "PERCENTAGE", value: 1 },
-];
+/** Plano padrão de intermediação: 6% sobre todas as compras. Vale para toda produtora recém-cadastrada. */
+const FEE_PLAN_TIERS: FeePlan["tiers"] = [{ upToCents: null, type: "PERCENTAGE", value: 6 }];
 
 const COMMISSION_PLAN: CommissionPlan = {
   id: "commission-default",

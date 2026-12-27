@@ -87,6 +87,7 @@ public sealed class NtixApiHooks
             DELETE FROM payments.provider WHERE code <> 'ABACATEPAY';
             UPDATE payments.provider SET status = 'ENABLED';
             DELETE FROM producers.producer_user_session;
+            DELETE FROM producers.fee_plan;
             DELETE FROM producers.producer_user;
             DELETE FROM producers.producer;
             """);

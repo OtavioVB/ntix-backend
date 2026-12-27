@@ -165,6 +165,8 @@ Quem usa a Ntix (Produtora, Cliente, Plataforma e Afiliado), o status de cada pe
 
 Cada requisito entregue tem um documento em linguagem de negócio, com a experiência de quem usa e diagramas de sequência e de arquitetura: [funcionalidades](funcionalidades/README.md).
 
+Último documento: [REQ19, plano de intermediação padrão da produtora](funcionalidades/REQ19-plano-de-intermediacao-padrao-da-produtora.md).
+
 ## Arquitetura de IA
 
 Como a squad de agentes, as skills, os hooks, o grafo de código e a memória da IA funcionam, com diagramas, casos reais e glossário: [arquitetura-de-ia.md](arquitetura-de-ia.md).

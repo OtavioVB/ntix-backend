@@ -54,6 +54,19 @@ public sealed class ProducerRepository : IProducerRepository
         VALUES (@id_producer_user, @id_producer, @name, @email, @password_hash, @password_salt, @user_type, @status, @created_at, @created_correlation_id);
         """;
 
+    private const string INSERT_FEE_PLAN_SQL = """
+        INSERT INTO producers.fee_plan (id_fee_plan, id_producer, starts_at, ends_at, percentage, created_at, created_correlation_id)
+        VALUES (@id_fee_plan, @id_producer, @starts_at, @ends_at, @percentage, @created_at, @created_correlation_id);
+        """;
+
+    private const string SELECT_CURRENT_FEE_PLAN_SQL = """
+        SELECT id_fee_plan, id_producer, starts_at, ends_at, percentage, created_at, created_correlation_id
+        FROM producers.fee_plan
+        WHERE id_producer = @id_producer AND starts_at <= @now AND ends_at >= @now
+        ORDER BY starts_at DESC
+        LIMIT 1;
+        """;
+
     private static readonly ActivitySource ACTIVITY_SOURCE = new("Ntix.PostgreSql");
 
     private readonly PostgreSqlUnitOfWork _unitOfWork;
@@ -231,5 +244,48 @@ public sealed class ProducerRepository : IProducerRepository
         await _unitOfWork.ReleaseSavepointAsync(CREATE_PRODUCER_USER_SAVEPOINT_NAME, cancellationToken);
 
         return ProducerUserCreationResult.Created;
+    }
+
+    public async Task CreateFeePlanAsync(FeePlanModel feePlan, CancellationToken cancellationToken = default)
+    {
+        using var activity = StartDatabaseActivity(nameof(CreateFeePlanAsync), "producers.fee_plan");
+
+        await using var command = _unitOfWork.CreateCommand(INSERT_FEE_PLAN_SQL);
+
+        command.Parameters.Add("@id_fee_plan", NpgsqlDbType.Uuid).Value = feePlan.Id;
+        command.Parameters.Add("@id_producer", NpgsqlDbType.Uuid).Value = feePlan.ProducerId;
+        command.Parameters.Add("@starts_at", NpgsqlDbType.TimestampTz).Value = feePlan.StartsAt;
+        command.Parameters.Add("@ends_at", NpgsqlDbType.TimestampTz).Value = feePlan.EndsAt;
+        command.Parameters.Add("@percentage", NpgsqlDbType.Numeric).Value = feePlan.Percentage;
+        command.Parameters.Add("@created_at", NpgsqlDbType.TimestampTz).Value = feePlan.CreatedAt;
+        command.Parameters.Add("@created_correlation_id", NpgsqlDbType.Uuid).Value = feePlan.CreatedCorrelationId;
+
+        await command.ExecuteNonQueryAsync(cancellationToken);
+    }
+
+    public async Task<FeePlanModel?> GetCurrentFeePlanAsync(Guid producerId, DateTime now, CancellationToken cancellationToken = default)
+    {
+        using var activity = StartDatabaseActivity(nameof(GetCurrentFeePlanAsync), "producers.fee_plan");
+
+        // Consulta de leitura: conexão própria, sem UnitOfWork (mesmo padrão de GetIdBySlugForReadAsync).
+        await using var connection = await _readConnections.OpenAsync(cancellationToken);
+        await using var command = new NpgsqlCommand(SELECT_CURRENT_FEE_PLAN_SQL, connection);
+
+        command.Parameters.Add("@id_producer", NpgsqlDbType.Uuid).Value = producerId;
+        command.Parameters.Add("@now", NpgsqlDbType.TimestampTz).Value = now;
+
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+
+        if (!await reader.ReadAsync(cancellationToken))
+            return null;
+
+        return new FeePlanModel(
+            Id: reader.GetGuid(0),
+            ProducerId: reader.GetGuid(1),
+            StartsAt: reader.GetDateTime(2),
+            EndsAt: reader.GetDateTime(3),
+            Percentage: reader.GetDecimal(4),
+            CreatedAt: reader.GetDateTime(5),
+            CreatedCorrelationId: reader.GetGuid(6));
     }
 }

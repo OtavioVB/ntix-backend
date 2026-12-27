@@ -66,23 +66,36 @@ flowchart LR
 |---|---|---|
 | Painel > Carteira | Nenhum | Demonstração bloqueada |
 | Painel > Cobranças | Nenhum | Demonstração bloqueada |
-| Painel > Plano de intermediação | Nenhum | Demonstração bloqueada |
+| Painel > Plano de intermediação | `GET /api/v1/producers/{slug}/fee-plans/current` (previsto, REQ19) | Demonstração; o endpoint ainda não existe no backend |
 
 ## Regras de negócio
 
-Ainda não há regras implementadas. As regras que aparecem na demonstração são exemplos, e não devem ser lidas como regra vigente:
+Regras já definidas em requisito, ainda sem código no backend:
 
-- Taxa de intermediação de valor fixo até R$ 100,00 e percentual acima disso.
+- **Plano padrão** de 6% sobre todas as compras, com validade de 1 ano, criado junto com toda produtora cadastrada e gerado para as produtoras que já existem ([REQ19](../funcionalidades/REQ19-plano-de-intermediacao-padrao-da-produtora.md)).
+
+Regras que ainda aparecem na demonstração são exemplos, e não devem ser lidas como regra vigente:
+
+- Taxa de intermediação de valor fixo até R$ 100,00 e percentual acima disso (premissa antiga da demonstração, substituída pelo plano de 6%).
 - Comissão de afiliado definida por plano do evento.
 
-Essas regras precisam ser confirmadas em requisito próprio antes de virar código.
+A alteração de taxa de uma produtora fica para requisito próprio. O cálculo da taxa sobre cada venda é do requisito de carteira.
+
+## Plano de intermediação: status
+
+**Plano de intermediação: Não implementado no backend (REQ19 proposto).** O que já existe:
+
+- Tela de demonstração do plano, com a taxa, as datas de início e de fim e os dias que faltam. Os cards "Taxas pagas até aqui" e "Taxa efetiva" já foram retirados.
+- Nada no backend ainda: não há plano gravado, nem consulta do plano vigente, nem geração para produtoras existentes.
+
+O que o REQ19 entrega, quando implementado: o plano nasce com o cadastro, a produtora consulta o plano vigente no painel, e a tela deixa de ser demonstração com `?api=real`.
 
 ## Pontos faltantes
 
 - **Carteira e extrato** com saldo atualizado a cada lançamento.
 - **Taxa de intermediação** e separação entre venda, taxa e comissão.
 - **Cobranças** da Ntix para a produtora (recorrentes e pontuais) e acompanhamento de pagamento.
-- **Plano de intermediação** com vigência e histórico de renovações.
+- **Plano de intermediação** (REQ19): plano padrão no cadastro, geração para produtoras existentes e consulta do plano vigente. Alteração de taxa, renovação e aviso de término ficam para requisitos próprios.
 - **Solicitação de saque**.
 - **Estorno e reembolso** que afetam o saldo (depende da jornada 1).
 

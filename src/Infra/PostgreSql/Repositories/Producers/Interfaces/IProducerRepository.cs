@@ -25,4 +25,10 @@ public interface IProducerRepository
     public Task<ProducerCreationResult> CreateAsync(ProducerModel producer, CancellationToken cancellationToken = default);
 
     public Task<ProducerUserCreationResult> CreateUserAsync(ProducerUserModel producerUser, CancellationToken cancellationToken = default);
+
+    /// <summary>Grava o plano de intermediação na transação do cadastro (REQ19, RN4). Só escrita.</summary>
+    public Task CreateFeePlanAsync(FeePlanModel feePlan, CancellationToken cancellationToken = default);
+
+    /// <summary>Plano vigente da produtora em <paramref name="now"/> (início &lt;= agora &lt;= fim), sem transação. Nulo quando não há.</summary>
+    public Task<FeePlanModel?> GetCurrentFeePlanAsync(Guid producerId, DateTime now, CancellationToken cancellationToken = default);
 }

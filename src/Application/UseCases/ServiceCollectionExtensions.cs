@@ -13,6 +13,9 @@ using Application.UseCases.CreateCustomer;
 using Application.UseCases.CreateCustomer.Inputs;
 using Application.UseCases.CreateProducer;
 using Application.UseCases.CreateProducer.Inputs;
+using Application.UseCases.GetProducerFeePlan;
+using Application.UseCases.GetProducerFeePlan.Inputs;
+using Application.UseCases.GetProducerFeePlan.Outputs;
 using Application.UseCases.GetProducerWhitelabel;
 using Application.UseCases.GetProducerWhitelabel.Inputs;
 using Application.UseCases.GetProducerWhitelabel.Outputs;
@@ -124,7 +127,9 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<CreateCustomerDiagnostics>();
         services.AddScoped<IUseCase<CreateCustomerUseCaseInput>, CreateCustomerUseCase>();
         services.AddSingleton<CreateProducerDiagnostics>();
+        services.AddSingleton(configuration.GetSection("IntermediationConfiguration").Get<IntermediationConfiguration>() ?? new IntermediationConfiguration());
         services.AddScoped<IUseCase<CreateProducerUseCaseInput>, CreateProducerUseCase>();
+        services.AddScoped<IUseCase<GetProducerFeePlanUseCaseInput, ProducerFeePlanOutput>, GetProducerFeePlanUseCase>();
         services.AddSingleton<GetProducerWhitelabelDiagnostics>();
         services.AddScoped<IUseCase<GetProducerWhitelabelUseCaseInput, GetProducerWhitelabelUseCaseOutput>, GetProducerWhitelabelUseCase>();
 
