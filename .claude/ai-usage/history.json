@@ -2,9 +2,9 @@
   "pricesAsOf": "2026-11-03",
   "totals": {
     "sessions": 27,
-    "tokens": 7400603,
-    "costUsd": 277.7567,
-    "updatedAt": "2026-12-27T15:17:09.289Z"
+    "tokens": 7402517,
+    "costUsd": 277.7679,
+    "updatedAt": "2026-12-27T15:17:47.012Z"
   },
   "sessions": {
     "02932cfd-6c34-432c-91a3-1f9e0c51667f": {
@@ -666,19 +666,19 @@
     "bfda7bda-82b3-499b-8592-445296961374": {
       "name": "Plano de intermediação padrão para produtores",
       "startedAt": "2026-12-27T14:48:00.716Z",
-      "endedAt": "2026-12-27T15:17:07.936Z",
+      "endedAt": "2026-12-27T15:17:19.768Z",
       "prs": [
         50
       ],
       "models": {
         "claude-haiku-5-5": {
-          "input": 188,
-          "output": 55006,
-          "cacheRead": 18174250,
+          "input": 192,
+          "output": 55321,
+          "cacheRead": 18720592,
           "cacheCreate5m": 0,
-          "cacheCreate1h": 265124,
-          "tokens": 55194,
-          "costUsd": 0.2623
+          "cacheCreate1h": 266024,
+          "tokens": 55513,
+          "costUsd": 0.2681
         }
       },
       "subagents": {
@@ -686,23 +686,25 @@
         "tokens": 183424,
         "costUsd": 0.2263
       },
-      "tokens": 238618,
-      "costUsd": 0.4886
+      "tokens": 238937,
+      "costUsd": 0.4944
     },
     "8103cccf-3381-4382-b506-17b8bb413b17": {
       "name": "Bloqueio de ticketeria e afiliados",
       "startedAt": "2026-12-27T15:02:49.611Z",
-      "endedAt": "2026-12-27T15:15:34.516Z",
-      "prs": [],
+      "endedAt": "2026-12-27T15:17:46.212Z",
+      "prs": [
+        50
+      ],
       "models": {
         "claude-haiku-5-5": {
-          "input": 48,
-          "output": 10571,
-          "cacheRead": 2349422,
+          "input": 56,
+          "output": 12158,
+          "cacheRead": 2754920,
           "cacheCreate5m": 0,
-          "cacheCreate1h": 81593,
-          "tokens": 10619,
-          "costUsd": 0.0451
+          "cacheCreate1h": 84276,
+          "tokens": 12214,
+          "costUsd": 0.0505
         }
       },
       "subagents": {
@@ -710,8 +712,8 @@
         "tokens": 12602,
         "costUsd": 0.0188
       },
-      "tokens": 23221,
-      "costUsd": 0.0639
+      "tokens": 24816,
+      "costUsd": 0.0693
     }
   },
   "prs": [
@@ -2319,6 +2321,88 @@
         "durationMinutes": 29,
         "tokens": 238618,
         "costUsd": 0.4885,
+        "pricesAsOf": "2026-11-03"
+      }
+    },
+    {
+      "pr": 50,
+      "url": "https://github.com/OtavioVB/ntix-backend/pull/50",
+      "branch": "feat/plano-intermediacao-padrao",
+      "recordedAt": "2026-12-27T15:17:47.004Z",
+      "commit": "0b4f9ee",
+      "sessions": [
+        {
+          "id": "8103cccf-3381-4382-b506-17b8bb413b17",
+          "name": "Bloqueio de ticketeria e afiliados",
+          "startedAt": "2026-12-27T15:02:49.611Z",
+          "endedAt": "2026-12-27T15:17:46.212Z",
+          "closed": false,
+          "durationMinutes": 15,
+          "models": {
+            "claude-haiku-5-5": {
+              "input": 56,
+              "output": 12158,
+              "cacheRead": 2754920,
+              "cacheCreate5m": 0,
+              "cacheCreate1h": 84276,
+              "tokens": 12214,
+              "costUsd": 0.0505
+            }
+          },
+          "subagents": [
+            {
+              "type": "react-developer",
+              "model": "claude-haiku-5-5",
+              "runs": 1,
+              "files": 0,
+              "tokens": 12602,
+              "costUsd": 0.0188
+            }
+          ]
+        }
+      ],
+      "lines": {
+        ".claude": {
+          "add": 168,
+          "del": 4,
+          "files": 2
+        },
+        "outros": {
+          "add": 149,
+          "del": 0,
+          "files": 1
+        },
+        "data": {
+          "add": 24,
+          "del": 0,
+          "files": 2
+        },
+        "docs": {
+          "add": 181,
+          "del": 5,
+          "files": 4
+        },
+        "src": {
+          "add": 615,
+          "del": 4,
+          "files": 20
+        },
+        "tsts": {
+          "add": 1472,
+          "del": 1,
+          "files": 11
+        },
+        "web": {
+          "add": 313,
+          "del": 31,
+          "files": 8
+        }
+      },
+      "totals": {
+        "sessions": 1,
+        "durationMinutes": 15,
+        "tokens": 24816,
+        "costUsd": 0.0693,
         "pricesAsOf": "2026-11-03"
       }
     }
