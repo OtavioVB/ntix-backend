@@ -36,6 +36,8 @@ public sealed class CreateProducerUseCaseTests : IDisposable
     private const string ORIGIN_SERVICE = "ntix-web";
     private const string REQUESTED_AT = "2026-10-10T03:07:15.123Z";
 
+    private static readonly DateTimeOffset NOW = new(2026, 12, 27, 12, 0, 0, TimeSpan.Zero);
+
     private readonly IProducerRepository _producerRepository = Substitute.For<IProducerRepository>();
     private readonly IOutboxRepository _outboxRepository = Substitute.For<IOutboxRepository>();
     private readonly IUnitOfWork _unitOfWork = Substitute.For<IUnitOfWork>();
@@ -62,6 +64,8 @@ public sealed class CreateProducerUseCaseTests : IDisposable
             outboxRepository: _outboxRepository,
             unitOfWork: _unitOfWork,
             passwordConfiguration: new PasswordConfiguration(PRIVATE_KEY),
+            intermediationConfiguration: new IntermediationConfiguration(),
+            timeProvider: new FakeTimeProvider(NOW),
             diagnostics: diagnostics,
             logger: _logger);
     }
@@ -165,6 +169,71 @@ public sealed class CreateProducerUseCaseTests : IDisposable
             await _unitOfWork.CommitAsync(Arg.Any<CancellationToken>());
         });
         await _unitOfWork.DidNotReceive().RollbackAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Given_ValidRegistration_When_Executing_Should_CreateDefaultFeePlanBeforeCommit()
+    {
+        // Arrange & Act
+        var result = await _useCase.ExecuteAsync(BuildInput(), BuildAuditableInfo());
+
+        // Assert
+        Assert.True(result.IsSuccess);
+        Received.InOrder(async () =>
+        {
+            await _producerRepository.CreateFeePlanAsync(
+                Arg.Is<FeePlanModel>(plan =>
+                    plan.Percentage == 6m
+                    && plan.StartsAt == NOW.UtcDateTime
+                    && plan.EndsAt == NOW.AddDays(365).UtcDateTime
+                    && plan.CreatedCorrelationId == Guid.Parse(CORRELATION_ID)),
+                Arg.Any<CancellationToken>());
+            await _unitOfWork.CommitAsync(Arg.Any<CancellationToken>());
+        });
+    }
+
+    [Fact]
+    public async Task Given_EmailAlreadyRegistered_When_Executing_Should_NotCreateFeePlan()
+    {
+        // Arrange
+        GivenEmailAlreadyRegistered();
+
+        // Act
+        var result = await _useCase.ExecuteAsync(BuildInput(), BuildAuditableInfo());
+
+        // Assert
+        Assert.False(result.IsSuccess);
+        await _producerRepository.DidNotReceive().CreateFeePlanAsync(Arg.Any<FeePlanModel>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Given_RegistrationCanceled_When_Executing_Should_RollbackWithoutCreatingFeePlan()
+    {
+        // Arrange
+        _producerRepository
+            .ExistsByEmailAsync(EMAIL, Arg.Any<CancellationToken>())
+            .ThrowsAsync(new OperationCanceledException());
+
+        // Act
+        var result = await _useCase.ExecuteAsync(BuildInput(), BuildAuditableInfo());
+
+        // Assert
+        Assert.Equal(CreateProducerUseCase.CREATE_PRODUCER_CANCELED_NOTIFICATION_CODE, Assert.Single(result.Notifications).Code);
+        await _producerRepository.DidNotReceive().CreateFeePlanAsync(Arg.Any<FeePlanModel>(), Arg.Any<CancellationToken>());
+        await ThenRolledBackWithoutCommit();
+    }
+
+    [Fact]
+    public async Task Given_FeePlanCannotBeSaved_When_Executing_Should_RollbackTheProducerToo()
+    {
+        // Arrange
+        _producerRepository
+            .CreateFeePlanAsync(Arg.Any<FeePlanModel>(), Arg.Any<CancellationToken>())
+            .ThrowsAsync(new InvalidOperationException("falha simulada"));
+
+        // Act & Assert
+        await Assert.ThrowsAsync<InvalidOperationException>(() => _useCase.ExecuteAsync(BuildInput(), BuildAuditableInfo()));
+        await ThenRolledBackWithoutCommit();
     }
 
     [Fact]
@@ -420,7 +489,8 @@ public sealed class CreateProducerUseCaseTests : IDisposable
         await _useCase.ExecuteAsync(BuildInput(), BuildAuditableInfo());
 
         // Assert
-        var log = Assert.Single(_logger.Logs);
+        // Dois logs de sucesso: o da produtora (EventId 2001) e o do plano padrão (EventId 2007).
+        var log = Assert.Single(_logger.Logs.Where(captured => captured.EventId == 2001));
         Assert.Equal(LogLevel.Information, log.Level);
         Assert.Contains(OBFUSCATED_EMAIL, log.Message);
         ThenLogsDoNotExposePersonalData();

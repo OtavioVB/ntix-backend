@@ -82,7 +82,19 @@ export type FeeTier = {
   value: number;
 };
 
-export type FeePlan = { id: string; startsAt: number; endsAt: number; tiers: FeeTier[] };
+/** Plano de intermediação. `status`, `totalDays` e `daysLeft` vêm só do plano da API; a demonstração calcula os dias. */
+export type FeePlan = {
+  id: string;
+  startsAt: number;
+  endsAt: number;
+  tiers: FeeTier[];
+  status?: "CURRENT";
+  totalDays?: number;
+  daysLeft?: number;
+};
+
+/** Plano com os dias calculados: a demonstração os calcula; a API os devolve. */
+export type PlanWithDays = FeePlan & { totalDays: number; daysLeft: number };
 
 export type CommissionPlan = { id: string; name: string; tiers: FeeTier[] };
 

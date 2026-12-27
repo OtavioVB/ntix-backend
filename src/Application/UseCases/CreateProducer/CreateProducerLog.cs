@@ -27,4 +27,8 @@ internal static partial class CreateProducerLog
     [LoggerMessage(EventId = 2006, Level = LogLevel.Error,
         Message = "Falha ao desfazer a transação do cadastro de produtora.")]
     public static partial void RollbackFailed(ILogger logger, Exception exception);
+
+    [LoggerMessage(EventId = 2007, Level = LogLevel.Information,
+        Message = "Plano de intermediação {FeePlanId} criado para a produtora {ProducerId} com {Percentage}% de {StartsAt} até {EndsAt}.")]
+    public static partial void FeePlanCreated(ILogger logger, Guid feePlanId, Guid producerId, decimal percentage, DateTime startsAt, DateTime endsAt);
 }

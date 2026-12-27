@@ -26,6 +26,8 @@ public sealed class CreateProducerUseCase : IUseCase<CreateProducerUseCaseInput>
     private readonly IOutboxRepository _outboxRepository;
     private readonly IUnitOfWork _unitOfWork;
     private readonly PasswordConfiguration _passwordConfiguration;
+    private readonly IntermediationConfiguration _intermediationConfiguration;
+    private readonly TimeProvider _timeProvider;
     private readonly CreateProducerDiagnostics _diagnostics;
     private readonly ILogger<CreateProducerUseCase> _logger;
 
@@ -34,6 +36,8 @@ public sealed class CreateProducerUseCase : IUseCase<CreateProducerUseCaseInput>
         IOutboxRepository outboxRepository,
         IUnitOfWork unitOfWork,
         PasswordConfiguration passwordConfiguration,
+        IntermediationConfiguration intermediationConfiguration,
+        TimeProvider timeProvider,
         CreateProducerDiagnostics diagnostics,
         ILogger<CreateProducerUseCase> logger)
     {
@@ -41,6 +45,8 @@ public sealed class CreateProducerUseCase : IUseCase<CreateProducerUseCaseInput>
         _outboxRepository = outboxRepository;
         _unitOfWork = unitOfWork;
         _passwordConfiguration = passwordConfiguration;
+        _intermediationConfiguration = intermediationConfiguration;
+        _timeProvider = timeProvider;
         _diagnostics = diagnostics;
         _logger = logger;
     }
@@ -103,11 +109,21 @@ public sealed class CreateProducerUseCase : IUseCase<CreateProducerUseCaseInput>
             if (administratorCreationResult == ProducerUserCreationResult.EmailAlreadyExists)
                 return await RejectEmailAlreadyExistsAsync(input);
 
+            // Plano padrão na mesma transação (REQ19, RN4): se gravar falhar, a produtora e o administrador também não ficam.
+            var feePlan = FeePlan.CreateDefault(
+                producerId: producer.Id,
+                createdAt: producer.CreatedAt,
+                createdCorrelationId: producer.CreatedCorrelationId,
+                percentage: _intermediationConfiguration.DefaultPercentage,
+                validityDays: _intermediationConfiguration.DefaultValidityDays);
+
+            await _producerRepository.CreateFeePlanAsync(BuildFeePlanModel(feePlan), cancellationToken);
+
             await _outboxRepository.AddAsync(BuildProducerRegisteredOutboxEvent(producer), cancellationToken);
 
             await _unitOfWork.CommitAsync(cancellationToken);
 
-            return BuildSuccessResult(producer, administrator);
+            return BuildSuccessResult(producer, administrator, feePlan);
         }
         catch (Exception ex)
         {
@@ -191,7 +207,7 @@ public sealed class CreateProducerUseCase : IUseCase<CreateProducerUseCaseInput>
         }
     }
 
-    private static Producer BuildProducer(CreateProducerUseCaseInput input, AuditableInfoValueObject auditableInfo, SlugValueObject slug)
+    private Producer BuildProducer(CreateProducerUseCaseInput input, AuditableInfoValueObject auditableInfo, SlugValueObject slug)
         => new(
             id: IdValueObject.Build(),
             name: input.Name,
@@ -199,8 +215,18 @@ public sealed class CreateProducerUseCase : IUseCase<CreateProducerUseCaseInput>
             phone: input.Phone,
             slug: slug,
             status: ProducerStatus.PENDING,
-            createdAt: DateTimeValueObject.Build(DateTime.UtcNow),
+            createdAt: DateTimeValueObject.Build(_timeProvider.GetUtcNow().UtcDateTime),
             createdCorrelationId: IdValueObject.Build(auditableInfo.CorrelationId.ToString()));
+
+    private static FeePlanModel BuildFeePlanModel(FeePlan feePlan)
+        => new(
+            Id: feePlan.Id.Value,
+            ProducerId: feePlan.ProducerId.Value,
+            StartsAt: feePlan.Period.StartsAt,
+            EndsAt: feePlan.Period.EndsAt,
+            Percentage: feePlan.Fee.Value,
+            CreatedAt: feePlan.CreatedAt.Value,
+            CreatedCorrelationId: feePlan.CreatedCorrelationId.Value);
 
     private static ProducerUser BuildAdministrator(CreateProducerUseCaseInput input, AuditableInfoValueObject auditableInfo, Producer producer, PasswordHashValueObject passwordHash, PasswordSaltValueObject passwordSalt)
         => new(
@@ -252,7 +278,7 @@ public sealed class CreateProducerUseCase : IUseCase<CreateProducerUseCaseInput>
             CreatedCorrelationId: producer.CreatedCorrelationId.Value);
     }
 
-    private MethodResult BuildSuccessResult(Producer producer, ProducerUser administrator)
+    private MethodResult BuildSuccessResult(Producer producer, ProducerUser administrator, FeePlan feePlan)
     {
         RecordOutcome(CreateProducerDiagnostics.OUTCOME_CREATED);
 
@@ -263,6 +289,16 @@ public sealed class CreateProducerUseCase : IUseCase<CreateProducerUseCaseInput>
             producerId: producer.Id.Value,
             producerUserId: administrator.Id.Value,
             obfuscatedEmail: producer.Email.GetObfuscatedValue());
+
+        _diagnostics.FeePlanCreated();
+
+        CreateProducerLog.FeePlanCreated(
+            logger: _logger,
+            feePlanId: feePlan.Id.Value,
+            producerId: producer.Id.Value,
+            percentage: feePlan.Fee.Value,
+            startsAt: feePlan.Period.StartsAt,
+            endsAt: feePlan.Period.EndsAt);
 
         var successNotification = Notification.Success(
             code: CREATE_PRODUCER_SUCCESS_NOTIFICATION_CODE,

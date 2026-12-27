@@ -19,6 +19,7 @@ public sealed class CreateProducerDiagnostics
     private readonly Counter<long> _requests;
     private readonly Counter<long> _outcomes;
     private readonly Histogram<double> _passwordHashDuration;
+    private readonly Counter<long> _feePlansCreated;
 
     public CreateProducerDiagnostics(IMeterFactory meterFactory)
     {
@@ -33,6 +34,11 @@ public sealed class CreateProducerDiagnostics
             name: "ntix.producers.registration.outcomes",
             unit: "{request}",
             description: "Solicitações de cadastro de produtora concluídas, por desfecho.");
+
+        _feePlansCreated = meter.CreateCounter<long>(
+            name: "ntix.producers.fee_plan_created",
+            unit: "{plan}",
+            description: "Planos de intermediação padrão criados no cadastro de produtora (REQ19).");
 
         _passwordHashDuration = meter.CreateHistogram<double>(
             name: "ntix.producers.password.hash.duration",
@@ -55,4 +61,7 @@ public sealed class CreateProducerDiagnostics
 
     public void PasswordHashed(double seconds)
         => _passwordHashDuration.Record(seconds);
+
+    public void FeePlanCreated()
+        => _feePlansCreated.Add(1);
 }

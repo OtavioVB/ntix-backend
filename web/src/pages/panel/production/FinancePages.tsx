@@ -5,7 +5,7 @@ import { requestWithdrawal } from "../../../platform/actions";
 import { DAY_MS } from "../../../platform/demoData";
 import { formatCents, formatSigned, parseCents } from "../../../platform/money";
 import { currentBalance, currentFeePlan, fullDate } from "../../../platform/selectors";
-import type { ChargeType, LedgerType } from "../../../platform/types";
+import type { ChargeType, FeeTier, LedgerType, PlanWithDays } from "../../../platform/types";
 import { usePlatform } from "./usePlatform";
 import { panelPath } from "../../../producer/paths";
 
@@ -166,27 +166,32 @@ export function ChargesPage() {
   );
 }
 
-export function PlanPage() {
-  const { data } = usePlatform();
-  const now = useMemo(() => Date.now(), []);
-  const plan = currentFeePlan(data, now);
-  const totalDays = Math.max(1, Math.round((plan.endsAt - plan.startsAt) / DAY_MS));
-  const daysLeft = Math.max(0, Math.ceil((plan.endsAt - now) / DAY_MS));
-  const paid = data.orders.reduce((sum, order) => sum + order.feeCents, 0);
-  const gross = data.orders.reduce((sum, order) => sum + order.totalCents, 0);
+/** Faixa como a tela mostra: a única faixa sem limite cobre todas as compras. */
+function tierRangeLabel(tiers: FeeTier[], index: number): string {
+  const tier = tiers[index];
+  if (tier.upToCents !== null) return `Até ${formatCents(tier.upToCents)}`;
+  if (tiers.length === 1) return "Todas as compras";
+  return `Acima de ${formatCents(tiers[index - 1]?.upToCents ?? 0)}`;
+}
 
+export function PlanHeader() {
   return (
     <>
       <title>Plano de intermediação · Ntix</title>
       <header className="page-head">
         <h1 className="n-display n-display--md">Plano de intermediação</h1>
-        <p className="n-lead">A sua taxa, negociada com você e registrada com início e fim. A faixa em que o valor se enquadra vale para o valor inteiro.</p>
+        <p className="n-lead">A taxa de intermediação das suas vendas, pelo plano padrão da Ntix, com início e fim registrados. A faixa em que o valor se enquadra vale para o valor inteiro.</p>
       </header>
+    </>
+  );
+}
 
+/** Termina em, vigência e faixas de um plano vigente. Os dias vêm calculados (demonstração ou API). */
+export function PlanDetails({ plan }: Readonly<{ plan: PlanWithDays }>) {
+  return (
+    <>
       <dl className="stat-row">
-        <div className="tile"><dt>Termina em</dt><dd>{daysLeft} <small>dias</small></dd></div>
-        <div className="tile"><dt>Taxas pagas até aqui</dt><dd>{formatCents(paid)}</dd></div>
-        <div className="tile"><dt>Taxa efetiva</dt><dd>{gross ? ((paid / gross) * 100).toLocaleString("pt-BR", { maximumFractionDigits: 2 }) : "0"}%</dd></div>
+        <div className="tile"><dt>Termina em</dt><dd>{plan.daysLeft} <small>dias</small></dd></div>
       </dl>
 
       <section className="tile" aria-labelledby="plan-title">
@@ -194,28 +199,41 @@ export function PlanPage() {
           <h2 className="tile__title" id="plan-title">Plano atual</h2>
           <Badge live>Vigente</Badge>
         </div>
-        <p className="inline-note">De {fullDate(plan.startsAt)} a {fullDate(plan.endsAt)} · {totalDays} dias</p>
+        <p className="inline-note">De {fullDate(plan.startsAt)} a {fullDate(plan.endsAt)} · {plan.totalDays} dias</p>
         <div className="n-ledger-scroll">
           <table className="n-ledger">
             <thead>
               <tr><th scope="col">Faixa</th><th scope="col">Tipo</th><th scope="col" className="is-number">Taxa</th></tr>
             </thead>
             <tbody>
-              {plan.tiers.map((tier, index) => {
-                const previous = plan.tiers[index - 1];
-                return (
-                  <tr key={index}>
-                    <td>{tier.upToCents === null ? `Acima de ${formatCents(previous?.upToCents ?? 0)}` : `Até ${formatCents(tier.upToCents)}`}</td>
-                    <td>{tier.type === "FIXED" ? "Fixa" : "Percentual"}</td>
-                    <td className="is-number">{tier.type === "FIXED" ? formatCents(tier.value) : `${tier.value}%`}</td>
-                  </tr>
-                );
-              })}
+              {plan.tiers.map((tier, index) => (
+                <tr key={index}>
+                  <td>{tierRangeLabel(plan.tiers, index)}</td>
+                  <td>{tier.type === "FIXED" ? "Fixa" : "Percentual"}</td>
+                  <td className="is-number">{tier.type === "FIXED" ? formatCents(tier.value) : `${tier.value}%`}</td>
+                </tr>
+              ))}
             </tbody>
           </table>
         </div>
-        <p className="tile__note">Quando o plano termina, um novo é gerado como renovação. Para negociar outras condições, fale com a equipe Ntix.</p>
+        <p className="tile__note">Este é o plano padrão de intermediação da Ntix, válido para todas as compras. A vigência fica registrada nesta página.</p>
       </section>
+    </>
+  );
+}
+
+/** Demonstração: o plano local, com os dias calculados a partir de agora. */
+export function PlanPage() {
+  const { data } = usePlatform();
+  const now = useMemo(() => Date.now(), []);
+  const plan = currentFeePlan(data, now);
+  const totalDays = Math.max(1, Math.round((plan.endsAt - plan.startsAt) / DAY_MS));
+  const daysLeft = Math.max(0, Math.ceil((plan.endsAt - now) / DAY_MS));
+
+  return (
+    <>
+      <PlanHeader />
+      <PlanDetails plan={{ ...plan, totalDays, daysLeft }} />
     </>
   );
 }
