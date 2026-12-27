@@ -52,7 +52,8 @@ describe("modo ensaio", () => {
     for (const label of ["Visão geral", "Eventos e lotes", "Ticketeria", "Equipe"]) {
       expect(within(nav).getByRole("link", { name: label })).toBeInTheDocument();
     }
-    for (const label of ["Vendas e ingressos", "Clientes", "Afiliados", "Carteira", "Cobranças", "Plano de intermediação"]) {
+    expect(within(nav).queryByRole("link", { name: /Afiliados/ })).not.toBeInTheDocument();
+    for (const label of ["Vendas e ingressos", "Clientes", "Carteira", "Cobranças", "Plano de intermediação"]) {
       expect(within(nav).getByRole("link", { name: `${label} (liberado após aprovação)` })).toBeInTheDocument();
     }
   });
@@ -111,23 +112,19 @@ describe("ticketeria", () => {
     expect(screen.getByText("Ticketeria própria incluída:")).toBeInTheDocument();
   });
 
-  it("depois da aprovação, sem contratar, continua sendo oferta", async () => {
-    const user = userEvent.setup();
+  it("depois da aprovação, sem contratar, continua sendo oferta", () => {
     renderPanel("/ticketeria", ACTIVE(false));
 
-    await user.click(screen.getByRole("button", { name: "Contratar agora" }));
-
-    expect(screen.getByRole("heading", { level: 1, name: "Sua ticketeria" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Contratar agora" })).toBeDisabled();
+    expect(screen.getByText("A ticketeria própria ainda não está disponível nesta fase de lançamento.")).toBeInTheDocument();
   });
 
-  it("gera a mensalidade ao contratar depois da aprovação", async () => {
-    const user = userEvent.setup();
+  it("não gera a mensalidade: a contratação está desativada nesta fase", () => {
     renderPanel("/ticketeria", ACTIVE(false));
 
-    await user.click(screen.getByRole("button", { name: "Contratar agora" }));
-    await user.click(screen.getByRole("link", { name: "Cobranças" }));
-
-    expect(screen.getByText("Mensalidade da ticketeria própria")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Contratar agora" })).toBeDisabled();
+    expect(screen.queryByRole("link", { name: "Cobranças" })).toBeInTheDocument();
+    expect(screen.queryByText("Mensalidade da ticketeria própria")).not.toBeInTheDocument();
   });
 });
 
@@ -319,10 +316,16 @@ describe("modo de produção", () => {
     expect(screen.getByText(/registrado no extrato/)).toBeInTheDocument();
   });
 
+  it("afiliados fora desta fase: a rota volta para a visão geral, sem tela nem cortina", () => {
+    renderPanel("/afiliados", ACTIVE());
+    expect(screen.queryByRole("heading", { level: 1, name: "Afiliados" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Afiliados" })).not.toBeInTheDocument();
+    expect(document.querySelector(".n-curtain")).not.toBeInTheDocument();
+  });
+
   it("abre todas as áreas sem cortina", () => {
     for (const [path, heading] of [
       ["/clientes", "Clientes"],
-      ["/afiliados", "Afiliados"],
       ["/cobrancas", "Cobranças"],
       ["/plano", "Plano de intermediação"],
       ["/eventos", "Eventos e lotes"],

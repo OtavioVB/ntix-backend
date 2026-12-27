@@ -2,7 +2,6 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Badge, Beam, Button, ButtonLink, Icon, Scene, TextField, brandVars } from "../../design-system";
 import { StoreControls, StorePreview } from "../../features/store/StoreBuilder";
-import { contractTicketeria } from "../../platform/actions";
 import { TICKETERIA_MONTHLY_CENTS } from "../../platform/demoData";
 import { ticketeriaInsights } from "../../platform/insights";
 import { formatCents, parseCents } from "../../platform/money";
@@ -120,11 +119,6 @@ function TicketeriaOffer() {
   const inReview = session.status === "PENDING_APPROVAL";
   const price = formatCents(TICKETERIA_MONTHLY_CENTS);
 
-  function contractNow() {
-    if (!session.platform) return;
-    update({ ticketeria: "ACTIVE", platform: contractTicketeria(session.platform, Date.now()) });
-  }
-
   return (
     <>
       <title>Ticketeria própria · Ntix</title>
@@ -146,10 +140,15 @@ function TicketeriaOffer() {
               <p className="offer__value">{price}<small>por mês</small></p>
               <Badge>Valor de exemplo</Badge>
             </div>
-            {isActive && <Button size="lg" arrow onClick={contractNow}>Contratar agora</Button>}
+            {isActive && (
+              <>
+                <Button size="lg" arrow disabled>Contratar agora</Button>
+                <p className="inline-note">A ticketeria própria ainda não está disponível nesta fase de lançamento.</p>
+              </>
+            )}
             {!isActive && inReview && (
               <p className="inline-note">
-                {selected ? "Ela já está incluída no cadastro em análise e entra no ar com a aprovação." : "Seu cadastro está em análise. Depois da aprovação, você pode contratar por aqui."}
+                {selected ? "Ela já está incluída no cadastro em análise e entra no ar com a aprovação." : "Seu cadastro está em análise. A ticketeria própria ainda não está disponível nesta fase de lançamento."}
               </p>
             )}
             {!isActive && !inReview && !selected && (

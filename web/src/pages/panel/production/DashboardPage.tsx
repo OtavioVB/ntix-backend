@@ -225,7 +225,6 @@ export function DashboardPage() {
                 </li>
               ))}
             </ul>
-            <Link className="locked-link" to={panelPath("afiliados")}>Ver afiliados</Link>
           </section>
         </div>
       )}

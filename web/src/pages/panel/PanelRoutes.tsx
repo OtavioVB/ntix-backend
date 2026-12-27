@@ -17,7 +17,7 @@ import { DashboardPage } from "./production/DashboardPage";
 import { EventDetailPage, EventFormPage, EventsListPage } from "./production/EventsPages";
 import { EntryPage } from "./production/EntryPage";
 import { ChargesPage, PlanPage, WalletPage } from "./production/FinancePages";
-import { AffiliatesPage, CustomersPage, SalesPage } from "./production/SalesPages";
+import { CustomersPage, SalesPage } from "./production/SalesPages";
 import { SalesRealPage } from "./production/SalesRealPage";
 import { SalesOrderDetailDemoPage, SalesOrderDetailPage } from "./production/SalesOrderDetailPage";
 import { SalesTicketDemoPage, SalesTicketPage } from "./production/SalesTicketPage";
@@ -67,7 +67,8 @@ export default function PanelRoutes() {
           </>
         )}
         <Route path="clientes" element={<ByStatus rehearsal={<LockedPage domain={LOCKED_DOMAINS.clientes} />} production={<CustomersPage />} />} />
-        <Route path="afiliados" element={<ByStatus rehearsal={<LockedPage domain={LOCKED_DOMAINS.afiliados} />} production={<AffiliatesPage />} />} />
+        {/* Afiliados fora desta fase de lançamento: a rota volta para a visão geral, sem cortina nem tela. */}
+        <Route path="afiliados" element={<Navigate to={panelPath()} replace />} />
         <Route path="carteira" element={<ByStatus rehearsal={<LockedPage domain={LOCKED_DOMAINS.carteira} />} production={<WalletPage />} />} />
         <Route path="cobrancas" element={<ByStatus rehearsal={<LockedPage domain={LOCKED_DOMAINS.cobrancas} />} production={<ChargesPage />} />} />
         <Route path="plano" element={<ByStatus rehearsal={<LockedPage domain={LOCKED_DOMAINS.plano} />} production={<PlanPage />} />} />

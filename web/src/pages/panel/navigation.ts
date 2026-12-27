@@ -24,7 +24,6 @@ export const PANEL_GROUPS: { label: string; areas: PanelArea[] }[] = [
     label: "Alcance",
     areas: [
       { path: panelPath("ticketeria"), label: "Ticketeria", icon: "store", lockedInRehearsal: false },
-      { path: panelPath("afiliados"), label: "Afiliados", icon: "share", lockedInRehearsal: true },
     ],
   },
   {
